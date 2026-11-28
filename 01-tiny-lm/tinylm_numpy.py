@@ -20,14 +20,28 @@ import numpy as np
 # 1. 玩具宇宙：12 个词的词表 & 4 句语料
 # ---------------------------------------------------------------------------
 VOCAB = ["<BOS>", "<EOS>", "小猫", "小狗", "喜欢", "正在", "吃", "追", "鱼", "骨头", "蝴蝶", "飞盘"]
+WORD2ID = {w: i for i, w in enumerate(VOCAB)}  # {"<BOS>": 0, "<EOS>": 1, "小猫": 2, ...}
 ID2WORD = {i: w for i, w in enumerate(VOCAB)}
+EOS_ID = WORD2ID["<EOS>"]
 
-CORPUS = [
-    [0, 2, 4, 6, 8, 1],   # <BOS> 小猫 喜欢 吃 鱼   <EOS>
-    [0, 3, 4, 6, 9, 1],   # <BOS> 小狗 喜欢 吃 骨头 <EOS>
-    [0, 2, 5, 7, 10, 1],  # <BOS> 小猫 正在 追 蝴蝶 <EOS>
-    [0, 3, 5, 7, 11, 1],  # <BOS> 小狗 正在 追 飞盘 <EOS>
+
+def encode(tokens: list[str]) -> list[int]:
+    """把词列表映射成 ID 列表，例如 ['<BOS>', '小猫', '喜欢'] -> [0, 2, 4]"""
+    return [WORD2ID[w] for w in tokens]
+
+
+def decode(ids: list[int]) -> list[str]:
+    """把 ID 列表还原成词列表"""
+    return [ID2WORD[i] for i in ids]
+
+
+CORPUS_TEXT = [
+    ["<BOS>", "小猫", "喜欢", "吃", "鱼",   "<EOS>"],
+    ["<BOS>", "小狗", "喜欢", "吃", "骨头", "<EOS>"],
+    ["<BOS>", "小猫", "正在", "追", "蝴蝶", "<EOS>"],
+    ["<BOS>", "小狗", "正在", "追", "飞盘", "<EOS>"],
 ]
+CORPUS = [encode(sent) for sent in CORPUS_TEXT]
 
 # 这 4 句话的理论贝叶斯最小交叉熵（不可约香农熵）：
 # pos 0 (<BOS> -> 小猫/小狗: ln2), pos 1 (猫/狗 -> 喜欢/正在: ln2), pos 2/3/4 确定 (0)
@@ -248,15 +262,15 @@ class TinyLMNumPy:
             par -= lr * (self.m[k] / c1) / (np.sqrt(self.v[k] / c2) + eps)
         return total_loss
 
-    def generate(self, prompt_ids: list[int], max_len: int = MAX_L) -> list[int]:
-        seq = list(prompt_ids)
+    def generate(self, prompt: list[str] | list[int], max_len: int = MAX_L) -> list[str]:
+        seq = encode(prompt) if prompt and isinstance(prompt[0], str) else list(prompt)
         while len(seq) < max_len:
             probs = self.forward(seq)["probs"][-1]
             nxt = int(np.argmax(probs))
             seq.append(nxt)
-            if nxt == 1:  # <EOS>
+            if nxt == EOS_ID:
                 break
-        return seq
+        return decode(seq)
 
 
 def finite_diff_grad_check(model: TinyLMNumPy, eps: float = 1e-6) -> float:
@@ -303,7 +317,7 @@ def main() -> None:
 
     # 查看第 1 句在位置 3 ('吃') 的多头注意力分布
     seq0 = CORPUS[0][:-1]
-    tokens0 = [ID2WORD[i] for i in seq0]
+    tokens0 = decode(seq0)
     aw = model.forward(seq0)["attn_weights"]  # (2, 5, 5)
     print(f"\n查看句 1 {tokens0} 在位置 3 ('吃') 的两个注意力头权重:")
     for h in range(H):
@@ -311,11 +325,15 @@ def main() -> None:
         print(f"  Head {h + 1}: {row}")
 
     print("\n自回归生成测试（只改主语/助词，观察模型是否正确续写）：")
-    for prompt in ([0, 2, 4], [0, 3, 4], [0, 2, 5], [0, 3, 5]):
-        out = model.generate(prompt)
-        p_str = " ".join(ID2WORD[i] for i in prompt)
-        o_str = " ".join(ID2WORD[i] for i in out)
-        print(f"  输入 [{p_str}]  ==>  {o_str}")
+    test_prompts = [
+        ["<BOS>", "小猫", "喜欢"],
+        ["<BOS>", "小狗", "喜欢"],
+        ["<BOS>", "小猫", "正在"],
+        ["<BOS>", "小狗", "正在"],
+    ]
+    for prompt in test_prompts:
+        out_tokens = model.generate(prompt)
+        print(f"  输入 [{' '.join(prompt)}]  ==>  {' '.join(out_tokens)}")
 
 
 if __name__ == "__main__":

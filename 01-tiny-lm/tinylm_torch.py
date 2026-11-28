@@ -16,14 +16,28 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 VOCAB = ["<BOS>", "<EOS>", "小猫", "小狗", "喜欢", "正在", "吃", "追", "鱼", "骨头", "蝴蝶", "飞盘"]
+WORD2ID = {w: i for i, w in enumerate(VOCAB)}  # {"<BOS>": 0, "<EOS>": 1, "小猫": 2, ...}
 ID2WORD = {i: w for i, w in enumerate(VOCAB)}
+EOS_ID = WORD2ID["<EOS>"]
 
-CORPUS = [
-    [0, 2, 4, 6, 8, 1],   # <BOS> 小猫 喜欢 吃 鱼   <EOS>
-    [0, 3, 4, 6, 9, 1],   # <BOS> 小狗 喜欢 吃 骨头 <EOS>
-    [0, 2, 5, 7, 10, 1],  # <BOS> 小猫 正在 追 蝴蝶 <EOS>
-    [0, 3, 5, 7, 11, 1],  # <BOS> 小狗 正在 追 飞盘 <EOS>
+
+def encode(tokens: list[str]) -> list[int]:
+    """把词列表映射成 ID 列表，例如 ['<BOS>', '小猫', '喜欢'] -> [0, 2, 4]"""
+    return [WORD2ID[w] for w in tokens]
+
+
+def decode(ids: list[int]) -> list[str]:
+    """把 ID 列表还原成词列表"""
+    return [ID2WORD[i] for i in ids]
+
+
+CORPUS_TEXT = [
+    ["<BOS>", "小猫", "喜欢", "吃", "鱼",   "<EOS>"],
+    ["<BOS>", "小狗", "喜欢", "吃", "骨头", "<EOS>"],
+    ["<BOS>", "小猫", "正在", "追", "蝴蝶", "<EOS>"],
+    ["<BOS>", "小狗", "正在", "追", "飞盘", "<EOS>"],
 ]
+CORPUS = [encode(sent) for sent in CORPUS_TEXT]
 
 SHANNON_ENTROPY_BOUND = (2.0 * math.log(2.0)) / 5.0  # ≈ 0.277259
 
@@ -150,19 +164,20 @@ class TinyLM(nn.Module):
 
 
 @torch.no_grad()
-def generate_with_kv_cache(model: TinyLM, prompt: list[int], max_len: int = 6) -> list[int]:
+def generate_with_kv_cache(model: TinyLM, prompt: list[str] | list[int], max_len: int = 6) -> list[str]:
     """显式演示 Prefill（一次并行）-> Decode（每次只送 1 个新词 + 复用 KV Cache）"""
     model.eval()
-    seq = list(prompt)
+    prompt_ids = encode(prompt) if prompt and isinstance(prompt[0], str) else list(prompt)
+    seq = list(prompt_ids)
 
     # 第一幕：Prefill —— 一次性并行处理全部 Prompt，填满初始 KV Cache
-    prompt_tensor = torch.tensor([prompt], dtype=torch.long)  # (1, L_prompt)
+    prompt_tensor = torch.tensor([prompt_ids], dtype=torch.long)  # (1, L_prompt)
     logits, _, kv_cache = model(prompt_tensor, start_pos=0, kv_cache=None)
     next_id = int(logits[0, -1].argmax().item())
     seq.append(next_id)
 
     # 第二幕：Decode —— 每拍只送入刚生成的 1 个新词，历史 KV 直接复用
-    while len(seq) < max_len and next_id != 1:
+    while len(seq) < max_len and next_id != EOS_ID:
         cur_pos = len(seq) - 1
         new_tok = torch.tensor([[next_id]], dtype=torch.long)  # (1, 1)
         logits, _, kv_cache = model(new_tok, start_pos=cur_pos, kv_cache=kv_cache)
@@ -174,7 +189,7 @@ def generate_with_kv_cache(model: TinyLM, prompt: list[int], max_len: int = 6) -
 
         next_id = int(logits[0, -1].argmax().item())
         seq.append(next_id)
-    return seq
+    return decode(seq)
 
 
 def main() -> None:
@@ -204,18 +219,22 @@ def main() -> None:
     model.eval()
     with torch.no_grad():
         _, attn, _ = model(x_train[:1])  # (1, 2, 5, 5)
-    tokens0 = [ID2WORD[i] for i in x_train[0].tolist()]
+    tokens0 = decode(x_train[0].tolist())
     print(f"\n句 1 {tokens0} 在位置 3 ('吃') 的两个注意力头权重:")
     for h in range(2):
         row = "  ".join(f"{tokens0[s]}:{attn[0, h, 3, s].item():.2f}" for s in range(4))
         print(f"  Head {h + 1}: {row}")
 
     print("\nPrefill + KV Cache 逐拍 Decode 测试（已逐拍校验与全量重算零误差 ✓）：")
-    for prompt in ([0, 2, 4], [0, 3, 4], [0, 2, 5], [0, 3, 5]):
-        out = generate_with_kv_cache(model, prompt)
-        p_str = " ".join(ID2WORD[i] for i in prompt)
-        o_str = " ".join(ID2WORD[i] for i in out)
-        print(f"  输入 [{p_str}]  ==>  {o_str}")
+    test_prompts = [
+        ["<BOS>", "小猫", "喜欢"],
+        ["<BOS>", "小狗", "喜欢"],
+        ["<BOS>", "小猫", "正在"],
+        ["<BOS>", "小狗", "正在"],
+    ]
+    for prompt in test_prompts:
+        out_tokens = generate_with_kv_cache(model, prompt)
+        print(f"  输入 [{' '.join(prompt)}]  ==>  {' '.join(out_tokens)}")
 
 
 if __name__ == "__main__":

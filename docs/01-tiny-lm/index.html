@@ -1507,6 +1507,8 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
     // Seed 159 naturally learns Head 1 = Subject head (0.83~1.00), Head 2 = Context/Verb head (0.79~0.97)
     // =========================================================================
     const VOCAB = ['<BOS>', '<EOS>', '小猫', '小狗', '喜欢', '正在', '吃', '追', '鱼', '骨头', '蝴蝶', '飞盘'];
+    const WORD2ID = Object.fromEntries(VOCAB.map((w, i) => [w, i])); // { '<BOS>': 0, '<EOS>': 1, '小猫': 2, ... }
+    const encode = (tokens) => tokens.map(w => WORD2ID[w]);
     const ROLE_COLOR = [
       '#64748b', '#64748b', // sys
       '#7c3aed', '#6d28d9', // subj (小猫, 小狗)
@@ -1514,12 +1516,13 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
       '#ea580c', '#c2410c', // verb (吃, 追)
       '#16a34a', '#15803d', '#059669', '#047857' // obj
     ];
-    const CORPUS = [
-      [0, 2, 4, 6, 8, 1],   // <BOS> 小猫 喜欢 吃 鱼 <EOS>
-      [0, 3, 4, 6, 9, 1],   // <BOS> 小狗 喜欢 吃 骨头 <EOS>
-      [0, 2, 5, 7, 10, 1],  // <BOS> 小猫 正在 追 蝴蝶 <EOS>
-      [0, 3, 5, 7, 11, 1],  // <BOS> 小狗 正在 追 飞盘 <EOS>
+    const CORPUS_TEXT = [
+      ['<BOS>', '小猫', '喜欢', '吃', '鱼',   '<EOS>'],
+      ['<BOS>', '小狗', '喜欢', '吃', '骨头', '<EOS>'],
+      ['<BOS>', '小猫', '正在', '追', '蝴蝶', '<EOS>'],
+      ['<BOS>', '小狗', '正在', '追', '飞盘', '<EOS>'],
     ];
+    const CORPUS = CORPUS_TEXT.map(encode);
     const SENT_LABELS = [
       '句1：小猫 喜欢 吃 鱼',
       '句2：小狗 喜欢 吃 骨头',
@@ -1527,11 +1530,11 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
       '句4：小狗 正在 追 飞盘',
     ];
     const PROMPTS = [
-      { label: '<BOS> 小猫 喜欢', ids: [0, 2, 4] },
-      { label: '<BOS> 小狗 喜欢', ids: [0, 3, 4] },
-      { label: '<BOS> 小猫 正在', ids: [0, 2, 5] },
-      { label: '<BOS> 小狗 正在', ids: [0, 3, 5] },
-    ];
+      ['<BOS>', '小猫', '喜欢'],
+      ['<BOS>', '小狗', '喜欢'],
+      ['<BOS>', '小猫', '正在'],
+      ['<BOS>', '小狗', '正在'],
+    ].map(tokens => ({ label: tokens.join(' '), ids: encode(tokens) }));
     const H_STAR = (2 * Math.log(2)) / 5; // 0.27725887
     const V = 12, D = 8, H = 2, DH = 4, DFF = 16, MAX_L = 6;
     const ROPE_FREQ = [1.0, 0.01]; // 10000^(-2k/DH) for DH=4
