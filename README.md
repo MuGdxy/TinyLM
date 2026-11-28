@@ -82,6 +82,7 @@ TinyLM/
 │       ├── pos-encoding.html # 延伸笔记：绝对位置表 P[t] 为何被 RoPE 取代
 │       ├── causal-mask.html  # 延伸笔记：因果掩码 vs 双向注意力与 KV Cache
 │       ├── residual-mhc.html # 延伸笔记：为什么残差是简单加法 & DeepSeek mHC
+│       ├── ffn-primitive.html # 互动实验：用 W + b + SiLU 拟合 NAND 与 XOR
 │       └── lm-head-linear.html # 延伸笔记：线性 LM Head 的理论瓶颈与工程妥协
 ├── 01-tiny-lm/               # Step 01 极简代码实现
 │   ├── README.md             # 本步导读与运行说明

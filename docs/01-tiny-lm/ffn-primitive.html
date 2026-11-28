@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>互动实验：用 W + b + SiLU 拟合 NAND 与 XOR（MLP 教科书经典） · TinyLM</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-3: #64748b;
+      --accent: #2563eb;
+      --opt: #6d28d9;
+      --ok: #059669;
+      --warn: #d97706;
+      --err: #dc2626;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.75; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: var(--mono); font-size: 0.88em; background: #f1f5f9; padding: 1.5px 5px; border-radius: 5px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 980px; margin: 0 auto; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .nav-btn {
+      font-size: 13px; font-weight: 650; padding: 6px 12px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--text-2);
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+    .wrap { max-width: 980px; margin: 24px auto 70px; padding: 0 20px; }
+    article {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 32px 36px 40px; box-shadow: 0 4px 18px rgba(15,23,42,0.05);
+    }
+    @media (max-width: 680px) { article { padding: 20px 16px 28px; } }
+    .badge {
+      display: inline-block; font-size: 12px; font-weight: 750; padding: 3px 10px;
+      border-radius: 999px; background: #ecfdf5; color: #047857; margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 12px; font-size: clamp(22px, 3vw, 29px); line-height: 1.3; }
+    h2 { margin: 28px 0 12px; font-size: 19px; padding-bottom: 6px; border-bottom: 2px solid var(--surface-2); }
+    p { margin: 0 0 13px; color: var(--text-2); font-size: 15px; }
+    ul, ol { margin: 0 0 15px; padding-left: 22px; color: var(--text-2); font-size: 15px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); }
+    .math-block {
+      background: #f8fafc; border: 1px solid var(--border); border-left: 4px solid var(--opt);
+      border-radius: 10px; padding: 12px 16px; margin: 14px 0; text-align: center; overflow-x: auto;
+    }
+    .callout {
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+      border-radius: 12px; padding: 14px 16px; margin: 16px 0; font-size: 14.2px;
+    }
+    .callout.warn {
+      background: #fffbeb; border-color: #fde68a; color: #92400e;
+    }
+    .callout.ok {
+      background: #f0fdf4; border-color: #bbf7d0; color: #14532d;
+    }
+
+    /* Interactive Lab */
+    .lab-box {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 16px;
+      padding: 18px 20px 22px; margin: 18px 0 22px;
+    }
+    .ctrl-row {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      margin-bottom: 12px;
+    }
+    .ctrl-label { font-size: 12.5px; font-weight: 750; color: var(--text-3); min-width: 72px; }
+    .seg-group { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .btn {
+      font-family: var(--font); font-size: 13px; font-weight: 650;
+      padding: 7px 13px; border-radius: 9px; border: 1px solid #cbd5e1;
+      background: #fff; color: var(--text-2); cursor: pointer; transition: all .15s;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .btn.primary:hover { background: #1e293b; color: #fff; }
+    .btn.ok { background: #059669; border-color: #059669; color: #fff; }
+    .btn.ok:hover { background: #047857; color: #fff; }
+
+    .metrics-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px; margin: 12px 0 16px;
+    }
+    .metric {
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 12px;
+    }
+    .metric-k { font-size: 11.5px; color: var(--text-3); font-weight: 650; }
+    .metric-v { font-size: 18px; font-weight: 800; font-family: var(--mono); color: var(--text); margin-top: 2px; }
+    .metric-v.good { color: var(--ok); }
+    .metric-v.bad { color: var(--err); }
+
+    .canvas-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;
+    }
+    @media (max-width: 760px) { .canvas-grid { grid-template-columns: 1fr; } }
+    .canvas-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px 14px;
+    }
+    .canvas-title { font-size: 13.5px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+    .canvas-sub { font-size: 12px; color: var(--text-3); margin-bottom: 10px; line-height: 1.5; }
+    canvas {
+      width: 100%; height: auto; display: block; border-radius: 8px;
+      border: 1px solid #e2e8f0; background: #fff;
+    }
+
+    .sliders-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;
+    }
+    @media (max-width: 760px) { .sliders-grid { grid-template-columns: 1fr; } }
+    .param-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .param-card.disabled { opacity: 0.42; pointer-events: none; background: #f8fafc; }
+    .param-card h4 { margin: 0 0 4px; font-size: 13px; color: var(--text); }
+    .param-eq { font-family: var(--mono); font-size: 11.5px; color: var(--opt); margin-bottom: 8px; }
+    .sl-row {
+      display: grid; grid-template-columns: 36px 1fr 48px; align-items: center;
+      gap: 6px; margin-bottom: 6px; font-size: 12.5px;
+    }
+    .sl-row label { font-family: var(--mono); font-weight: 700; color: var(--text-2); }
+    .sl-row input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+    .sl-val { font-family: var(--mono); text-align: right; color: var(--text); font-weight: 650; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.2px; min-width: 520px; }
+    th { background: var(--surface-2); padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 700; }
+    td { padding: 8px 10px; border-bottom: 1px solid var(--border); color: var(--text-2); font-family: var(--mono); }
+    tr:last-child td { border-bottom: none; }
+    .pill-ok { display: inline-block; padding: 2px 7px; border-radius: 999px; background: #dcfce7; color: #166534; font-weight: 750; font-family: var(--font); font-size: 12px; }
+    .pill-err { display: inline-block; padding: 2px 7px; border-radius: 999px; background: #fee2e2; color: #991b1b; font-weight: 750; font-family: var(--font); font-size: 12px; }
+    .pill-y1 { display: inline-block; padding: 1px 7px; border-radius: 6px; background: #ffedd5; color: #c2410c; font-weight: 800; }
+    .pill-y0 { display: inline-block; padding: 1px 7px; border-radius: 6px; background: #dbeafe; color: #1d4ed8; font-weight: 800; }
+    .diag-note {
+      margin-top: 12px; padding: 11px 14px; border-radius: 10px;
+      background: #fff; border: 1px solid var(--border); font-size: 13.5px; color: var(--text-2);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>🧩 互动实验 · W + b + SiLU 拟合 NAND 与 XOR</strong>
+      <div style="display:flex;gap:8px;">
+        <a class="nav-btn" href="index.html#sec5">← 返回 Step 01 §05</a>
+        <a class="nav-btn" href="../index.html">学习路线首页</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <article>
+      <div class="badge">MLP 教科书经典回顾 · FFN 计算原语可视化</div>
+      <h1>用 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>W</mi><mo>+</mo><mi>b</mi></mrow><annotation encoding="application/x-tex">W + b</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span></span></span></span> 配合 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">SiLU</mi><mo>⁡</mo></mrow><annotation encoding="application/x-tex">\operatorname{SiLU}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mop"><span class="mord mathrm">SiLU</span></span></span></span></span> 亲手拟合 NAND 与 XOR</h1>
+      <p>
+        在主文 §05 中我们说：<strong>单独的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">SiLU</mi><mo>⁡</mo></mrow><annotation encoding="application/x-tex">\operatorname{SiLU}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mop"><span class="mord mathrm">SiLU</span></span></span></span></span> 只是一个“单元素操作”</strong>，必须夹在可学习的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>1</mn></msub><mo separator="true">,</mo><msub><mi>b</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">W_1, b_1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 与 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>2</mn></msub><mo separator="true">,</mo><msub><mi>b</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">W_2, b_2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 中间，才能构成神经网络最底层的<strong>计算原语</strong>。想彻底记住这句话，没有比深度学习教科书（如 Goodfellow《深度学习》第 6.1 节）里最经典的 <strong>NAND vs XOR</strong> 实验更直观的例子了——下面把 TinyLM 里的 FFN 缩小到 <strong>2 维输入 → 2 个隐藏神经元 → 1 维输出</strong>（共 9 个参数），请你亲手试一试！
+      </p>
+
+      <!-- Interactive Lab -->
+      <div class="lab-box">
+        <div class="ctrl-row">
+          <span class="ctrl-label">① 目标任务</span>
+          <div class="seg-group" id="taskBtns">
+            <button class="btn" data-task="NAND">NAND（与非门 · 线性可分）</button>
+            <button class="btn active" data-task="XOR">XOR（异或门 · 线性不可分）</button>
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <span class="ctrl-label">② 模型架构</span>
+          <div class="seg-group" id="modeBtns">
+            <button class="btn" data-mode="linear">① 纯线性：σ(xW + b)</button>
+            <button class="btn" data-mode="silu_only">② 只套 SiLU 无 W₁,b₁：σ(SiLU(x)W + b)</button>
+            <button class="btn active" data-mode="ffn">③ 完整 FFN 原语：σ(SiLU(xW₁ + b₁)W₂ + b₂)</button>
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <span class="ctrl-label">③ 实验操作</span>
+          <div class="seg-group">
+            <button class="btn primary" id="btnTrain">▶ 自动训练 (Adam 400 步)</button>
+            <button class="btn" id="btnStep">⏩ 走 20 步</button>
+            <button class="btn ok" id="btnPreset">📘 加载教科书构造解</button>
+            <button class="btn" id="btnReset">🎲 随机重置</button>
+          </div>
+        </div>
+
+        <div class="metrics-bar">
+          <div class="metric">
+            <div class="metric-k">训练步数 (Steps)</div>
+            <div class="metric-v" id="mSteps">0</div>
+          </div>
+          <div class="metric">
+            <div class="metric-k">交叉熵损失 (BCE Loss)</div>
+            <div class="metric-v" id="mLoss">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-k">4 组输入准确率</div>
+            <div class="metric-v" id="mAcc">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-k">可学习参数数</div>
+            <div class="metric-v" id="mParams">9</div>
+          </div>
+        </div>
+
+        <div class="canvas-grid">
+          <div class="canvas-card">
+            <div class="canvas-title">左图：原始输入空间 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><msub><mi>x</mi><mn>1</mn></msub><mo separator="true">,</mo><msub><mi>x</mi><mn>2</mn></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(x_1, x_2)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span> 与决策边界</div>
+            <div class="canvas-sub" id="leftSub">颜色表示预测概率（蓝=0，橙=1，白线=0.5 边界）；两条虚线是隐层神经元的门槛 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>z</mi><mn>1</mn></msub><mo>=</mo><mn>0</mn><mo separator="true">,</mo><msub><mi>z</mi><mn>2</mn></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">z_1=0, z_2=0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.044em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.044em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span>。</div>
+            <canvas id="cvInput" width="400" height="360"></canvas>
+          </div>
+          <div class="canvas-card">
+            <div class="canvas-title" id="rightTitle">右图：隐层表示空间 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><msub><mi>h</mi><mn>1</mn></msub><mo separator="true">,</mo><msub><mi>h</mi><mn>2</mn></msub><mo stretchy="false">)</mo><mo>=</mo><mi mathvariant="normal">SiLU</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>x</mi><msub><mi>W</mi><mn>1</mn></msub><mo>+</mo><msub><mi>b</mi><mn>1</mn></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(h_1, h_2) = \operatorname{SiLU}(xW_1 + b_1)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop"><span class="mord mathrm">SiLU</span></span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></div>
+            <div class="canvas-sub" id="rightSub">观察 4 个点如何被「线性混合 + SiLU 折弯」折叠到新坐标系，让输出层用一条直线轻松切开！</div>
+            <canvas id="cvHidden" width="400" height="360"></canvas>
+          </div>
+        </div>
+
+        <div class="sliders-grid">
+          <div class="param-card" id="cardH1">
+            <h4>隐层神经元 1（决定第 1 道门槛）</h4>
+            <div class="param-eq" id="eqH1">h₁ = SiLU(4.0x₁ + 4.0x₂ - 2.0)</div>
+            <div class="sl-row"><label>w₁₁</label><input type="range" id="s_w11" min="-10" max="10" step="0.1"><span class="sl-val" id="v_w11"></span></div>
+            <div class="sl-row"><label>w₂₁</label><input type="range" id="s_w21" min="-10" max="10" step="0.1"><span class="sl-val" id="v_w21"></span></div>
+            <div class="sl-row"><label>b₁</label><input type="range" id="s_b1" min="-12" max="12" step="0.1"><span class="sl-val" id="v_b1"></span></div>
+          </div>
+          <div class="param-card" id="cardH2">
+            <h4>隐层神经元 2（决定第 2 道门槛）</h4>
+            <div class="param-eq" id="eqH2">h₂ = SiLU(4.0x₁ + 4.0x₂ - 6.0)</div>
+            <div class="sl-row"><label>w₁₂</label><input type="range" id="s_w12" min="-10" max="10" step="0.1"><span class="sl-val" id="v_w12"></span></div>
+            <div class="sl-row"><label>w₂₂</label><input type="range" id="s_w22" min="-10" max="10" step="0.1"><span class="sl-val" id="v_w22"></span></div>
+            <div class="sl-row"><label>b₂</label><input type="range" id="s_b2" min="-12" max="12" step="0.1"><span class="sl-val" id="v_b2"></span></div>
+          </div>
+          <div class="param-card" id="cardOut">
+            <h4 id="outCardTitle">输出层 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>2</mn></msub><mo separator="true">,</mo><msub><mi>b</mi><mtext>out</mtext></msub></mrow><annotation encoding="application/x-tex">W_2, b_{\text{out}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">out</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>（在隐层画直线）</h4>
+            <div class="param-eq" id="eqOut">ŷ = σ(4.0h₁ - 16.0h₂ - 3.0)</div>
+            <div class="sl-row"><label id="lbl_v1">v₁</label><input type="range" id="s_v1" min="-20" max="20" step="0.1"><span class="sl-val" id="v_v1"></span></div>
+            <div class="sl-row"><label id="lbl_v2">v₂</label><input type="range" id="s_v2" min="-20" max="20" step="0.1"><span class="sl-val" id="v_v2"></span></div>
+            <div class="sl-row"><label>c</label><input type="range" id="s_c" min="-12" max="12" step="0.1"><span class="sl-val" id="v_c"></span></div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>输入 (x₁, x₂)</th>
+                <th>预激活 (z₁, z₂)</th>
+                <th>特征表示 (h₁, h₂)</th>
+                <th>输出 Logit</th>
+                <th>模型预测 ŷ</th>
+                <th>目标 y</th>
+                <th>判定</th>
+              </tr>
+            </thead>
+            <tbody id="truthBody"></tbody>
+          </table>
+        </div>
+
+        <div class="diag-note" id="diagNote"></div>
+      </div>
+
+      <h2>1. 建议按这三个步骤玩一遍（30 秒彻底回忆教科书）</h2>
+      <ol>
+        <li><strong>先看「① 纯线性」模式：</strong>切到 <strong>NAND</strong> 点击训练，一条直线立刻切出 100% 准确率；再切到 <strong>XOR</strong> 点击训练——你会看到无论怎么转直线，Loss 永远卡在 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ln</mi><mo>⁡</mo><mn>2</mn><mo>≈</mo><mn>0.693</mn></mrow><annotation encoding="application/x-tex">\ln 2 \approx 0.693</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mop">ln</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.693</span></span></span></span>，准确率卡死在 50%！（这就是 1969 年 Minsky &amp; Papert 指出单层感知机无法解决 XOR 的经典现场。）</li>
+        <li><strong>再试「② 只套 SiLU 无 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>1</mn></msub><mo separator="true">,</mo><msub><mi>b</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">W_1, b_1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>」模式：</strong>保持 <strong>XOR</strong> 不变，点击训练。盯住<strong>右图</strong>：因为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">SiLU</mi><mo>⁡</mo></mrow><annotation encoding="application/x-tex">\operatorname{SiLU}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mop"><span class="mord mathrm">SiLU</span></span></span></span></span> 是纯<strong>单元素操作</strong>，它只会把 0 变成 0、把 1 变成 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">SiLU</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>1</mn><mo stretchy="false">)</mo><mo>≈</mo><mn>0.731</mn></mrow><annotation encoding="application/x-tex">\operatorname{SiLU}(1) \approx 0.731</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop"><span class="mord mathrm">SiLU</span></span><span class="mopen">(</span><span class="mord">1</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.731</span></span></span></span>——四个点只是原地缩成了一个小正方形，依然是对角分布！<strong>不先用 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>1</mn></msub><mo separator="true">,</mo><msub><mi>b</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">W_1, b_1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 混维度与移门槛，单独施加非线性激活毫无作用。</strong></li>
+        <li><strong>最后切回「③ 完整 FFN 原语」点击「📘 加载教科书构造解」：</strong>盯住右图！经过 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>1</mn></msub><mo separator="true">,</mo><msub><mi>b</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">W_1, b_1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 和 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">SiLU</mi><mo>⁡</mo></mrow><annotation encoding="application/x-tex">\operatorname{SiLU}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mop"><span class="mord mathrm">SiLU</span></span></span></span></span> 之后，原本在对角线上的 <code>(0,1)</code> 与 <code>(1,0)</code> 被<strong>折叠重合到同一个点</strong> <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mn>1.76</mn><mo separator="true">,</mo><mtext> </mtext><mo>−</mo><mn>0.24</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(1.76,\,-0.24)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">1.76</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">−</span><span class="mord">0.24</span><span class="mclose">)</span></span></span></span>，而 <code>(0,0)</code> 和 <code>(1,1)</code> 落在另一侧——输出层的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>2</mn></msub><mo separator="true">,</mo><msub><mi>b</mi><mtext>out</mtext></msub></mrow><annotation encoding="application/x-tex">W_2, b_{\text{out}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">out</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 只需在隐层空间画<strong>一条直线</strong>就 100% 切开 XOR！你可以顺手拖动滑块里的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>b</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">b_1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 或 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>b</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">b_2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>，亲眼看看“门槛一偏，折叠立刻崩塌”。</li>
+      </ol>
+
+      <h2>2. 教科书手算解拆解：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>XOR</mtext><mo>=</mo><mtext>OR</mtext><mo>−</mo><mtext>AND</mtext></mrow><annotation encoding="application/x-tex">\text{XOR} = \text{OR} - \text{AND}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord">XOR</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord">OR</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord">AND</span></span></span></span></span></h2>
+      <p>
+        在经典教科书（Goodfellow《深度学习》第 6.1 节）里，两层 MLP 拟合 XOR 的构造极其优雅：让两个隐藏神经元用<strong>完全相同的方向 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">W_1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></strong>（同时把 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mn>1</mn></msub><mo separator="true">,</mo><msub><mi>x</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">x_1, x_2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 加在一起），只靠<strong>不同的偏置门槛 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>b</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">b_1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></strong> 分别充当 <strong>OR 门</strong> 与 <strong>AND 门</strong>：
+      </p>
+      <div class="math-block"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable rowspacing="0.25em" columnalign="right left" columnspacing="0em"><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><msub><mi>h</mi><mn>1</mn></msub></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mi mathvariant="normal">SiLU</mi><mo>⁡</mo><mo stretchy="false">(</mo><munder><munder><mrow><mn>4</mn><msub><mi>x</mi><mn>1</mn></msub><mo>+</mo><mn>4</mn><msub><mi>x</mi><mn>2</mn></msub><mo>−</mo><mn>2</mn></mrow><mo stretchy="true">⏟</mo></munder><mrow><mtext>OR 探测：门槛在 </mtext><msub><mi>x</mi><mn>1</mn></msub><mo>+</mo><msub><mi>x</mi><mn>2</mn></msub><mo>=</mo><mn>0.5</mn></mrow></munder><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="2em"/><msub><mi>h</mi><mn>2</mn></msub><mo>=</mo><mi mathvariant="normal">SiLU</mi><mo>⁡</mo><mo stretchy="false">(</mo><munder><munder><mrow><mn>4</mn><msub><mi>x</mi><mn>1</mn></msub><mo>+</mo><mn>4</mn><msub><mi>x</mi><mn>2</mn></msub><mo>−</mo><mn>6</mn></mrow><mo stretchy="true">⏟</mo></munder><mrow><mtext>AND 探测：门槛在 </mtext><msub><mi>x</mi><mn>1</mn></msub><mo>+</mo><msub><mi>x</mi><mn>2</mn></msub><mo>=</mo><mn>1.5</mn></mrow></munder><mo stretchy="false">)</mo></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mover accent="true"><mi>y</mi><mo>^</mo></mover></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mi>σ</mi><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><munder><munder><mrow><mn>4</mn><mtext> </mtext><msub><mi>h</mi><mn>1</mn></msub><mo>−</mo><mn>16</mn><mtext> </mtext><msub><mi>h</mi><mn>2</mn></msub><mo>−</mo><mn>3</mn></mrow><mo stretchy="true">⏟</mo></munder><mtext>放行 OR，重罚 AND</mtext></munder><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow></mstyle></mtd></mtr></mtable><annotation encoding="application/x-tex">\begin{aligned} h_1 &amp;= \operatorname{SiLU}(\underbrace{4x_1 + 4x_2 - 2}_{\text{OR 探测：门槛在 } x_1+x_2=0.5}), \qquad h_2 = \operatorname{SiLU}(\underbrace{4x_1 + 4x_2 - 6}_{\text{AND 探测：门槛在 } x_1+x_2=1.5}) \\[6pt] \hat{y} &amp;= \sigma\big(\underbrace{4\,h_1 - 16\,h_2 - 3}_{\text{放行 OR，重罚 AND}}\big) \end{aligned}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:5.3428em;vertical-align:-2.4214em;"></span><span class="mord"><span class="mtable"><span class="col-align-r"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:2.9214em;"><span style="top:-5.0814em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-2.3549em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:2.4214em;"><span></span></span></span></span></span><span class="col-align-l"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:2.9214em;"><span style="top:-5.0814em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mop"><span class="mord mathrm">SiLU</span></span><span class="mopen">(</span><span class="mord munder"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6444em;"><span style="top:-1.5237em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">OR </span><span class="mord cjk_fallback mtight">探测：门槛在</span><span class="mord mtight"> </span></span><span class="mord mtight"><span class="mord mathnormal mtight">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3173em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mbin mtight">+</span><span class="mord mtight"><span class="mord mathnormal mtight">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3173em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mrel mtight">=</span><span class="mord mtight">0.5</span></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord munder"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6444em;"><span class="svg-align" style="top:-2.202em;"><span class="pstrut" style="height:3em;"></span><span class="stretchy" style="height:0.548em;min-width:1.6em;"><span class="brace-left" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMinYMin slice"><path d="M0 6l6-6h17c12.688 0 19.313.3 20 1 4 4 7.313 8.3 10 13
+ 35.313 51.3 80.813 93.8 136.5 127.5 55.688 33.7 117.188 55.8 184.5 66.5.688
+ 0 2 .3 4 1 18.688 2.7 76 4.3 172 5h399450v120H429l-6-1c-124.688-8-235-61.7
+-331-161C60.687 138.7 32.312 99.3 7 54L0 41V6z"/></svg></span><span class="brace-center" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMidYMin slice"><path d="M199572 214
+c100.7 8.3 195.3 44 280 108 55.3 42 101.7 93 139 153l9 14c2.7-4 5.7-8.7 9-14
+ 53.3-86.7 123.7-153 211-199 66.7-36 137.3-56.3 212-62h199568v120H200432c-178.3
+ 11.7-311.7 78.3-403 201-6 8-9.7 12-11 12-.7.7-6.7 1-18 1s-17.3-.3-18-1c-1.3 0
+-5-4-11-12-44.7-59.3-101.3-106.3-170-141s-145.3-54.3-229-60H0V214z"/></svg></span><span class="brace-right" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMaxYMin slice"><path d="M399994 0l6 6v35l-6 11c-56 104-135.3 181.3-238 232-57.3
+ 28.7-117 45-179 50H-300V214h399897c43.3-7 81-15 113-26 100.7-33 179.7-91 237
+-174 2.7-5 6-9 10-13 .7-1 7.3-1 20-1h17z"/></svg></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">4</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">4</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.798em;"><span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.5764em;"><span></span></span></span></span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mop"><span class="mord mathrm">SiLU</span></span><span class="mopen">(</span><span class="mord munder"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6444em;"><span style="top:-1.5237em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">AND </span><span class="mord cjk_fallback mtight">探测：门槛在</span><span class="mord mtight"> </span></span><span class="mord mtight"><span class="mord mathnormal mtight">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3173em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mbin mtight">+</span><span class="mord mtight"><span class="mord mathnormal mtight">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3173em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mrel mtight">=</span><span class="mord mtight">1.5</span></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord munder"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6444em;"><span class="svg-align" style="top:-2.202em;"><span class="pstrut" style="height:3em;"></span><span class="stretchy" style="height:0.548em;min-width:1.6em;"><span class="brace-left" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMinYMin slice"><path d="M0 6l6-6h17c12.688 0 19.313.3 20 1 4 4 7.313 8.3 10 13
+ 35.313 51.3 80.813 93.8 136.5 127.5 55.688 33.7 117.188 55.8 184.5 66.5.688
+ 0 2 .3 4 1 18.688 2.7 76 4.3 172 5h399450v120H429l-6-1c-124.688-8-235-61.7
+-331-161C60.687 138.7 32.312 99.3 7 54L0 41V6z"/></svg></span><span class="brace-center" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMidYMin slice"><path d="M199572 214
+c100.7 8.3 195.3 44 280 108 55.3 42 101.7 93 139 153l9 14c2.7-4 5.7-8.7 9-14
+ 53.3-86.7 123.7-153 211-199 66.7-36 137.3-56.3 212-62h199568v120H200432c-178.3
+ 11.7-311.7 78.3-403 201-6 8-9.7 12-11 12-.7.7-6.7 1-18 1s-17.3-.3-18-1c-1.3 0
+-5-4-11-12-44.7-59.3-101.3-106.3-170-141s-145.3-54.3-229-60H0V214z"/></svg></span><span class="brace-right" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMaxYMin slice"><path d="M399994 0l6 6v35l-6 11c-56 104-135.3 181.3-238 232-57.3
+ 28.7-117 45-179 50H-300V214h399897c43.3-7 81-15 113-26 100.7-33 179.7-91 237
+-174 2.7-5 6-9 10-13 .7-1 7.3-1 20-1h17z"/></svg></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">4</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">4</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">6</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.798em;"><span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.5764em;"><span></span></span></span></span></span><span class="mclose">)</span></span></span><span style="top:-2.3549em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">σ</span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord munder"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-1.5237em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord cjk_fallback mtight">放行</span><span class="mord mtight"> OR</span><span class="mord cjk_fallback mtight">，重罚</span><span class="mord mtight"> AND</span></span></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord munder"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span class="svg-align" style="top:-2.202em;"><span class="pstrut" style="height:3em;"></span><span class="stretchy" style="height:0.548em;min-width:1.6em;"><span class="brace-left" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMinYMin slice"><path d="M0 6l6-6h17c12.688 0 19.313.3 20 1 4 4 7.313 8.3 10 13
+ 35.313 51.3 80.813 93.8 136.5 127.5 55.688 33.7 117.188 55.8 184.5 66.5.688
+ 0 2 .3 4 1 18.688 2.7 76 4.3 172 5h399450v120H429l-6-1c-124.688-8-235-61.7
+-331-161C60.687 138.7 32.312 99.3 7 54L0 41V6z"/></svg></span><span class="brace-center" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMidYMin slice"><path d="M199572 214
+c100.7 8.3 195.3 44 280 108 55.3 42 101.7 93 139 153l9 14c2.7-4 5.7-8.7 9-14
+ 53.3-86.7 123.7-153 211-199 66.7-36 137.3-56.3 212-62h199568v120H200432c-178.3
+ 11.7-311.7 78.3-403 201-6 8-9.7 12-11 12-.7.7-6.7 1-18 1s-17.3-.3-18-1c-1.3 0
+-5-4-11-12-44.7-59.3-101.3-106.3-170-141s-145.3-54.3-229-60H0V214z"/></svg></span><span class="brace-right" style="height:0.548em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="0.548em" viewBox="0 0 400000 548" preserveAspectRatio="xMaxYMin slice"><path d="M399994 0l6 6v35l-6 11c-56 104-135.3 181.3-238 232-57.3
+ 28.7-117 45-179 50H-300V214h399897c43.3-7 81-15 113-26 100.7-33 179.7-91 237
+-174 2.7-5 6-9 10-13 .7-1 7.3-1 20-1h17z"/></svg></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">4</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">16</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">3</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.798em;"><span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.4763em;"><span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:2.4214em;"><span></span></span></span></span></span></span></span></span></span></span></span></div>
+      <ul>
+        <li><strong>当输入是 <code>(0, 0)</code>：</strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mn>1</mn></msub><mo>+</mo><msub><mi>x</mi><mn>2</mn></msub><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">x_1+x_2=0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span>，两盏探测灯都在门槛之下（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>h</mi><mn>1</mn></msub><mo>≈</mo><mo>−</mo><mn>0.24</mn><mo separator="true">,</mo><mtext>  </mtext><msub><mi>h</mi><mn>2</mn></msub><mo>≈</mo><mo>−</mo><mn>0.02</mn></mrow><annotation encoding="application/x-tex">h_1 \approx -0.24,\; h_2 \approx -0.02</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord">−</span><span class="mord">0.24</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">0.02</span></span></span></span>），输出 logit <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≈</mo><mo>−</mo><mn>3.71</mn><mo>⇒</mo><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>≈</mo><mn>0.02</mn></mrow><annotation encoding="application/x-tex">\approx -3.71 \Rightarrow \hat{y} \approx 0.02</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4831em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">3.71</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">⇒</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.02</span></span></span></span>（判定 <strong>0</strong>）。</li>
+        <li><strong>当输入是 <code>(0, 1)</code> 或 <code>(1, 0)</code>：</strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mn>1</mn></msub><mo>+</mo><msub><mi>x</mi><mn>2</mn></msub><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">x_1+x_2=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>，跨过了 OR 门槛（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>h</mi><mn>1</mn></msub><mo>≈</mo><mo>+</mo><mn>1.76</mn></mrow><annotation encoding="application/x-tex">h_1 \approx +1.76</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">+</span><span class="mord">1.76</span></span></span></span>），但没过 AND 门槛（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>h</mi><mn>2</mn></msub><mo>≈</mo><mo>−</mo><mn>0.24</mn></mrow><annotation encoding="application/x-tex">h_2 \approx -0.24</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">0.24</span></span></span></span>），输出 logit <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≈</mo><mo>+</mo><mn>7.86</mn><mo>⇒</mo><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>≈</mo><mn>1.00</mn></mrow><annotation encoding="application/x-tex">\approx +7.86 \Rightarrow \hat{y} \approx 1.00</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4831em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">+</span><span class="mord">7.86</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">⇒</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">1.00</span></span></span></span>（判定 <strong>1</strong>）。</li>
+        <li><strong>当输入是 <code>(1, 1)</code>：</strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mn>1</mn></msub><mo>+</mo><msub><mi>x</mi><mn>2</mn></msub><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">x_1+x_2=2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span>，两盏灯同时亮起（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>h</mi><mn>1</mn></msub><mo>≈</mo><mo>+</mo><mn>5.99</mn><mo separator="true">,</mo><mtext>  </mtext><msub><mi>h</mi><mn>2</mn></msub><mo>≈</mo><mo>+</mo><mn>1.76</mn></mrow><annotation encoding="application/x-tex">h_1 \approx +5.99,\; h_2 \approx +1.76</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord">+</span><span class="mord">5.99</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">+</span><span class="mord">1.76</span></span></span></span>），<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>16</mn><mtext> </mtext><msub><mi>h</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">-16\,h_2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord">−</span><span class="mord">16</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 的强负权重瞬间把输出拉回负区（logit <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≈</mo><mo>−</mo><mn>7.25</mn><mo>⇒</mo><mover accent="true"><mi>y</mi><mo>^</mo></mover><mo>≈</mo><mn>0.001</mn></mrow><annotation encoding="application/x-tex">\approx -7.25 \Rightarrow \hat{y} \approx 0.001</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4831em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">7.25</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">⇒</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.001</span></span></span></span>，判定 <strong>0</strong>）！</li>
+      </ul>
+
+      <div class="callout ok">
+        <strong>🔗 回到 TinyLM 的 §05 前馈网络（FFN）：</strong><br/>
+        你在上面亲手操作的 <code>2 → 2 → 1</code> 小网络，和 TinyLM §05 里的 <code>8 → 16 → 8</code> 前馈网络 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>f</mi><mi>t</mi></msub><mo>=</mo><mi mathvariant="normal">SiLU</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>u</mi><msub><mi>W</mi><mn>1</mn></msub><mo>+</mo><msub><mi>b</mi><mn>1</mn></msub><mo stretchy="false">)</mo><msub><mi>W</mi><mn>2</mn></msub><mo>+</mo><msub><mi>b</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">f_t = \operatorname{SiLU}(u W_1 + b_1) W_2 + b_2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.10764em;">f</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.1076em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop"><span class="mord mathrm">SiLU</span></span><span class="mopen">(</span><span class="mord mathnormal">u</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 在数学上是<strong>一模一样的原语</strong>！只不过 TinyLM 把输入特征从 2 维扩成了 8 维（语境词向量），把隐藏探测灯从 2 盏扩成了 16 盏（检测诸如「主语是小猫 ∧ 当前动词是吃」这类高维逻辑与门），再把 16 盏灯的亮暗状态通过 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>2</mn></msub><mo separator="true">,</mo><msub><mi>b</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">W_2, b_2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 写回 8 维残差流（推出偏向「鱼」的信号）。
+      </div>
+    </article>
+  </div>
+
+  <script>
+  (() => {
+    const DATA = {
+      NAND: [
+        { x1: 0, x2: 0, y: 1 },
+        { x1: 0, x2: 1, y: 1 },
+        { x1: 1, x2: 0, y: 1 },
+        { x1: 1, x2: 1, y: 0 },
+      ],
+      XOR: [
+        { x1: 0, x2: 0, y: 0 },
+        { x1: 0, x2: 1, y: 1 },
+        { x1: 1, x2: 0, y: 1 },
+        { x1: 1, x2: 1, y: 0 },
+      ]
+    };
+
+    const PRESETS = {
+      XOR: {
+        ffn:       { w11: 4.0, w21: 4.0, b1: -2.0, w12: 4.0, w22: 4.0, b2: -6.0, v1: 4.0, v2: -16.0, c: -3.0 },
+        linear:    { w11: 0, w21: 0, b1: 0, w12: 0, w22: 0, b2: 0, v1: 0.0, v2: 0.0, c: 0.0 },
+        silu_only: { w11: 0, w21: 0, b1: 0, w12: 0, w22: 0, b2: 0, v1: 0.0, v2: 0.0, c: 0.0 },
+      },
+      NAND: {
+        ffn:       { w11: 4.0, w21: 4.0, b1: -6.0, w12: -4.0, w22: -4.0, b2: 6.0, v1: -5.0, v2: 1.5, c: 2.0 },
+        linear:    { w11: 0, w21: 0, b1: 0, w12: 0, w22: 0, b2: 0, v1: -6.0, v2: -6.0, c: 9.0 },
+        silu_only: { w11: 0, w21: 0, b1: 0, w12: 0, w22: 0, b2: 0, v1: -8.0, v2: -8.0, c: 9.0 },
+      }
+    };
+
+    let task = 'XOR';
+    let mode = 'ffn';
+    let steps = 0;
+    let params = { ...PRESETS.XOR.ffn };
+    let adam = null;
+    let animId = null;
+
+    const KEYS = ['w11','w21','b1','w12','w22','b2','v1','v2','c'];
+
+    function sigmoid(x) {
+      if (x >= 0) { const e = Math.exp(-x); return 1 / (1 + e); }
+      const e = Math.exp(x); return e / (1 + e);
+    }
+    function silu(x) { return x * sigmoid(x); }
+    function siluGrad(x) {
+      const s = sigmoid(x);
+      return s * (1 + x * (1 - s));
+    }
+
+    function forwardPoint(x1, x2, p = params, m = mode) {
+      if (m === 'linear') {
+        const h1 = x1, h2 = x2;
+        const logit = p.v1 * h1 + p.v2 * h2 + p.c;
+        return { z1: x1, z2: x2, h1, h2, logit, yHat: sigmoid(logit) };
+      }
+      if (m === 'silu_only') {
+        const h1 = silu(x1), h2 = silu(x2);
+        const logit = p.v1 * h1 + p.v2 * h2 + p.c;
+        return { z1: x1, z2: x2, h1, h2, logit, yHat: sigmoid(logit) };
+      }
+      const z1 = p.w11 * x1 + p.w21 * x2 + p.b1;
+      const z2 = p.w12 * x1 + p.w22 * x2 + p.b2;
+      const h1 = silu(z1);
+      const h2 = silu(z2);
+      const logit = p.v1 * h1 + p.v2 * h2 + p.c;
+      return { z1, z2, h1, h2, logit, yHat: sigmoid(logit) };
+    }
+
+    function evalDataset() {
+      const ds = DATA[task];
+      let loss = 0, correct = 0;
+      const rows = ds.map(d => {
+        const out = forwardPoint(d.x1, d.x2);
+        const eps = 1e-9;
+        const pClip = Math.min(1 - eps, Math.max(eps, out.yHat));
+        loss += -(d.y * Math.log(pClip) + (1 - d.y) * Math.log(1 - pClip));
+        const pred = out.yHat >= 0.5 ? 1 : 0;
+        if (pred === d.y) correct++;
+        return { ...d, ...out, pred };
+      });
+      return { loss: loss / ds.length, correct, total: ds.length, rows };
+    }
+
+    function resetAdam() {
+      adam = { t: 0, m: {}, v: {} };
+      for (const k of KEYS) { adam.m[k] = 0; adam.v[k] = 0; }
+    }
+
+    function trainStep(lr = 0.08) {
+      if (!adam) resetAdam();
+      const ds = DATA[task];
+      const grad = {};
+      for (const k of KEYS) grad[k] = 0;
+
+      for (const d of ds) {
+        const out = forwardPoint(d.x1, d.x2);
+        const g = (out.yHat - d.y) / ds.length;
+        grad.v1 += g * out.h1;
+        grad.v2 += g * out.h2;
+        grad.c  += g;
+        if (mode === 'ffn') {
+          const dz1 = g * params.v1 * siluGrad(out.z1);
+          const dz2 = g * params.v2 * siluGrad(out.z2);
+          grad.w11 += dz1 * d.x1;
+          grad.w21 += dz1 * d.x2;
+          grad.b1  += dz1;
+          grad.w12 += dz2 * d.x1;
+          grad.w22 += dz2 * d.x2;
+          grad.b2  += dz2;
+        }
+      }
+
+      adam.t++;
+      const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+      const activeKeys = mode === 'ffn' ? KEYS : ['v1','v2','c'];
+      for (const k of activeKeys) {
+        adam.m[k] = b1 * adam.m[k] + (1 - b1) * grad[k];
+        adam.v[k] = b2 * adam.v[k] + (1 - b2) * grad[k] * grad[k];
+        const mh = adam.m[k] / (1 - Math.pow(b1, adam.t));
+        const vh = adam.v[k] / (1 - Math.pow(b2, adam.t));
+        params[k] -= lr * mh / (Math.sqrt(vh) + eps);
+        // Clamp softly inside slider bounds so UI stays synchronized
+        const el = document.getElementById('s_' + k);
+        if (el) {
+          const mn = parseFloat(el.min), mx = parseFloat(el.max);
+          params[k] = Math.max(mn, Math.min(mx, params[k]));
+        }
+      }
+      steps++;
+    }
+
+    function randomInit() {
+      stopAnim();
+      const r = (scale) => (Math.random() * 2 - 1) * scale;
+      // Gently break symmetry between hidden neuron 1 and 2 so Adam reliably converges on XOR
+      params = {
+        w11: +(1.2 + r(0.8)).toFixed(2),
+        w21: +(1.2 + r(0.8)).toFixed(2),
+        b1:  +(-0.4 + r(0.6)).toFixed(2),
+        w12: +(-1.2 + r(0.8)).toFixed(2),
+        w22: +(1.2 + r(0.8)).toFixed(2),
+        b2:  +(-0.4 + r(0.6)).toFixed(2),
+        v1:  +(1.0 + r(0.6)).toFixed(2),
+        v2:  +(-1.0 + r(0.6)).toFixed(2),
+        c:   +(r(0.4)).toFixed(2),
+      };
+      steps = 0;
+      resetAdam();
+      renderAll();
+    }
+
+    function stopAnim() {
+      if (animId !== null) { cancelAnimationFrame(animId); animId = null; }
+    }
+
+    function probColor(p) {
+      // 0 -> soft blue (#3b82f6), 0.5 -> near white (#f8fafc), 1 -> soft orange (#f97316)
+      let r, g, b;
+      if (p < 0.5) {
+        const t = p / 0.5;
+        r = Math.round(59  + (248 - 59)  * t);
+        g = Math.round(130 + (250 - 130) * t);
+        b = Math.round(246 + (252 - 246) * t);
+      } else {
+        const t = (p - 0.5) / 0.5;
+        r = Math.round(248 + (249 - 248) * t);
+        g = Math.round(250 + (115 - 250) * t);
+        b = Math.round(252 + (22  - 252) * t);
+      }
+      return [r, g, b];
+    }
+
+    function drawInputCanvas() {
+      const cv = document.getElementById('cvInput');
+      const ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      const padL = 42, padR = 18, padT = 18, padB = 36;
+      const pw = W - padL - padR, ph = H - padT - padB;
+      const minV = -0.35, maxV = 1.35;
+
+      const toX = (x) => padL + ((x - minV) / (maxV - minV)) * pw;
+      const toY = (y) => padT + ph - ((y - minV) / (maxV - minV)) * ph;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Heatmap
+      const img = ctx.createImageData(pw, ph);
+      const data = img.data;
+      for (let py = 0; py < ph; py++) {
+        const x2 = minV + ((ph - 1 - py) / ph) * (maxV - minV);
+        for (let px = 0; px < pw; px++) {
+          const x1 = minV + (px / pw) * (maxV - minV);
+          const out = forwardPoint(x1, x2);
+          const [r, g, b] = probColor(out.yHat);
+          const idx = (py * pw + px) * 4;
+          // Crisp white decision boundary contour near logit = 0
+          if (Math.abs(out.logit) < 0.09) {
+            data[idx] = 255; data[idx+1] = 255; data[idx+2] = 255; data[idx+3] = 255;
+          } else {
+            data[idx] = r; data[idx+1] = g; data[idx+2] = b; data[idx+3] = 235;
+          }
+        }
+      }
+      ctx.putImageData(img, padL, padT);
+
+      // Frame & grid
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
+      ctx.strokeRect(padL, padT, pw, ph);
+
+      ctx.font = '11px ui-monospace, monospace';
+      ctx.fillStyle = '#475569';
+      for (const tick of [0, 0.5, 1]) {
+        const tx = toX(tick), ty = toY(tick);
+        ctx.strokeStyle = 'rgba(15,23,42,0.12)';
+        ctx.beginPath(); ctx.moveTo(tx, padT); ctx.lineTo(tx, padT + ph); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(padL, ty); ctx.lineTo(padL + pw, ty); ctx.stroke();
+        ctx.fillText(tick.toString(), tx - 6, padT + ph + 15);
+        ctx.fillText(tick.toString(), 14, ty + 4);
+      }
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.fillStyle = '#334155';
+      ctx.fillText('x₁', padL + pw / 2 - 6, H - 6);
+      ctx.fillText('x₂', 6, padT + ph / 2);
+
+      // Draw hidden neuron threshold lines z1=0, z2=0 in FFN mode
+      if (mode === 'ffn') {
+        const drawLine = (a, b, c, color, label) => {
+          if (Math.abs(a) < 1e-4 && Math.abs(b) < 1e-4) return;
+          ctx.save();
+          ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+          ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          if (Math.abs(b) > Math.abs(a)) {
+            const yA = (-c - a * minV) / b;
+            const yB = (-c - a * maxV) / b;
+            ctx.moveTo(toX(minV), toY(yA));
+            ctx.lineTo(toX(maxV), toY(yB));
+          } else {
+            const xA = (-c - b * minV) / a;
+            const xB = (-c - b * maxV) / a;
+            ctx.moveTo(toX(xA), toY(minV));
+            ctx.lineTo(toX(xB), toY(maxV));
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        };
+        drawLine(params.w11, params.w21, params.b1, '#7c3aed', 'z₁=0');
+        drawLine(params.w12, params.w22, params.b2, '#059669', 'z₂=0');
+      }
+
+      // Plot the 4 truth-table points
+      for (const d of DATA[task]) {
+        const cx = toX(d.x1), cy = toY(d.x2);
+        const out = forwardPoint(d.x1, d.x2);
+        ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+        ctx.fillStyle = d.y === 1 ? '#ea580c' : '#1d4ed8';
+        ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px ui-monospace, monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(d.y.toString(), cx, cy);
+
+        // Label with coords & prediction
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        const lbl = '(' + d.x1 + ',' + d.x2 + ') ŷ=' + out.yHat.toFixed(2);
+        const lx = d.x1 === 1 ? cx - 94 : cx + 14;
+        const ly = d.x2 === 1 ? cy + 22 : cy - 12;
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.fillRect(lx - 3, ly - 11, 92, 15);
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 10.5px ui-monospace, monospace';
+        ctx.fillText(lbl, lx, ly);
+      }
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
+    function drawHiddenCanvas() {
+      const cv = document.getElementById('cvHidden');
+      const ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      const padL = 46, padR = 18, padT = 18, padB = 36;
+      const pw = W - padL - padR, ph = H - padT - padB;
+
+      const pts = DATA[task].map(d => ({ ...d, ...forwardPoint(d.x1, d.x2) }));
+      let minX = Math.min(...pts.map(p => p.h1), -0.5);
+      let maxX = Math.max(...pts.map(p => p.h1), 1.5);
+      let minY = Math.min(...pts.map(p => p.h2), -0.5);
+      let maxY = Math.max(...pts.map(p => p.h2), 1.5);
+      const spanX = Math.max(1.2, maxX - minX);
+      const spanY = Math.max(1.2, maxY - minY);
+      minX -= spanX * 0.22; maxX += spanX * 0.22;
+      minY -= spanY * 0.22; maxY += spanY * 0.22;
+
+      const toX = (x) => padL + ((x - minX) / (maxX - minX)) * pw;
+      const toY = (y) => padT + ph - ((y - minY) / (maxY - minY)) * ph;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Output linear classifier heatmap in (h1, h2) space
+      const img = ctx.createImageData(pw, ph);
+      const data = img.data;
+      for (let py = 0; py < ph; py++) {
+        const h2 = minY + ((ph - 1 - py) / ph) * (maxY - minY);
+        for (let px = 0; px < pw; px++) {
+          const h1 = minX + (px / pw) * (maxX - minX);
+          const logit = params.v1 * h1 + params.v2 * h2 + params.c;
+          const p = sigmoid(logit);
+          const [r, g, b] = probColor(p);
+          const idx = (py * pw + px) * 4;
+          if (Math.abs(logit) < 0.09) {
+            data[idx] = 255; data[idx+1] = 255; data[idx+2] = 255; data[idx+3] = 255;
+          } else {
+            data[idx] = r; data[idx+1] = g; data[idx+2] = b; data[idx+3] = 225;
+          }
+        }
+      }
+      ctx.putImageData(img, padL, padT);
+
+      // Frame & zero axes
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
+      ctx.strokeRect(padL, padT, pw, ph);
+
+      ctx.strokeStyle = 'rgba(15,23,42,0.22)'; ctx.lineWidth = 1;
+      if (minX <= 0 && maxX >= 0) {
+        ctx.beginPath(); ctx.moveTo(toX(0), padT); ctx.lineTo(toX(0), padT + ph); ctx.stroke();
+      }
+      if (minY <= 0 && maxY >= 0) {
+        ctx.beginPath(); ctx.moveTo(padL, toY(0)); ctx.lineTo(padL + pw, toY(0)); ctx.stroke();
+      }
+
+      // Draw crisp linear separator v1*h1 + v2*h2 + c = 0
+      if (Math.abs(params.v1) > 1e-4 || Math.abs(params.v2) > 1e-4) {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        if (Math.abs(params.v2) > Math.abs(params.v1)) {
+          const yA = (-params.c - params.v1 * minX) / params.v2;
+          const yB = (-params.c - params.v1 * maxX) / params.v2;
+          ctx.moveTo(toX(minX), toY(yA));
+          ctx.lineTo(toX(maxX), toY(yB));
+        } else {
+          const xA = (-params.c - params.v2 * minY) / params.v1;
+          const xB = (-params.c - params.v2 * maxY) / params.v1;
+          ctx.moveTo(toX(xA), toY(minY));
+          ctx.lineTo(toX(xB), toY(maxY));
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Axis labels
+      ctx.font = '10.5px ui-monospace, monospace'; ctx.fillStyle = '#475569';
+      ctx.fillText(minX.toFixed(1), padL, padT + ph + 15);
+      ctx.fillText(maxX.toFixed(1), padL + pw - 22, padT + ph + 15);
+      ctx.fillText(minY.toFixed(1), 6, padT + ph);
+      ctx.fillText(maxY.toFixed(1), 6, padT + 10);
+      ctx.font = 'bold 12px system-ui, sans-serif'; ctx.fillStyle = '#334155';
+      const ax1 = mode === 'linear' ? 'x₁' : (mode === 'silu_only' ? 'SiLU(x₁)' : 'h₁');
+      const ax2 = mode === 'linear' ? 'x₂' : (mode === 'silu_only' ? 'SiLU(x₂)' : 'h₂');
+      ctx.fillText(ax1, padL + pw / 2 - 10, H - 6);
+      ctx.fillText(ax2, 4, padT + ph / 2);
+
+      // Group nearly overlapping points so labels don't collide
+      const placed = [];
+      for (const p of pts) {
+        const cx = toX(p.h1), cy = toY(p.h2);
+        const dup = placed.filter(q => Math.hypot(q.cx - cx, q.cy - cy) < 10).length;
+        placed.push({ cx, cy });
+
+        ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+        ctx.fillStyle = p.y === 1 ? '#ea580c' : '#1d4ed8';
+        ctx.fill();
+        ctx.lineWidth = 2.4; ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10.5px ui-monospace, monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(p.y.toString(), cx, cy);
+
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        const tag = '(' + p.x1 + ',' + p.x2 + ')';
+        let lx = cx + 13;
+        if (lx + 38 > padL + pw) lx = cx - 48;
+        const ly = cy - 4 + dup * 16;
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(lx - 2, ly - 10, 38, 14);
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 10.5px ui-monospace, monospace';
+        ctx.fillText(tag, lx, ly);
+      }
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
+    function fmtSign(v, varName, isFirst = false) {
+      const s = v >= 0 ? (isFirst ? '' : ' + ') : (isFirst ? '-' : ' - ');
+      return s + Math.abs(v).toFixed(1) + varName;
+    }
+
+    function renderAll() {
+      // Sync sliders
+      for (const k of KEYS) {
+        const sl = document.getElementById('s_' + k);
+        const vl = document.getElementById('v_' + k);
+        sl.value = params[k];
+        vl.textContent = params[k].toFixed(1);
+      }
+
+      // Enable/disable hidden cards according to mode
+      const isFFN = mode === 'ffn';
+      document.getElementById('cardH1').classList.toggle('disabled', !isFFN);
+      document.getElementById('cardH2').classList.toggle('disabled', !isFFN);
+      document.getElementById('lbl_v1').textContent = isFFN ? 'v₁' : 'w₁';
+      document.getElementById('lbl_v2').textContent = isFFN ? 'v₂' : 'w₂';
+
+      const f1 = isFFN ? 'h₁' : (mode === 'silu_only' ? 'SiLU(x₁)' : 'x₁');
+      const f2 = isFFN ? 'h₂' : (mode === 'silu_only' ? 'SiLU(x₂)' : 'x₂');
+      document.getElementById('eqH1').textContent = isFFN
+        ? 'h₁ = SiLU(' + fmtSign(params.w11,'x₁',true) + fmtSign(params.w21,'x₂') + fmtSign(params.b1,'') + ')'
+        : '（当前模式未启用隐层 W₁, b₁）';
+      document.getElementById('eqH2').textContent = isFFN
+        ? 'h₂ = SiLU(' + fmtSign(params.w12,'x₁',true) + fmtSign(params.w22,'x₂') + fmtSign(params.b2,'') + ')'
+        : '（当前模式未启用隐层 W₁, b₁）';
+      document.getElementById('eqOut').textContent =
+        'ŷ = σ(' + fmtSign(params.v1, f1, true) + fmtSign(params.v2, f2) + fmtSign(params.c, '') + ')';
+
+      // Update subtitles
+      const rightTitle = document.getElementById('rightTitle');
+      const rightSub = document.getElementById('rightSub');
+      const leftSub = document.getElementById('leftSub');
+      if (mode === 'linear') {
+        leftSub.textContent = '纯线性模型只能画一条直线（白色等高线），没有隐层折痕。';
+        rightTitle.textContent = '右图：线性模型没有隐藏层，特征仍是原始 (x₁, x₂)';
+        rightSub.textContent = '黑线是输出分类器 w₁x₁ + w₂x₂ + c = 0。对 XOR 来说，四个点对角分布，任何直线都切不开！';
+      } else if (mode === 'silu_only') {
+        leftSub.textContent = '只对输入直接做逐元素 SiLU(x₁), SiLU(x₂)，没有任何跨维度 W₁ 与门槛 b₁。';
+        rightTitle.textContent = '右图：逐元素映射后的 (SiLU(x₁), SiLU(x₂))';
+        rightSub.textContent = '看！单元素操作只把 1 缩成 0.731，四个点依然保持正方形对角阵型——黑线照样绝对切不开 XOR！';
+      } else {
+        leftSub.textContent = '紫色虚线 = 神经元 1 门槛 (z₁=0)，绿色虚线 = 神经元 2 门槛 (z₂=0)，白线 = 最终决策边界。';
+        rightTitle.textContent = '右图：隐层表示空间 (h₁, h₂) = SiLU(xW₁ + b₁)';
+        rightSub.textContent = '关键顿悟！W₁+b₁+SiLU 把原本对角分布的 4 个点“折叠”到了新位置，让黑线（W₂, c）一刀切开！';
+      }
+
+      // Metrics & truth table
+      const ev = evalDataset();
+      document.getElementById('mSteps').textContent = steps;
+      const mLoss = document.getElementById('mLoss');
+      mLoss.textContent = ev.loss.toFixed(4);
+      mLoss.className = 'metric-v ' + (ev.loss < 0.08 ? 'good' : (ev.loss > 0.5 ? 'bad' : ''));
+      const mAcc = document.getElementById('mAcc');
+      mAcc.textContent = ev.correct + '/' + ev.total + ' (' + Math.round(ev.correct / ev.total * 100) + '%)';
+      mAcc.className = 'metric-v ' + (ev.correct === 4 ? 'good' : 'bad');
+      document.getElementById('mParams').textContent = isFFN ? '9' : '3';
+
+      const tb = document.getElementById('truthBody');
+      tb.innerHTML = ev.rows.map(r => {
+        const ok = r.pred === r.y;
+        return '<tr>'
+          + '<td>(' + r.x1 + ', ' + r.x2 + ')</td>'
+          + '<td>(' + r.z1.toFixed(2) + ', ' + r.z2.toFixed(2) + ')</td>'
+          + '<td>(' + r.h1.toFixed(2) + ', ' + r.h2.toFixed(2) + ')</td>'
+          + '<td>' + (r.logit >= 0 ? '+' : '') + r.logit.toFixed(2) + '</td>'
+          + '<td><strong>' + r.yHat.toFixed(3) + '</strong></td>'
+          + '<td><span class="' + (r.y === 1 ? 'pill-y1' : 'pill-y0') + '">' + r.y + '</span></td>'
+          + '<td><span class="' + (ok ? 'pill-ok' : 'pill-err') + '">' + (ok ? '✓ 正确' : '✗ 错判') + '</span></td>'
+          + '</tr>';
+      }).join('');
+
+      // Diagnostic callout
+      const diag = document.getElementById('diagNote');
+      if (task === 'XOR' && mode === 'linear') {
+        diag.innerHTML = '⚠️ <strong>纯线性困境（1969 感知机难题）：</strong>XOR 的正例 <code>(0,1),(1,0)</code> 与负例 <code>(0,0),(1,1)</code> 处于对角位置。不管怎么训练，单条直线最多只对 3 个点（或全部输出 0.5，Loss = 0.6931）。';
+      } else if (task === 'XOR' && mode === 'silu_only') {
+        diag.innerHTML = '⚠️ <strong>只套 SiLU 依然无解！</strong>因为 <code>SiLU</code> 是严格逐元素（单元素）操作，<code>(0,0),(0,1),(1,0),(1,1)</code> 仅仅被原地缩成了 <code>(0,0),(0,0.73),(0.73,0),(0.73,0.73)</code>——依然是正方形对角阵型，证明没有 <code>W₁, b₁</code> 混维度与调门槛，非线性激活根本发挥不出威力！';
+      } else if (task === 'XOR' && mode === 'ffn') {
+        diag.innerHTML = ev.correct === 4
+          ? '✅ <strong>空间折叠成功！</strong>看右图：<code>W₁</code>（跨维度混合）+ <code>b₁</code>（平移门槛）+ <code>SiLU</code>（逐元素折弯）把 <code>(0,1)</code> 与 <code>(1,0)</code> 推到了黑线一侧，把 <code>(0,0)</code> 与 <code>(1,1)</code> 推到了另一侧——两层原语轻松攻克 XOR！试着拖动滑块 <code>b₁</code> 或 <code>b₂</code> 看看门槛移位会发生什么。'
+          : '🔧 当前参数尚未把 XOR 折叠开：点击 <strong>▶ 自动训练</strong> 让 Adam 自己学，或点击 <strong>📘 加载教科书构造解</strong> 直接看经典的 OR − AND 折叠！';
+      } else {
+        diag.innerHTML = ev.correct === 4
+          ? '✅ <strong>NAND 拟合成功！</strong>NAND 只有 <code>(1,1)</code> 是 0，另外三个点是 1，天然线性可分——即使只有 3 个参数的纯线性模型也能一刀切开（而 2 神经元 FFN 则可以把其中一个神经元变成 AND 探测器再取反）。'
+          : '🔧 点击 <strong>▶ 自动训练</strong> 或 <strong>📘 加载教科书构造解</strong> 拟合 NAND！';
+      }
+
+      drawInputCanvas();
+      drawHiddenCanvas();
+    }
+
+    // Bind controls
+    document.getElementById('taskBtns').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-task]');
+      if (!btn) return;
+      stopAnim();
+      task = btn.dataset.task;
+      document.querySelectorAll('#taskBtns .btn').forEach(b => b.classList.toggle('active', b === btn));
+      params = { ...PRESETS[task][mode] };
+      steps = 0; resetAdam(); renderAll();
+    });
+
+    document.getElementById('modeBtns').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mode]');
+      if (!btn) return;
+      stopAnim();
+      mode = btn.dataset.mode;
+      document.querySelectorAll('#modeBtns .btn').forEach(b => b.classList.toggle('active', b === btn));
+      params = { ...PRESETS[task][mode] };
+      steps = 0; resetAdam(); renderAll();
+    });
+
+    document.getElementById('btnPreset').addEventListener('click', () => {
+      stopAnim();
+      params = { ...PRESETS[task][mode] };
+      steps = 0; resetAdam(); renderAll();
+    });
+
+    document.getElementById('btnReset').addEventListener('click', randomInit);
+
+    document.getElementById('btnStep').addEventListener('click', () => {
+      stopAnim();
+      for (let i = 0; i < 20; i++) trainStep(0.08);
+      renderAll();
+    });
+
+    document.getElementById('btnTrain').addEventListener('click', () => {
+      stopAnim();
+      // If starting from a zeroed or already-solved preset, start from fresh random init so user watches learning!
+      const ev0 = evalDataset();
+      if (steps === 0 && (ev0.correct === 4 || (params.v1 === 0 && params.v2 === 0 && params.c === 0))) {
+        randomInit();
+      }
+      let remaining = 400;
+      const tick = () => {
+        const batch = Math.min(8, remaining);
+        for (let i = 0; i < batch; i++) trainStep(0.08);
+        remaining -= batch;
+        renderAll();
+        if (remaining > 0) animId = requestAnimationFrame(tick);
+        else animId = null;
+      };
+      animId = requestAnimationFrame(tick);
+    });
+
+    for (const k of KEYS) {
+      document.getElementById('s_' + k).addEventListener('input', (e) => {
+        stopAnim();
+        params[k] = parseFloat(e.target.value);
+        renderAll();
+      });
+    }
+
+    renderAll();
+  })();
+  </script>
+</body>
+</html>
