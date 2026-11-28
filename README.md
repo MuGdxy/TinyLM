@@ -1,0 +1,82 @@
+# TinyLM — 最直观的大语言模型（LLM）入门路径
+
+> **本仓库不是一本“大而全”的 LLM 百科全书。**
+> 我们的目标只有一个：**找到一条从具体到抽象、最容易感知的最小路径**，让你亲手摸清每一个核心概念（词表、Embedding、Q/K/V、多头注意力、FFN、反向传播、KV Cache、缩放与后训练）到底在算什么，然后再顺畅地去读前沿论文。
+>
+> 这是一个**学习者共创库**——每推进一个阶段，我们会根据真实的卡点与反馈持续打磨、修正和补充下一步内容。
+
+---
+
+## 🎯 三位一体的学习方式
+
+每一个学习步骤都围绕同一套最小例子，配套提供三样东西：
+
+1. **交互式 HTML 教程（`docs/`）**：浏览器直接打开，在页面里点按钮真跑模型、看热力图与概率变化（零外网 CDN 依赖，内置本地 KaTeX 公式渲染）。
+2. **极简 Python / PyTorch 代码（`01-tiny-lm/` 等）**：使用 [`uv`](https://docs.astral.sh/uv/) 管理环境，手写纯 NumPy 版 + 极简 PyTorch 版，每行代码都标注张量形状，与网页实验 100% 对应。
+3. **高杠杆论文索引（`papers/reading-list.md`）**：不堆书单，只放“学完当前这一步就能立刻看懂”的经典与前沿论文直链（Transformer、RoPE、FlashAttention、DeepSeek-V2 / V3 / R1 / V4 等）。
+
+---
+
+## 🗺️ 学习路线（逐步迭代中）
+
+| 步骤 | 主题 | 解决的核心困惑 | 交互式网页 | 代码目录 | 状态 |
+|---|---|---|---|---|---|
+| **Step 01** | **手造微型语言模型（TinyLM）** | 什么是词表、分词、Embedding、位置编码、Q/K/V、多头注意力分工、Causal Mask、FFN、交叉熵香农熵下界、Prefill/Decode 与 KV Cache？ | [`docs/01-tiny-lm/index.html`](docs/01-tiny-lm/index.html) | [`01-tiny-lm/`](01-tiny-lm/) | ✅ 已上线 |
+| **Step 02** | *待定（随学习反馈推进）* | 例如：BPE 分词手写、RoPE 旋转位置编码、或从 MHA → GQA → MLA（DeepSeek-V2） | — | — | 🔜 规划中 |
+| **Step 03** | *待定（随学习反馈推进）* | 例如：MoE 稀疏专家、FP8 低精度与 GPU Roofline、GRPO 强化学习等 | — | — | 🔜 规划中 |
+
+> 欢迎直接提 Issue / 修改笔记，把“哪里突然变抽象了”“哪个概念还需要更具体的例子”记录下来，持续打磨这条路径。
+
+---
+
+## 🚀 快速开始
+
+### 1. 打开交互式网页（推荐第一步先看网页建立直觉！）
+
+最简单的方式是用 Python 启动本地静态服务（或在仓库开启 GitHub Pages，指向 `docs/`）：
+
+```bash
+uv run python -m http.server 8000 --directory docs
+```
+
+然后在浏览器访问：
+- 学习总入口：`http://127.0.0.1:8000/`
+- Step 01 手造 TinyLM 交互教程：`http://127.0.0.1:8000/01-tiny-lm/`
+
+### 2. 运行 Python / PyTorch 代码（使用 `uv`）
+
+```bash
+# 同步依赖（首次运行自动创建 .venv 并安装 numpy + torch）
+uv sync
+
+# 1) 纯 NumPy 手写版（零框架黑盒：精确反向传播 + 梯度数值校验 + Adam）
+uv run python 01-tiny-lm/tinylm_numpy.py
+
+# 2) 极简 PyTorch 版（完整张量形状注释 + 显式 KV Cache 的 Prefill/Decode 演示）
+uv run python 01-tiny-lm/tinylm_torch.py
+```
+
+---
+
+## 📚 配套论文地图
+
+见 [`papers/reading-list.md`](papers/reading-list.md) —— 按“学完哪一步就能看懂哪一篇”组织，每篇附 arXiv 原文直链与一句核心问题导读。
+
+## 📁 仓库结构
+
+```text
+TinyLM/
+├── README.md                 # 仓库总览与快速开始
+├── pyproject.toml            # uv 项目与依赖配置
+├── docs/                     # 交互式 HTML 教程（支持直接开启 GitHub Pages）
+│   ├── index.html            # 学习路线首页
+│   ├── vendor/katex/         # 本地 KaTeX 0.16.11（离线秒渲染公式）
+│   └── 01-tiny-lm/
+│       └── index.html        # Step 01：788 参数 TinyLM 交互实战教程
+├── 01-tiny-lm/               # Step 01 极简代码实现
+│   ├── README.md             # 本步导读与运行说明
+│   ├── tinylm_numpy.py       # 纯 NumPy 手写完整 Transformer + 反向传播
+│   └── tinylm_torch.py       # 极简 PyTorch 实现 + 显式 KV Cache 推理
+└── papers/
+    └── reading-list.md       # 按学习步骤挂接的精选论文直链
+```

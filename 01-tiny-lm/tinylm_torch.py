@@ -1,0 +1,204 @@
+"""
+TinyLM 极简 PyTorch 版（带完整张量形状注释 + 显式 KV Cache 推理对比）
+=====================================================================
+目标：把纯 NumPy 手写版无缝翻译成标准工业界 PyTorch 代码，同时用 30 行代码
+直观演示 Prefill（并行预填充）与 Decode（逐词复用 KV Cache）的数值等价性。
+
+运行方式：
+    uv run python 01-tiny-lm/tinylm_torch.py
+"""
+
+from __future__ import annotations
+
+import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+VOCAB = ["<BOS>", "<EOS>", "小猫", "小狗", "喜欢", "正在", "吃", "追", "鱼", "骨头", "蝴蝶", "飞盘"]
+ID2WORD = {i: w for i, w in enumerate(VOCAB)}
+
+CORPUS = [
+    [0, 2, 4, 6, 8, 1],   # <BOS> 小猫 喜欢 吃 鱼   <EOS>
+    [0, 3, 4, 6, 9, 1],   # <BOS> 小狗 喜欢 吃 骨头 <EOS>
+    [0, 2, 5, 7, 10, 1],  # <BOS> 小猫 正在 追 蝴蝶 <EOS>
+    [0, 3, 5, 7, 11, 1],  # <BOS> 小狗 正在 追 飞盘 <EOS>
+]
+
+SHANNON_ENTROPY_BOUND = (2.0 * math.log(2.0)) / 5.0  # ≈ 0.277259
+
+
+class RMSNorm(nn.Module):
+    def __init__(self, eps: float = 1e-5) -> None:
+        super().__init__()
+        self.eps = eps
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # x: (B, L, D) -> 每个词除以自身均方根
+        rms = torch.sqrt(x.pow(2).mean(dim=-1, keepdim=True) + self.eps)
+        return x / rms
+
+
+class CausalSelfAttention(nn.Module):
+    def __init__(self, d_model: int, n_heads: int) -> None:
+        super().__init__()
+        assert d_model % n_heads == 0
+        self.n_heads = n_heads
+        self.d_head = d_model // n_heads
+        self.wq = nn.Linear(d_model, d_model, bias=False)
+        self.wk = nn.Linear(d_model, d_model, bias=False)
+        self.wv = nn.Linear(d_model, d_model, bias=False)
+        self.wo = nn.Linear(d_model, d_model, bias=False)
+
+    def forward(
+        self,
+        x: torch.Tensor,                                          # (B, L_new, D)
+        kv_cache: tuple[torch.Tensor, torch.Tensor] | None = None,  # 历史 (K, V)
+    ) -> tuple[torch.Tensor, torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
+        B, L_new, D = x.shape
+
+        # 1. 线性投影并沿特征维劈成多头: (B, n_heads, L_new, d_head)
+        q = self.wq(x).view(B, L_new, self.n_heads, self.d_head).transpose(1, 2)
+        k = self.wk(x).view(B, L_new, self.n_heads, self.d_head).transpose(1, 2)
+        v = self.wv(x).view(B, L_new, self.n_heads, self.d_head).transpose(1, 2)
+
+        # 2. 如果处于 Decode 阶段，把历史 KV Cache 拼在新词前面（零重复计算！）
+        if kv_cache is not None:
+            k_past, v_past = kv_cache
+            k = torch.cat([k_past, k], dim=2)  # (B, n_heads, L_total, d_head)
+            v = torch.cat([v_past, v], dim=2)
+        new_cache = (k, v)
+        L_total = k.size(2)
+
+        # 3. 缩放点积打分: (B, n_heads, L_new, L_total)
+        scores = (q @ k.transpose(-2, -1)) / math.sqrt(self.d_head)
+
+        # 4. 因果掩码（仅当 L_new > 1 时需要屏蔽上三角；单步 Decode 新词本来就是最后一个词）
+        if L_new > 1:
+            past_len = L_total - L_new
+            q_pos = torch.arange(past_len, L_total, device=x.device)[:, None]
+            k_pos = torch.arange(L_total, device=x.device)[None, :]
+            mask = k_pos > q_pos
+            scores = scores.masked_fill(mask, float("-inf"))
+
+        attn = F.softmax(scores, dim=-1)  # (B, n_heads, L_new, L_total)
+
+        # 5. 加权求和 Value -> 拼回 (B, L_new, D) -> 过 Wo 融合多头
+        ctx = (attn @ v).transpose(1, 2).contiguous().view(B, L_new, D)
+        return self.wo(ctx), attn, new_cache
+
+
+class TinyLM(nn.Module):
+    def __init__(
+        self,
+        vocab_size: int = 12,
+        d_model: int = 8,
+        n_heads: int = 2,
+        d_ff: int = 16,
+        max_len: int = 6,
+    ) -> None:
+        super().__init__()
+        self.tok_emb = nn.Embedding(vocab_size, d_model)
+        self.pos_emb = nn.Embedding(max_len, d_model)
+        self.norm1 = RMSNorm()
+        self.attn = CausalSelfAttention(d_model, n_heads)
+        self.norm2 = RMSNorm()
+        self.w1 = nn.Linear(d_model, d_ff)
+        self.w2 = nn.Linear(d_ff, d_model)
+        self.lm_head = nn.Linear(d_model, vocab_size)
+
+    def forward(
+        self,
+        ids: torch.Tensor,                                          # (B, L_new)
+        start_pos: int = 0,
+        kv_cache: tuple[torch.Tensor, torch.Tensor] | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
+        B, L_new = ids.shape
+        pos = torch.arange(start_pos, start_pos + L_new, device=ids.device)
+
+        # 查词嵌入表 + 查位置表: (B, L_new, D)
+        x = self.tok_emb(ids) + self.pos_emb(pos)[None, :, :]
+
+        # Attention 子层 + 残差连接
+        attn_out, attn_weights, new_cache = self.attn(self.norm1(x), kv_cache=kv_cache)
+        x = x + attn_out
+
+        # FFN 子层（升维 -> SiLU 非线性 -> 降维）+ 残差连接
+        x = x + self.w2(F.silu(self.w1(self.norm2(x))))
+
+        # LM Head 输出词表 logits: (B, L_new, V)
+        logits = self.lm_head(x)
+        return logits, attn_weights, new_cache
+
+
+@torch.no_grad()
+def generate_with_kv_cache(model: TinyLM, prompt: list[int], max_len: int = 6) -> list[int]:
+    """显式演示 Prefill（一次并行）-> Decode（每次只送 1 个新词 + 复用 KV Cache）"""
+    model.eval()
+    seq = list(prompt)
+
+    # 第一幕：Prefill —— 一次性并行处理全部 Prompt，填满初始 KV Cache
+    prompt_tensor = torch.tensor([prompt], dtype=torch.long)  # (1, L_prompt)
+    logits, _, kv_cache = model(prompt_tensor, start_pos=0, kv_cache=None)
+    next_id = int(logits[0, -1].argmax().item())
+    seq.append(next_id)
+
+    # 第二幕：Decode —— 每拍只送入刚生成的 1 个新词，历史 KV 直接复用
+    while len(seq) < max_len and next_id != 1:
+        cur_pos = len(seq) - 1
+        new_tok = torch.tensor([[next_id]], dtype=torch.long)  # (1, 1)
+        logits, _, kv_cache = model(new_tok, start_pos=cur_pos, kv_cache=kv_cache)
+
+        # 顺手校验：用 KV Cache 算出的 logits 与全量重算在 FP32 精度内完全一致！
+        full_logits, _, _ = model(torch.tensor([seq], dtype=torch.long))
+        max_diff = (logits[0, -1] - full_logits[0, -1]).abs().max().item()
+        assert max_diff < 1e-4, f"KV Cache mismatch: {max_diff}"
+
+        next_id = int(logits[0, -1].argmax().item())
+        seq.append(next_id)
+    return seq
+
+
+def main() -> None:
+    torch.manual_seed(42)
+    model = TinyLM()
+    n_params = sum(p.numel() for p in model.parameters())
+    print(f"TinyLM (PyTorch) 总参数量: {n_params}")
+
+    data = torch.tensor(CORPUS, dtype=torch.long)  # (4, 6)
+    x_train = data[:, :-1]                         # (4, 5) 输入序列
+    y_train = data[:, 1:]                          # (4, 5) 右移一位的目标序列
+
+    opt = torch.optim.Adam(model.parameters(), lr=0.05)
+    print(f"理论香农熵下界 H* = 2*ln(2)/5 = {SHANNON_ENTROPY_BOUND:.4f}")
+    print("-" * 52)
+    for step in range(1, 151):
+        logits, _, _ = model(x_train)  # (4, 5, 12)
+        loss = F.cross_entropy(logits.reshape(-1, len(VOCAB)), y_train.reshape(-1))
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        if step in (1, 10, 30, 60, 100, 150):
+            kl = max(0.0, loss.item() - SHANNON_ENTROPY_BOUND)
+            print(f"Step {step:3d} | Loss = {loss.item():.4f} | KL 余量 = {kl:.4f}")
+
+    # 打印句 1 在位置 3 ('吃') 的多头注意力分布
+    model.eval()
+    with torch.no_grad():
+        _, attn, _ = model(x_train[:1])  # (1, 2, 5, 5)
+    tokens0 = [ID2WORD[i] for i in x_train[0].tolist()]
+    print(f"\n句 1 {tokens0} 在位置 3 ('吃') 的两个注意力头权重:")
+    for h in range(2):
+        row = "  ".join(f"{tokens0[s]}:{attn[0, h, 3, s].item():.2f}" for s in range(4))
+        print(f"  Head {h + 1}: {row}")
+
+    print("\nPrefill + KV Cache 逐拍 Decode 测试（已逐拍校验与全量重算零误差 ✓）：")
+    for prompt in ([0, 2, 4], [0, 3, 4], [0, 2, 5], [0, 3, 5]):
+        out = generate_with_kv_cache(model, prompt)
+        p_str = " ".join(ID2WORD[i] for i in prompt)
+        o_str = " ".join(ID2WORD[i] for i in out)
+        print(f"  输入 [{p_str}]  ==>  {o_str}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,13 @@
+[project]
+name = "tinylm"
+version = "0.1.0"
+description = "从具体数字到抽象架构：最直观的大语言模型（LLM）渐进式入门学习库"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.0.0",
+    "torch>=2.5.0",
+]
+
+[dependency-groups]
+dev = []
