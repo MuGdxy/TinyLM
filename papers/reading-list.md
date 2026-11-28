@@ -28,6 +28,18 @@
 
 ---
 
+## 挂接在 Step 02（Byte-Level BPE 分词器）之后
+
+学完 `02-bpe-tokenizer`，你已经亲手从 256 个 UTF-8 字节训出了自己的 BPE 分词器并验证了 0 OOV 无损往返。以下 3 篇论文覆盖了现代子词分词的两大流派（BPE vs Unigram LM / SentencePiece）：
+
+| 论文 | 年份 | 一句话核心问题 | 原文链接 |
+|---|---|---|---|
+| **Neural Machine Translation of Rare Words with Subword Units (BPE)** | 2016 | 首次把数据压缩算法 BPE 引入 NLP，用子词合并破解生僻词与 OOV 难题 | [arXiv:1508.07909](https://arxiv.org/abs/1508.07909) |
+| **Subword Regularization (Unigram LM)** | 2018 | 提出自顶向下按概率裁剪词表的 Unigram LM 分词算法，与 BPE 形成两大主流路线 | [arXiv:1804.10959](https://arxiv.org/abs/1804.10959) |
+| **SentencePiece** | 2018 | 端到端、语言无关的通用分词与反分词框架，原生支持把空格当普通符号处理 | [arXiv:1808.06226](https://arxiv.org/abs/1808.06226) |
+
+---
+
 ## 从 TinyLM 放大到前沿：DeepSeek 核心演进线
 
 当你问“把 TinyLM 放大 10 亿倍到千亿/万亿参数、百万上下文时会撞上什么物理墙？”——下面这条线就是最干净的现代大模型工程答案：

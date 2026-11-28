@@ -157,12 +157,27 @@
       </div>
     </article>
 
+    <article class="step-card">
+      <div class="step-num">STEP 02</div>
+      <div class="step-body">
+        <h2>补齐缺失的第一环：从零手造 Byte-Level BPE 分词器</h2>
+        <p>
+          Step 01 为了先算清 Transformer，手工写死了 12 个词的词表。本章从 <strong>256 个原始 UTF-8 字节</strong> 出发，拆解预分词正则（Pre-tokenization）、3 步贪心合并、Merge Rank 编码、跨字 UTF-8 碎片与流式解码乱码 <code></code>，内置 <strong>UTF-8 字节透视器</strong> 与 <strong>可单步慢放的 Byte-Level BPE 训练编解码沙盒</strong>。
+        </p>
+        <div class="step-links">
+          <a class="chip hot" href="02-bpe-tokenizer/index.html">🧪 打开 Step 02 交互教程 &amp; BPE 实验室</a>
+          <a class="chip" href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/bpe_tokenizer.py" target="_blank" rel="noopener noreferrer">🐍 纯 Python 零依赖实现</a>
+          <a class="chip" href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/README.md" target="_blank" rel="noopener noreferrer">📘 本步导读</a>
+        </div>
+      </div>
+    </article>
+
     <article class="step-card future">
-      <div class="step-num">STEP 02+</div>
+      <div class="step-num">STEP 03+</div>
       <div class="step-body">
         <h2>下一步路线（随学习反馈共创中）</h2>
         <p>
-          根据 Step 01 的实际学习体会，逐步加入最值得深挖的下一跳：例如 <strong>BPE 子词分词手写</strong>、<strong>RoPE 旋转位置编码实验</strong>、<strong>MHA → GQA → MLA（DeepSeek-V2）</strong>、<strong>MoE 稀疏专家</strong> 或 <strong>GRPO 强化学习</strong>。
+          继续按真实学习反馈逐个拆解细节：例如 <strong>RoPE 旋转位置编码深挖</strong>、<strong>MHA → GQA → MLA（DeepSeek-V2）</strong>、<strong>MoE 稀疏专家</strong> 或 <strong>GRPO 强化学习</strong>。
         </p>
       </div>
     </article>

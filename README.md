@@ -22,8 +22,8 @@
 | 步骤 | 主题 | 解决的核心困惑 | 交互式网页 | 代码目录 | 状态 |
 |---|---|---|---|---|---|
 | **Step 01** | **手造微型语言模型（TinyLM）** | 什么是词表、分词、Embedding、位置编码、Q/K/V、多头注意力分工、Causal Mask、FFN、交叉熵香农熵下界、Prefill/Decode 与 KV Cache？ | [在线交互教程](https://mugdxy.github.io/TinyLM/01-tiny-lm/)（[`docs/01-tiny-lm/index.html`](docs/01-tiny-lm/index.html)） | [`01-tiny-lm/`](01-tiny-lm/) | ✅ 已上线 |
-| **Step 02** | *待定（随学习反馈推进）* | 例如：BPE 分词手写、RoPE 旋转位置编码、或从 MHA → GQA → MLA（DeepSeek-V2） | — | — | 🔜 规划中 |
-| **Step 03** | *待定（随学习反馈推进）* | 例如：MoE 稀疏专家、FP8 低精度与 GPU Roofline、GRPO 强化学习等 | — | — | 🔜 规划中 |
+| **Step 02** | **手造 Byte-Level BPE 分词器** | 为什么不能按词或按字节切？UTF-8 256 字节如何零 OOV 迭代合并成子词？预分词正则、Merge Rank 编码与流式乱码 `` 怎么来的？ | [在线交互教程](https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/)（[`docs/02-bpe-tokenizer/index.html`](docs/02-bpe-tokenizer/index.html)） | [`02-bpe-tokenizer/`](02-bpe-tokenizer/) | ✅ 已上线 |
+| **Step 03** | *待定（随学习反馈推进）* | 例如：RoPE 旋转位置编码深挖、MHA → GQA → MLA（DeepSeek-V2）、MoE 稀疏专家、GRPO 强化学习等 | — | — | 🔜 规划中 |
 
 > 欢迎直接提 Issue / 修改笔记，把“哪里突然变抽象了”“哪个概念还需要更具体的例子”记录下来，持续打磨这条路径。
 
@@ -36,6 +36,7 @@
 直接在线访问 **GitHub Pages**：
 - 🌐 学习总入口：[https://mugdxy.github.io/TinyLM/](https://mugdxy.github.io/TinyLM/)
 - 🧪 Step 01 手造 TinyLM 交互教程：[https://mugdxy.github.io/TinyLM/01-tiny-lm/](https://mugdxy.github.io/TinyLM/01-tiny-lm/)
+- 🧩 Step 02 手造 Byte-Level BPE 分词器：[https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/](https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/)
 
 也可以用 Python 启动本地静态服务离线阅读：
 
@@ -84,10 +85,15 @@ TinyLM/
 │       ├── residual-mhc.html # 延伸笔记：为什么残差是简单加法 & DeepSeek mHC
 │       ├── ffn-primitive.html # 互动实验：用 W + b + SiLU 拟合 NAND 与 XOR
 │       └── lm-head-linear.html # 延伸笔记：线性 LM Head 的理论瓶颈与工程妥协
+│   └── 02-bpe-tokenizer/
+│       └── index.html        # Step 02：从零手造 Byte-Level BPE 分词器交互教程
 ├── 01-tiny-lm/               # Step 01 极简代码实现
 │   ├── README.md             # 本步导读与运行说明
 │   ├── tinylm_numpy.py       # 纯 NumPy 手写完整 Transformer + 反向传播
 │   └── tinylm_torch.py       # 极简 PyTorch 实现 + 显式 KV Cache 推理
+├── 02-bpe-tokenizer/         # Step 02 分词器极简代码实现
+│   ├── README.md             # 本步导读与运行说明
+│   └── bpe_tokenizer.py      # 零依赖纯 Python Byte-Level BPE 训练与编解码
 └── papers/
     └── reading-list.md       # 按学习步骤挂接的精选论文直链
 ```
