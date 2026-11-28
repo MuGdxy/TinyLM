@@ -39,6 +39,22 @@ class RMSNorm(nn.Module):
         return x / rms
 
 
+def apply_rope(x: torch.Tensor, start_pos: int = 0) -> torch.Tensor:
+    """RoPE（Rotary Position Embedding，旋转位置编码）：
+    对 (B, n_heads, L, d_head) 的每 2 维按位置 t 逆时针旋转 t * theta。
+    无任何可学习参数，推理 Decode 时只需传入当前新词的位置 start_pos。"""
+    L, dh = x.size(2), x.size(3)
+    inv_freq = 1.0 / (10000.0 ** (torch.arange(0, dh, 2, device=x.device, dtype=x.dtype) / dh))
+    pos = torch.arange(start_pos, start_pos + L, device=x.device, dtype=x.dtype)
+    angles = pos[:, None] * inv_freq[None, :]                 # (L, dh/2)
+    cos, sin = angles.cos()[None, None], angles.sin()[None, None]
+    x0, x1 = x[..., 0::2], x[..., 1::2]
+    out = torch.empty_like(x)
+    out[..., 0::2] = x0 * cos - x1 * sin
+    out[..., 1::2] = x0 * sin + x1 * cos
+    return out
+
+
 class CausalSelfAttention(nn.Module):
     def __init__(self, d_model: int, n_heads: int) -> None:
         super().__init__()
@@ -53,6 +69,7 @@ class CausalSelfAttention(nn.Module):
     def forward(
         self,
         x: torch.Tensor,                                          # (B, L_new, D)
+        start_pos: int = 0,                                       # 当前段起始位置下标
         kv_cache: tuple[torch.Tensor, torch.Tensor] | None = None,  # 历史 (K, V)
     ) -> tuple[torch.Tensor, torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
         B, L_new, D = x.shape
@@ -62,7 +79,11 @@ class CausalSelfAttention(nn.Module):
         k = self.wk(x).view(B, L_new, self.n_heads, self.d_head).transpose(1, 2)
         v = self.wv(x).view(B, L_new, self.n_heads, self.d_head).transpose(1, 2)
 
-        # 2. 如果处于 Decode 阶段，把历史 KV Cache 拼在新词前面（零重复计算！）
+        # 2. 对新词的 Q、K 按各自位置下标施加 RoPE 旋转（旋转后的 K 直接存入 KV Cache）
+        q = apply_rope(q, start_pos=start_pos)
+        k = apply_rope(k, start_pos=start_pos)
+
+        # 3. 如果处于 Decode 阶段，把历史 KV Cache 拼在新词前面（零重复计算！）
         if kv_cache is not None:
             k_past, v_past = kv_cache
             k = torch.cat([k_past, k], dim=2)  # (B, n_heads, L_total, d_head)
@@ -70,10 +91,10 @@ class CausalSelfAttention(nn.Module):
         new_cache = (k, v)
         L_total = k.size(2)
 
-        # 3. 缩放点积打分: (B, n_heads, L_new, L_total)
+        # 4. 缩放点积打分: (B, n_heads, L_new, L_total)
         scores = (q @ k.transpose(-2, -1)) / math.sqrt(self.d_head)
 
-        # 4. 因果掩码（仅当 L_new > 1 时需要屏蔽上三角；单步 Decode 新词本来就是最后一个词）
+        # 5. 因果掩码（仅当 L_new > 1 时需要屏蔽上三角；单步 Decode 新词本来就是最后一个词）
         if L_new > 1:
             past_len = L_total - L_new
             q_pos = torch.arange(past_len, L_total, device=x.device)[:, None]
@@ -83,7 +104,7 @@ class CausalSelfAttention(nn.Module):
 
         attn = F.softmax(scores, dim=-1)  # (B, n_heads, L_new, L_total)
 
-        # 5. 加权求和 Value -> 拼回 (B, L_new, D) -> 过 Wo 融合多头
+        # 6. 加权求和 Value -> 拼回 (B, L_new, D) -> 过 Wo 融合多头
         ctx = (attn @ v).transpose(1, 2).contiguous().view(B, L_new, D)
         return self.wo(ctx), attn, new_cache
 
@@ -95,11 +116,9 @@ class TinyLM(nn.Module):
         d_model: int = 8,
         n_heads: int = 2,
         d_ff: int = 16,
-        max_len: int = 6,
     ) -> None:
         super().__init__()
         self.tok_emb = nn.Embedding(vocab_size, d_model)
-        self.pos_emb = nn.Embedding(max_len, d_model)
         self.norm1 = RMSNorm()
         self.attn = CausalSelfAttention(d_model, n_heads)
         self.norm2 = RMSNorm()
@@ -113,14 +132,13 @@ class TinyLM(nn.Module):
         start_pos: int = 0,
         kv_cache: tuple[torch.Tensor, torch.Tensor] | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
-        B, L_new = ids.shape
-        pos = torch.arange(start_pos, start_pos + L_new, device=ids.device)
+        # 查词嵌入表（一维映射 ID -> 8 个浮点数）: (B, L_new, D)
+        x = self.tok_emb(ids)
 
-        # 查词嵌入表 + 查位置表: (B, L_new, D)
-        x = self.tok_emb(ids) + self.pos_emb(pos)[None, :, :]
-
-        # Attention 子层 + 残差连接
-        attn_out, attn_weights, new_cache = self.attn(self.norm1(x), kv_cache=kv_cache)
+        # Attention 子层（内部用 RoPE 注入位置下标 start_pos..）+ 残差连接
+        attn_out, attn_weights, new_cache = self.attn(
+            self.norm1(x), start_pos=start_pos, kv_cache=kv_cache
+        )
         x = x + attn_out
 
         # FFN 子层（升维 -> SiLU 非线性 -> 降维）+ 残差连接

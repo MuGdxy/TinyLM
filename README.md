@@ -72,7 +72,7 @@ TinyLM/
 │   ├── index.html            # 学习路线首页
 │   ├── vendor/katex/         # 本地 KaTeX 0.16.11（离线秒渲染公式）
 │   └── 01-tiny-lm/
-│       └── index.html        # Step 01：788 参数 TinyLM 交互实战教程
+│       └── index.html        # Step 01：740 参数 TinyLM 交互实战教程（含 RoPE）
 ├── 01-tiny-lm/               # Step 01 极简代码实现
 │   ├── README.md             # 本步导读与运行说明
 │   ├── tinylm_numpy.py       # 纯 NumPy 手写完整 Transformer + 反向传播

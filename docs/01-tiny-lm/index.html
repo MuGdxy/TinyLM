@@ -543,21 +543,21 @@
         <li><a href="#sec9">9. 一键放大到 DeepSeek-V3 / V4</a></li>
       </ul>
       <div class="toc-sep"></div>
-      <p class="toc-note">第 7、8 节内置一个<strong>真实运行前向 + 精确反向传播 + Adam</strong> 的 788 参数 Transformer（非假动画），你可以亲眼看多头注意力如何从随机噪声分化出“主语头”与“动词头”。</p>
+      <p class="toc-note">第 7、8 节内置一个<strong>真实运行前向 + 精确反向传播 + Adam</strong> 的 740 参数 Transformer（含 RoPE，非假动画），你可以亲眼看多头注意力如何从随机噪声分化出“主语头”与“动词头”。</p>
     </aside>
 
     <article class="blog">
       <div class="post-meta">
         <span class="tag live">⚡ 含浏览器内真实可训练模型</span>
         <span class="tag">具体 → 抽象感知</span>
-        <span class="tag opt">788 参数全透明</span>
+        <span class="tag opt">740 参数全透明</span>
         <span class="tag ds">直通 DeepSeek 论文</span>
       </div>
 
       <h1 class="post-title">从零手造一个“微型语言模型”（TinyLM）：从具体数字到抽象架构的完整感知</h1>
 
       <p class="post-lead">
-        刚接触大语言模型（Large Language Model, <strong>LLM</strong>）时，最容易劝退人的不是数学本身，而是<strong>词表（Vocabulary）、词嵌入（Embedding）、多头注意力、因果掩码、前馈网络（Feed-Forward Network, FFN）、键值缓存（Key-Value Cache, KV Cache）</strong>这些术语一齐砸过来时，脑子里没有一个<strong>看得见、摸得着的具体画面</strong>。这篇文章反过来讲：我们先把 6710 亿参数的 DeepSeek 缩小 <strong>10 亿倍</strong>，亲手造一个只有 <strong>12 个词、788 个浮点数参数</strong>、但结构 100% 完整的微型语言模型 <strong>TinyLM</strong>。我们走完一遍具体数字，再在网页里点击按钮现场把它训练收敛，所有抽象名词自然会瞬间落回地面。
+        刚接触大语言模型（Large Language Model, <strong>LLM</strong>）时，最容易劝退人的不是数学本身，而是<strong>词表（Vocabulary）、词嵌入（Embedding）、多头注意力、因果掩码、前馈网络（Feed-Forward Network, FFN）、键值缓存（Key-Value Cache, KV Cache）</strong>这些术语一齐砸过来时，脑子里没有一个<strong>看得见、摸得着的具体画面</strong>。这篇文章反过来讲：我们先把 6710 亿参数的 DeepSeek 缩小 <strong>10 亿倍</strong>，亲手造一个只有 <strong>12 个词、740 个浮点数参数</strong>、但结构 100% 完整的微型语言模型 <strong>TinyLM</strong>。我们走完一遍具体数字，再在网页里点击按钮现场把它训练收敛，所有抽象名词自然会瞬间落回地面。
       </p>
 
       <!-- Section 0 -->
@@ -598,7 +598,7 @@
             <tr><td>注意力头数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>n</mi><mi>h</mi></msub></mrow><annotation encoding="application/x-tex">n_h</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">h</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> / 每头维度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>h</mi></msub></mrow><annotation encoding="application/x-tex">d_h</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">h</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td><td><strong>2 个头 × 4 维</strong></td><td>128 个头 × 128 维</td><td>并行关注的关系通道数变多</td></tr>
             <tr><td>FFN 中间维度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mtext>ff</mtext></msub></mrow><annotation encoding="application/x-tex">d_{\text{ff}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">ff</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td><td><strong>16 维</strong></td><td>256 个专家 × 2048 维</td><td>每个位置独立思考的隐层变宽/变稀疏</td></tr>
             <tr><td>堆叠层数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mi>L</mi></msub></mrow><annotation encoding="application/x-tex">N_L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.10903em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">L</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td><td><strong>1 层</strong></td><td>61 层</td><td>同一块 Transformer Block 重复叠 61 次</td></tr>
-            <tr><td><strong>总参数量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.10903em;">N</span></span></span></span></strong></td><td><strong>788 个浮点数</strong>（~3 KB）</td><td>671,000,000,000（671B）</td><td><strong>数学架构 100% 同构！</strong></td></tr>
+            <tr><td><strong>总参数量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.10903em;">N</span></span></span></span></strong></td><td><strong>740 个浮点数</strong>（~3 KB）</td><td>671,000,000,000（671B）</td><td><strong>数学架构 100% 同构！</strong></td></tr>
           </tbody>
         </table>
       </div>
@@ -781,14 +781,20 @@
         于是，输入 5 个词 <code>[0, 2, 4, 6, 8]</code> 依次查表，就拿出 5 条 8 维浮点向量，排在一起送进后面的计算层（在代码与内存里，这 12 条向量连续排布成 <code>12 × 8</code> 的数组，按 <code>ID</code> 查出的 5 条排成 <code>5 × 8</code> 的张量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi></mrow><annotation encoding="application/x-tex">X</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.07847em;">X</span></span></span></span>，方便后续批量运算）。刚初始化时，表里的数字全是随机噪声，但在训练的反向传播拉扯下，<strong>扮演相似语法/语义角色的词会自动学会相近的浮点坐标</strong>——就像上面示意的，训练后「小猫」和「小狗」的 8 个数会非常接近，而「鱼、骨头、蝴蝶、飞盘」会聚在另一片区域（你在第 7 节的 2D 散点图里将亲眼目睹这一幕！）。
       </p>
 
-      <h3>2.2 位置编码（Position Encoding）与旋转位置编码（Rotary Position Embedding, RoPE）</h3>
+      <h3>2.2 位置信息也是输入：二元组 <code>(Token, Position)</code> 与旋转位置编码（Rotary Position Embedding, RoPE）</h3>
       <p>
-        马上你会发现一个漏洞：后面要讲的注意力机制，本质上是拿每个词的向量两两算点积（满足交换律）。如果不告诉模型谁在第 1 位、谁在第 4 位，那么 <code>[小猫, 追, 小狗]</code> 和 <code>[小狗, 追, 小猫]</code> 查出来的向量集合一模一样，模型彻底分不清谁追谁！
+        马上你会发现一个问题：后面要讲的注意力机制，本质上是拿每个词的向量两两算点积（满足交换律）。如果不告诉模型谁在第 1 位、谁在第 4 位，那么 <code>[小猫, 追, 小狗]</code> 和 <code>[小狗, 追, 小猫]</code> 查出来的向量集合一模一样，模型彻底分不清谁追谁！
+      </p>
+      <p>
+        其实把这件事看透非常简单——<strong>词的内容和词的位置本来都是输入</strong>，每个词进入模型时天然就是一个二元组 <code>(Token: int, Position: int)</code>（例如 <code>(2, 1)</code> 表示第 1 位是「小猫」，<code>(6, 3)</code> 表示第 3 位是「吃」）。上面 §2.1 负责把 <code>Token</code> 查表变成语义向量，而现代大语言模型（LLaMA、DeepSeek、Qwen，以及我们的 TinyLM）统一采用 <strong>RoPE（Rotary Position Embedding，旋转位置编码）</strong> 来把 <code>Position</code> 注入注意力计算：
       </p>
       <ul>
-        <li><strong>最朴素的做法（我们 TinyLM 采用）</strong>：再建一张同样的一维<strong>位置映射表</strong> <code>P</code>（位置下标 <code>0..5</code> → 各自对应的 8 个浮点数 <code>P[t]</code>），第 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> 个位置的词向量直接加上对应的位置向量：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mi>t</mi></msub><mo>=</mo><mi>E</mi><mo stretchy="false">[</mo><msub><mtext>id</mtext><mi>t</mi></msub><mo stretchy="false">]</mo><mo>+</mo><mi>P</mi><mo stretchy="false">[</mo><mi>t</mi><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">x_t = E[\text{id}_t] + P[t]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.05764em;">E</span><span class="mopen">[</span><span class="mord"><span class="mord text"><span class="mord">id</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">]</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="mopen">[</span><span class="mord mathnormal">t</span><span class="mclose">]</span></span></span></span>。</li>
-        <li><strong>现代大模型的主流做法（RoPE，Rotary Position Embedding 旋转位置编码）</strong>：不直接加法，而是把向量每 2 个维度当成平面上的一个二维点 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>a</mi><mo separator="true">,</mo><mi>b</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(a, b)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">a</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">b</span><span class="mclose">)</span></span></span></span>，第 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> 个词就把它逆时针旋转 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mi>θ</mi></mrow><annotation encoding="application/x-tex">t\theta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.02778em;">tθ</span></span></span></span> 角度！它的数学绝妙之处在于：位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> 的 Query 和位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi></mrow><annotation encoding="application/x-tex">s</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">s</span></span></span></span> 的 Key 做内积时，旋转角刚好相减，<strong>点积只依赖相对距离 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>t</mi><mo>−</mo><mi>s</mi><mo stretchy="false">)</mo><mi>θ</mi></mrow><annotation encoding="application/x-tex">(t - s)\theta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">s</span><span class="mclose">)</span><span class="mord mathnormal" style="margin-right:0.02778em;">θ</span></span></span></span></strong>！</li>
+        <li><strong>怎么操作？</strong>零额外可学习参数！进入注意力打分时，把向量的坐标每 2 维配成一对平面上的点 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>a</mi><mo separator="true">,</mo><mi>b</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(a, b)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">a</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">b</span><span class="mclose">)</span></span></span></span>，位置为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> 的词就逆时针旋转 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mi>θ</mi></mrow><annotation encoding="application/x-tex">t\theta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.02778em;">tθ</span></span></span></span> 角度。</li>
+        <li><strong>为什么绝妙？</strong>当位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> 的 Query 和位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi></mrow><annotation encoding="application/x-tex">s</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">s</span></span></span></span> 的 Key 做内积时，旋转角刚好相减——<strong>点积结果天然只依赖两个词的相对距离 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>t</mi><mo>−</mo><mi>s</mi><mo stretchy="false">)</mo><mi>θ</mi></mrow><annotation encoding="application/x-tex">(t - s)\theta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">s</span><span class="mclose">)</span><span class="mord mathnormal" style="margin-right:0.02778em;">θ</span></span></span></span></strong>，既不用建固定长度的位置表，也天然支持长文本扩展！</li>
       </ul>
+      <p style="font-size:13.5px;color:var(--text-3);margin-top:-6px;">
+        🕰️ <em>历史背景选读：早期 GPT-2 / 2017 Transformer 曾采用加性绝对位置表 <code>P[t]</code>，现已基本被 RoPE 取代；想了解两者对比可点开延伸笔记：</em><a class="paper-chip" href="pos-encoding.html">🕰️ 延伸阅读：绝对位置表 P[t] 为何被 RoPE 取代 →</a>
+      </p>
 
       <div class="figure-box">
         <svg viewBox="0 0 760 220" width="760" height="220" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
@@ -805,24 +811,24 @@
           </defs>
           <!-- Left: Embedding Lookup -->
           <rect x="14" y="16" width="340" height="188" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
-          <text x="184" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">Embedding 查表 + 位置信息 → (L=5, d=8)</text>
-          <rect x="30" y="54" width="66" height="26" rx="6" fill="#f5f3ff" stroke="#c4b5fd"/>
-          <text x="63" y="71" text-anchor="middle" font-size="12" font-weight="700" fill="#5b21b6">小猫 (2)</text>
-          <line x1="96" y1="67" x2="128" y2="67" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arP)"/>
-          <rect x="132" y="52" width="208" height="30" rx="6" fill="#fff" stroke="#cbd5e1"/>
-          <text x="236" y="71" text-anchor="middle" font-size="11" font-family="monospace" fill="#334155">[ 0.41, -0.28, 0.75, ... ] + P[1]</text>
+          <text x="184" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">输入 (Token, Pos)：ID 查出 8 维浮点向量</text>
+          <rect x="26" y="54" width="92" height="26" rx="6" fill="#f5f3ff" stroke="#c4b5fd"/>
+          <text x="72" y="71" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b21b6">小猫 (2, t=1)</text>
+          <line x1="118" y1="67" x2="146" y2="67" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arP)"/>
+          <rect x="150" y="52" width="192" height="30" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="246" y="71" text-anchor="middle" font-size="11" font-family="monospace" fill="#334155">[ 0.41, -0.28, 0.75, ... ]</text>
 
-          <rect x="30" y="96" width="66" height="26" rx="6" fill="#fff7ed" stroke="#fdba74"/>
-          <text x="63" y="113" text-anchor="middle" font-size="12" font-weight="700" fill="#c2410c">吃 (6)</text>
-          <line x1="96" y1="109" x2="128" y2="109" stroke="#ea580c" stroke-width="1.8" marker-end="url(#arO)"/>
-          <rect x="132" y="94" width="208" height="30" rx="6" fill="#fff" stroke="#cbd5e1"/>
-          <text x="236" y="113" text-anchor="middle" font-size="11" font-family="monospace" fill="#334155">[-0.19,  0.63, -0.08, ... ] + P[3]</text>
+          <rect x="26" y="96" width="92" height="26" rx="6" fill="#fff7ed" stroke="#fdba74"/>
+          <text x="72" y="113" text-anchor="middle" font-size="11.5" font-weight="700" fill="#c2410c">吃 (6, t=3)</text>
+          <line x1="118" y1="109" x2="146" y2="109" stroke="#ea580c" stroke-width="1.8" marker-end="url(#arO)"/>
+          <rect x="150" y="94" width="192" height="30" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="246" y="113" text-anchor="middle" font-size="11" font-family="monospace" fill="#334155">[-0.19,  0.63, -0.08, ... ]</text>
 
-          <rect x="30" y="138" width="66" height="26" rx="6" fill="#f0fdf4" stroke="#86efac"/>
-          <text x="63" y="155" text-anchor="middle" font-size="12" font-weight="700" fill="#15803d">鱼 (8)</text>
-          <line x1="96" y1="151" x2="128" y2="151" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arB)"/>
-          <rect x="132" y="136" width="208" height="30" rx="6" fill="#fff" stroke="#cbd5e1"/>
-          <text x="236" y="155" text-anchor="middle" font-size="11" font-family="monospace" fill="#334155">[ 0.52,  0.14,  0.88, ... ] + P[4]</text>
+          <rect x="26" y="138" width="92" height="26" rx="6" fill="#f0fdf4" stroke="#86efac"/>
+          <text x="72" y="155" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d">鱼 (8, t=4)</text>
+          <line x1="118" y1="151" x2="146" y2="151" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arB)"/>
+          <rect x="150" y="136" width="192" height="30" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="246" y="155" text-anchor="middle" font-size="11" font-family="monospace" fill="#334155">[ 0.52,  0.14,  0.88, ... ]</text>
           <text x="184" y="191" text-anchor="middle" font-size="11" fill="#64748b">GPU 视角：查表就是一次 gather 访存，无矩阵乘法</text>
 
           <!-- Right: RoPE 2D rotation -->
@@ -845,13 +851,13 @@
           <!-- Explanation text on right -->
           <rect x="572" y="64" width="158" height="118" rx="9" fill="#fff" stroke="#ddd6fe"/>
           <text x="651" y="86" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5b21b6">为什么 RoPE 优雅？</text>
-          <text x="582" y="106" font-size="11" fill="#334155">• 不改变向量长度</text>
+          <text x="582" y="106" font-size="11" fill="#334155">• 0 额外可学习参数</text>
           <text x="582" y="124" font-size="11" fill="#334155">• 旋转矩阵是正交阵：</text>
           <text x="588" y="141" font-size="11" font-family="monospace" fill="#6d28d9">(Rₜq)ᵀ(Rₛk)</text>
           <text x="588" y="157" font-size="11" font-family="monospace" fill="#6d28d9">= qᵀ R_{s-t} k</text>
           <text x="582" y="174" font-size="10.5" fill="#64748b">天然编码相对距离 t-s</text>
         </svg>
-        <div class="figure-cap">图 1：左图展示词嵌入如何把整数变成向量；右图展示 RoPE 如何把绝对位置编码成旋转角度，点积时自动消去绝对坐标只剩相对距离。</div>
+        <div class="figure-cap">图 1：左图展示 Token ID 一维映射成 8 维浮点向量；右图展示 Position 下标通过 RoPE 旋转注入注意力，点积时自动消去绝对坐标只剩相对距离。</div>
       </div>
 
       <!-- Section 3 -->
@@ -1113,21 +1119,21 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
         <p>• 位置 2、3、4（<code>喜欢→吃</code>、<code>小猫…吃→鱼</code>、<code>鱼→&lt;EOS&gt;</code>）：100% 确定，最优损失 = <strong>0</strong>！</p>
         <p>所以全句平均的<strong>理论贝叶斯下界（语料不可约香农熵 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>H</mi><mo stretchy="false">(</mo><msub><mi>P</mi><mtext>data</mtext></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">H(P_{\text{data}})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.08125em;">H</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">data</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>）</strong>精确等于：</p>
         <p style="text-align:center;font-weight:700;margin:6px 0;"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>H</mi><mo>∗</mo></msup><mo>=</mo><mfrac><mrow><mi>ln</mi><mo>⁡</mo><mn>2</mn><mo>+</mo><mi>ln</mi><mo>⁡</mo><mn>2</mn><mo>+</mo><mn>0</mn><mo>+</mo><mn>0</mn><mo>+</mo><mn>0</mn></mrow><mn>5</mn></mfrac><mo>=</mo><mfrac><mrow><mn>2</mn><mi>ln</mi><mo>⁡</mo><mn>2</mn></mrow><mn>5</mn></mfrac><mo>≈</mo><mn mathvariant="bold">0.27726</mn></mrow><annotation encoding="application/x-tex">H^* = \frac{\ln 2 + \ln 2 + 0 + 0 + 0}{5} = \frac{2\ln 2}{5} \approx \mathbf{0.27726}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6887em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.08125em;">H</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6887em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mbin mtight">∗</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.2251em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8801em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">5</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">l</span><span class="mtight">n</span></span><span class="mspace mtight" style="margin-right:0.1952em;"></span><span class="mord mtight">2</span><span class="mbin mtight">+</span><span class="mop mtight"><span class="mtight">l</span><span class="mtight">n</span></span><span class="mspace mtight" style="margin-right:0.1952em;"></span><span class="mord mtight">2</span><span class="mbin mtight">+</span><span class="mord mtight">0</span><span class="mbin mtight">+</span><span class="mord mtight">0</span><span class="mbin mtight">+</span><span class="mord mtight">0</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.2251em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8801em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">5</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">2</span><span class="mspace mtight" style="margin-right:0.1952em;"></span><span class="mop mtight"><span class="mtight">l</span><span class="mtight">n</span></span><span class="mspace mtight" style="margin-right:0.1952em;"></span><span class="mord mtight">2</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord"><span class="mord mathbf">0.27726</span></span></span></span></span></p>
-        <p>下一节你点击「一键训到收敛」时，会亲眼看到我们手造的 788 参数 TinyLM 把 Loss 从随机初始化的 <strong>2.5+</strong> 精准压到 <strong>0.2773</strong>——此时模型的条件分布与真实数据分布的 <strong>KL 散度（Kullback-Leibler Divergence）</strong> <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>D</mi><mtext>KL</mtext></msub><mo stretchy="false">(</mo><msub><mi>P</mi><mtext>data</mtext></msub><mi mathvariant="normal">∥</mi><msub><mi>P</mi><mi>θ</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">D_{\text{KL}}(P_{\text{data}} \| P_\theta)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">KL</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">data</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∥</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.02778em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span> 已经归零！</p>
+        <p>下一节你点击「一键训到收敛」时，会亲眼看到我们手造的 740 参数 TinyLM 把 Loss 从随机初始化的 <strong>2.5+</strong> 精准压到 <strong>0.2773</strong>——此时模型的条件分布与真实数据分布的 <strong>KL 散度（Kullback-Leibler Divergence）</strong> <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>D</mi><mtext>KL</mtext></msub><mo stretchy="false">(</mo><msub><mi>P</mi><mtext>data</mtext></msub><mi mathvariant="normal">∥</mi><msub><mi>P</mi><mi>θ</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">D_{\text{KL}}(P_{\text{data}} \| P_\theta)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">KL</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">data</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∥</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.02778em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span> 已经归零！</p>
       </div>
 
       <!-- Section 7: REAL INTERACTIVE TRAINING LAB -->
-      <h2 id="sec7"><span class="sec-no">07</span>动手实验室：在浏览器里真实训练这台 788 参数 TinyLM！</h2>
+      <h2 id="sec7"><span class="sec-no">07</span>动手实验室：在浏览器里真实训练这台 740 参数 TinyLM！</h2>
       <p>
-        下面不是预先录好的假动画，而是一个用纯 JavaScript 实现的<strong>完整微型 Transformer</strong>（包含 Embedding、位置编码、RMSNorm、2 头因果自注意力、SiLU FFN、残差连接、LM Head、<strong>精确解析反向传播</strong>与 <strong>Adam 优化器</strong>，788 个参数全部通过了 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><msup><mn>0</mn><mrow><mo>−</mo><mn>10</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-10}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">10</span></span></span></span></span></span></span></span></span></span></span></span> 级有限差分梯度校验）。
+        下面不是预先录好的假动画，而是一个用纯 JavaScript 实现的<strong>完整微型 Transformer</strong>（包含 Embedding、RMSNorm、RoPE 旋转位置编码、2 头因果自注意力、SiLU FFN、残差连接、LM Head、<strong>精确解析反向传播</strong>与 <strong>Adam 优化器</strong>，740 个参数全部通过了 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><msup><mn>0</mn><mrow><mo>−</mo><mn>9</mn></mrow></msup></mrow><annotation encoding="application/x-tex">10^{-9}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">9</span></span></span></span></span></span></span></span></span></span></span></span> 级有限差分梯度校验）。
       </p>
       <p>
-        <strong>推荐观察顺序：</strong>① 先看第 0 步（随机权重）时两张注意力热力图是模糊均匀的、预测概率一片平坦；② 点 <strong>「训练 +10 步」</strong> 或 <strong>「一键训到收敛 (150 步)」</strong>；③ 重点观察 <strong>「吃」</strong> 或 <strong>「追」</strong> 这一行——你会亲眼见证 <strong>Head 1 自动进化成“主语头”（几乎 1.00 死盯小猫/小狗），Head 2 自动进化成“语境/动词头”（死盯喜欢/正在）</strong>，而右侧的词向量空间自动分成四个语义簇！
+        <strong>推荐观察顺序：</strong>① 先看第 0 步（随机权重）时两张注意力热力图是模糊均匀的、预测概率一片平坦；② 点 <strong>「训练 +10 步」</strong> 或 <strong>「一键训到收敛 (150 步)」</strong>；③ 重点观察 <strong>「吃」</strong> 或 <strong>「追」</strong> 这一行——你会亲眼见证 <strong>Head 1 自动进化成“主语头”（死盯小猫/小狗），Head 2 自动进化成“语境/动词头”（死盯喜欢/正在/吃/追）</strong>，而右侧的词向量空间自动分成四个语义簇！
       </p>
 
       <div class="lab-box" id="trainLab">
         <div class="lab-header">
-          <div class="lab-title">⚡ TinyLM 实时训练控制台（788 参数 · 真实 Adam 反向传播）</div>
+          <div class="lab-title">⚡ TinyLM 实时训练控制台（740 参数 · 含 RoPE · 真实 Adam 反向传播）</div>
           <span class="lab-badge" id="trainStatusBadge">未训练（随机权重）</span>
         </div>
 
@@ -1214,7 +1220,7 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
       <!-- Section 8: INTERACTIVE PREFILL + DECODE + KV CACHE LAB -->
       <h2 id="sec8"><span class="sec-no">08</span>训练好了怎么“说话”？—— 自回归推理与 KV Cache 逐拍演示</h2>
       <p>
-        模型训好后，全部 788 个权重<strong>永久冻结</strong>，进入<strong>推理（Inference）</strong>阶段。你把一句提示词（Prompt）比如 <code>&lt;BOS&gt; 小猫 喜欢</code> 发给模型，它怎么一个词一个词续写出来？整个过程严格分成两幕：
+        模型训好后，全部 740 个权重<strong>永久冻结</strong>，进入<strong>推理（Inference）</strong>阶段。你把一句提示词（Prompt）比如 <code>&lt;BOS&gt; 小猫 喜欢</code> 发给模型，它怎么一个词一个词续写出来？整个过程严格分成两幕：
       </p>
       <ul>
         <li><strong>第一幕：Prefill（预填充，矩阵 × 矩阵）</strong>—— 一次性把提示词 <code>[&lt;BOS&gt;, 小猫, 喜欢]</code> 全部 3 个词并行送进模型，把它们每一层的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi><mo separator="true">,</mo><mi>V</mi></mrow><annotation encoding="application/x-tex">K, V</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.07153em;">K</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.22222em;">V</span></span></span></span> 向量顺手存进显存的 <strong>KV Cache</strong>，并取最后一个词的输出预测出第 1 个新词 <code>吃</code>。</li>
@@ -1251,7 +1257,7 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
       </div>
 
       <!-- Section 9: Scaling up to DeepSeek -->
-      <h2 id="sec9"><span class="sec-no">09</span>从 788 参数“一键放大”到 DeepSeek：现在你已经看懂全部根基！</h2>
+      <h2 id="sec9"><span class="sec-no">09</span>从 740 参数“一键放大”到 DeepSeek：现在你已经看懂全部根基！</h2>
       <p>
         回想一下：你刚刚亲眼看到了词表、Embedding、位置编码、Q/K/V、Causal Mask、多头分工、FFN 非线性组合、交叉熵香农熵下界，以及 Prefill / Decode 与 KV Cache。现在把这些具体元件乘以 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><msup><mn>0</mn><mn>9</mn></msup></mrow><annotation encoding="application/x-tex">10^9</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">9</span></span></span></span></span></span></span></span></span></span></span> 倍放到几千张 GPU 上，<strong>DeepSeek 每一篇核心论文解决的痛点，瞬间就变得像白昼一样清晰</strong>：
       </p>
@@ -1307,9 +1313,9 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
 
   <script>
     // =========================================================================
-    // Real 788-param Miniature Transformer (TinyLM) with Exact Backprop + Adam
-    // Verified finite-difference max error: 7.76e-10
-    // Seed 13 naturally learns Head 1 = Subject head (~1.00), Head 2 = Context/Verb head (~1.00)
+    // Real 740-param Miniature Transformer (TinyLM) with RoPE + Exact Backprop + Adam
+    // Verified finite-difference max error: 1.416e-9
+    // Seed 159 naturally learns Head 1 = Subject head (0.83~1.00), Head 2 = Context/Verb head (0.79~0.97)
     // =========================================================================
     const VOCAB = ['<BOS>', '<EOS>', '小猫', '小狗', '喜欢', '正在', '吃', '追', '鱼', '骨头', '蝴蝶', '飞盘'];
     const ROLE_COLOR = [
@@ -1339,6 +1345,23 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
     ];
     const H_STAR = (2 * Math.log(2)) / 5; // 0.27725887
     const V = 12, D = 8, H = 2, DH = 4, DFF = 16, MAX_L = 6;
+    const ROPE_FREQ = [1.0, 0.01]; // 10000^(-2k/DH) for DH=4
+
+    function applyRopeInPlace(arr, L, inverse = false) {
+      const sign = inverse ? -1 : 1;
+      for (let t = 0; t < L; t++) {
+        for (let h = 0; h < H; h++) {
+          const base = t * D + h * DH;
+          for (let p = 0; p < DH / 2; p++) {
+            const ang = sign * t * ROPE_FREQ[p];
+            const c = Math.cos(ang), s = Math.sin(ang);
+            const a = arr[base + 2 * p], b = arr[base + 2 * p + 1];
+            arr[base + 2 * p] = a * c - b * s;
+            arr[base + 2 * p + 1] = a * s + b * c;
+          }
+        }
+      }
+    }
 
     function makeRng(seed) {
       let a = seed >>> 0;
@@ -1356,7 +1379,7 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
     }
 
     class TinyLM {
-      constructor(seed = 13) {
+      constructor(seed = 159) {
         this.seed = seed;
         this.reset(seed);
       }
@@ -1365,7 +1388,6 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
         const init = (n, s) => Float64Array.from({ length: n }, () => randn(rng, s));
         this.params = {
           E: init(V * D, 0.35),
-          P: init(MAX_L * D, 0.2),
           Wq: init(D * D, 0.35),
           Wk: init(D * D, 0.35),
           Wv: init(D * D, 0.35),
@@ -1393,7 +1415,7 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
         const x0 = new Float64Array(L * D);
         for (let t = 0; t < L; t++) {
           const id = ids[t];
-          for (let j = 0; j < D; j++) x0[t * D + j] = p.E[id * D + j] + p.P[t * D + j];
+          for (let j = 0; j < D; j++) x0[t * D + j] = p.E[id * D + j];
         }
         const eps = 1e-5;
         const invRms1 = new Float64Array(L);
@@ -1419,6 +1441,8 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
         const Q = matmul(n1, L, D, p.Wq, D);
         const K = matmul(n1, L, D, p.Wk, D);
         const Val = matmul(n1, L, D, p.Wv, D);
+        applyRopeInPlace(Q, L, false);
+        applyRopeInPlace(K, L, false);
 
         const scale = 1 / Math.sqrt(DH);
         const attnWeights = Array.from({ length: H }, () => new Float64Array(L * L));
@@ -1598,6 +1622,8 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
             }
           }
         }
+        applyRopeInPlace(dQ, L, true);
+        applyRopeInPlace(dK, L, true);
         const dn1 = new Float64Array(L * D);
         const backLin = (dOut, W, gW) => {
           for (let t = 0; t < L; t++) {
@@ -1623,9 +1649,7 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
         for (let t = 0; t < L; t++) {
           const id = ids[t];
           for (let j = 0; j < D; j++) {
-            const g = dx0[t * D + j];
-            grads.E[id * D + j] += g;
-            grads.P[t * D + j] += g;
+            grads.E[id * D + j] += dx0[t * D + j];
           }
         }
         return loss;
@@ -1713,7 +1737,7 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
     }
 
     // ---- UI State ----
-    const model = new TinyLM(13);
+    const model = new TinyLM(159);
     let tokDemoIdx = 0;
     let labSentIdx = 0;
     let probPosIdx = 3; // default position 3 ('吃' or '追'), the most illuminating!
@@ -2021,7 +2045,7 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
     }
 
     // Bind training lab buttons
-    document.getElementById('btnReset').addEventListener('click', () => { model.reset(13); renderTrainLab(); renderInferLab(); });
+    document.getElementById('btnReset').addEventListener('click', () => { model.reset(159); renderTrainLab(); renderInferLab(); });
     document.getElementById('btnStep1').addEventListener('click', () => { model.trainSteps(1); renderTrainLab(); renderInferLab(); });
     document.getElementById('btnStep10').addEventListener('click', () => { model.trainSteps(10); renderTrainLab(); renderInferLab(); });
     document.getElementById('btnStep50').addEventListener('click', () => { model.trainSteps(50); renderTrainLab(); renderInferLab(); });

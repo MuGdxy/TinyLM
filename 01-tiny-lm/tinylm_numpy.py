@@ -2,8 +2,8 @@
 TinyLM 纯 NumPy 手写版（零深度学习框架黑盒）
 ================================================
 与交互网页 docs/01-tiny-lm/index.html 数学结构 100% 一致：
-  - 词表大小 V = 12，4 句中文语料，总参数量 788 个浮点数
-  - 结构：Embedding + 位置表 -> Pre-RMSNorm -> 2 头因果自注意力 -> 残差
+  - 词表大小 V = 12，4 句中文语料，总参数量 740 个浮点数
+  - 结构：Embedding -> Pre-RMSNorm -> 2 头因果自注意力（含 RoPE 旋转位置编码）-> 残差
          -> Pre-RMSNorm -> SiLU FFN -> 残差 -> LM Head -> 交叉熵
   - 手写完整解析反向传播（带数值有限差分梯度校验，误差 < 1e-9）+ Adam 优化器
 
@@ -34,14 +34,15 @@ CORPUS = [
 SHANNON_ENTROPY_BOUND = (2.0 * math.log(2.0)) / 5.0  # ≈ 0.277259
 
 V, D, H, DH, DFF, MAX_L = 12, 8, 2, 4, 16, 6
+# RoPE 频率表：每头 DH=4 拆成 2 对二维坐标，频率为 10000^(-2k/DH) = [1.0, 0.01]
+ROPE_FREQ = 1.0 / (10000.0 ** (np.arange(0, DH, 2, dtype=np.float64) / DH))
 
 
 class TinyLMNumPy:
-    def __init__(self, seed: int = 13) -> None:
+    def __init__(self, seed: int = 2) -> None:
         rng = np.random.default_rng(seed)
         self.params: dict[str, np.ndarray] = {
             "E": rng.normal(0.0, 0.35, (V, D)),       # 词嵌入表 (12, 8)
-            "P": rng.normal(0.0, 0.20, (MAX_L, D)),   # 位置编码表 (6, 8)
             "Wq": rng.normal(0.0, 0.35, (D, D)),      # Query 投影 (8, 8)
             "Wk": rng.normal(0.0, 0.35, (D, D)),      # Key 投影 (8, 8)
             "Wv": rng.normal(0.0, 0.35, (D, D)),      # Value 投影 (8, 8)
@@ -73,20 +74,36 @@ class TinyLMNumPy:
         dot = np.mean(dn * n, axis=-1, keepdims=True)
         return inv_rms * (dn - n * dot)
 
+    @staticmethod
+    def _apply_rope(x: np.ndarray, inverse: bool = False) -> np.ndarray:
+        """RoPE（Rotary Position Embedding）：对 (H, L, DH) 按每 2 维逆时针旋转 t*theta。
+        反向传播时旋转矩阵是正交阵，转置即逆旋转（inverse=True -> -t*theta）。"""
+        L = x.shape[1]
+        sign = -1.0 if inverse else 1.0
+        angles = sign * np.arange(L, dtype=np.float64)[:, None] * ROPE_FREQ[None, :]  # (L, DH/2)
+        c, s = np.cos(angles)[None, :, :], np.sin(angles)[None, :, :]
+        x0, x1 = x[..., 0::2], x[..., 1::2]
+        out = np.empty_like(x)
+        out[..., 0::2] = x0 * c - x1 * s
+        out[..., 1::2] = x0 * s + x1 * c
+        return out
+
     def forward(self, ids: list[int]) -> dict[str, np.ndarray]:
         p = self.params
         L = len(ids)
 
-        # 1. 词嵌入查表 + 位置编码: (L, D)
-        x0 = p["E"][ids] + p["P"][:L]
+        # 1. 词嵌入查表（一维映射 ID -> 8 个浮点数）: (L, D)
+        x0 = p["E"][ids]
 
         # 2. Pre-RMSNorm 1
         n1, inv_rms1 = self._rmsnorm(x0)
 
-        # 3. 线性投影得到 Q, K, V: (L, D) -> 拆成多头 (H, L, DH)
-        Q = (n1 @ p["Wq"]).reshape(L, H, DH).transpose(1, 0, 2)
-        K = (n1 @ p["Wk"]).reshape(L, H, DH).transpose(1, 0, 2)
+        # 3. 线性投影得到 Q, K, V: (L, D) -> 拆成多头 (H, L, DH)，再对 Q/K 注入 RoPE 位置旋转
+        Q0 = (n1 @ p["Wq"]).reshape(L, H, DH).transpose(1, 0, 2)
+        K0 = (n1 @ p["Wk"]).reshape(L, H, DH).transpose(1, 0, 2)
         Val = (n1 @ p["Wv"]).reshape(L, H, DH).transpose(1, 0, 2)
+        Q = self._apply_rope(Q0, inverse=False)
+        K = self._apply_rope(K0, inverse=False)
 
         # 4. 缩放点积 + Causal Mask（上三角置 -inf）+ Softmax
         scale = 1.0 / math.sqrt(DH)
@@ -188,9 +205,13 @@ class TinyLMNumPy:
         dQ = np.einsum("hqk,hkd->hqd", dscores, cache["K"])
         dK = np.einsum("hqk,hqd->hkd", dscores, cache["Q"])
 
+        # RoPE 反向（正交旋转阵的转置 = 逆向旋转 -t*theta）
+        dQ0 = self._apply_rope(dQ, inverse=True)
+        dK0 = self._apply_rope(dK, inverse=True)
+
         # 合并多头回 (L, D)
-        dQ_flat = dQ.transpose(1, 0, 2).reshape(L, D)
-        dK_flat = dK.transpose(1, 0, 2).reshape(L, D)
+        dQ_flat = dQ0.transpose(1, 0, 2).reshape(L, D)
+        dK_flat = dK0.transpose(1, 0, 2).reshape(L, D)
         dV_flat = dVal.transpose(1, 0, 2).reshape(L, D)
 
         # Wq, Wk, Wv 反向
@@ -203,9 +224,8 @@ class TinyLMNumPy:
         # RMSNorm 1 反向
         dx0 += self._rmsnorm_backward(dn1, n1, cache["inv_rms1"])
 
-        # Embedding + Position 反向
+        # Embedding 反向
         np.add.at(grads["E"], ids, dx0)
-        grads["P"][:L] += dx0
         return loss
 
     def train_step(self, lr: float = 0.05) -> float:
@@ -240,7 +260,7 @@ class TinyLMNumPy:
 
 
 def finite_diff_grad_check(model: TinyLMNumPy, eps: float = 1e-6) -> float:
-    """用中心差分数值验证 788 个参数的解析梯度是否 100% 准确"""
+    """用中心差分数值验证全部 740 个参数的解析梯度是否 100% 准确"""
     seq = CORPUS[0]
     inp, tgt = seq[:-1], seq[1:]
     grads = {k: np.zeros_like(v) for k, v in model.params.items()}
@@ -266,7 +286,7 @@ def finite_diff_grad_check(model: TinyLMNumPy, eps: float = 1e-6) -> float:
 
 
 def main() -> None:
-    model = TinyLMNumPy(seed=13)
+    model = TinyLMNumPy(seed=2)
     print(f"TinyLM (Pure NumPy) 总参数量: {model.param_count()}")
 
     max_err = finite_diff_grad_check(model)
