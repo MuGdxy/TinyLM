@@ -1039,6 +1039,125 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
         <div class="figure-cap">图 2：多头注意力（MHA）的完整数据流。每个头都从完整的 8 维输入 X 投影出各自的 4 维 Q/K/V（等价于把 8 维 Q/K/V 沿特征维一劈为二），并行算出 2 张独立注意力图，拼回 (5, 8) 后再乘 W_O 混合。</div>
       </div>
 
+      <div class="figure-box">
+        <svg viewBox="0 0 820 342" width="820" height="342" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+          <defs>
+            <marker id="arDim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+            </marker>
+            <marker id="arDimP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/>
+            </marker>
+          </defs>
+
+          <!-- Legend bar -->
+          <text x="16" y="24" font-size="11.5" font-weight="700" fill="#334155">维度约定：L=5 序列维（词数） · d=8 特征维 · nₕ=2 头数 · dₕ=4 每头特征维</text>
+          <rect x="574" y="12" width="12" height="12" rx="3" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.5"/>
+          <text x="592" y="22.5" font-size="11" fill="#5b21b6" font-weight="600">形状改变</text>
+          <rect x="652" y="12" width="12" height="12" rx="3" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+          <text x="670" y="22.5" font-size="11" fill="#065f46" font-weight="600">形状不变（数值变换）</text>
+
+          <!-- ROW 1: y = 44..148 -->
+          <!-- Card 1: Token IDs -->
+          <rect x="14" y="44" width="158" height="104" rx="10" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+          <text x="93" y="65" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">① 输入 Token IDs</text>
+          <text x="93" y="92" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#0f172a">(5,)</text>
+          <rect x="31" y="103" width="124" height="19" rx="5" fill="#e2e8f0"/>
+          <text x="93" y="116" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">1D 整数序列 (L=5)</text>
+          <text x="93" y="138" text-anchor="middle" font-size="9.5" fill="#64748b">[0, 2, 4, 6, 8] + pos t</text>
+
+          <!-- Arrow 1 -> 2 -->
+          <line x1="172" y1="96" x2="213" y2="96" stroke="#475569" stroke-width="1.8" marker-end="url(#arDim)"/>
+          <text x="192" y="85" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">查表 E</text>
+
+          <!-- Card 2: Embedding X -->
+          <rect x="216" y="44" width="168" height="104" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.7"/>
+          <text x="300" y="65" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5b21b6">② 词向量张量 X</text>
+          <text x="300" y="92" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#5b21b6">(5, 8)</text>
+          <rect x="230" y="103" width="140" height="19" rx="5" fill="#ede9fe"/>
+          <text x="300" y="116" text-anchor="middle" font-size="10" font-weight="700" fill="#6d28d9">+特征维：1D → (L, d)</text>
+          <text x="300" y="138" text-anchor="middle" font-size="9.5" fill="#64748b">进注意力前 RMSNorm 形状不变</text>
+
+          <!-- Arrow 2 -> 3 -->
+          <line x1="384" y1="96" x2="429" y2="96" stroke="#475569" stroke-width="1.8" marker-end="url(#arDim)"/>
+          <text x="406" y="85" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">×W_QKV</text>
+
+          <!-- Card 3: Projected Q, K, V -->
+          <rect x="432" y="44" width="164" height="104" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.7"/>
+          <text x="514" y="65" text-anchor="middle" font-size="11.5" font-weight="800" fill="#065f46">③ 线性投影 Q, K, V</text>
+          <text x="514" y="92" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#065f46">3 × (5, 8)</text>
+          <rect x="446" y="103" width="136" height="19" rx="5" fill="#d1fae5"/>
+          <text x="514" y="116" text-anchor="middle" font-size="10" font-weight="700" fill="#047857">d=8 形状不变 (8→8)</text>
+          <text x="514" y="138" text-anchor="middle" font-size="9.5" fill="#64748b">三张独立 8×8 矩阵一次 GEMM</text>
+
+          <!-- Arrow 3 -> 4 -->
+          <line x1="596" y1="96" x2="637" y2="96" stroke="#475569" stroke-width="1.8" marker-end="url(#arDim)"/>
+          <text x="616" y="85" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">拆多头</text>
+
+          <!-- Card 4: Split Heads -->
+          <rect x="640" y="44" width="166" height="104" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.7"/>
+          <text x="723" y="65" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5b21b6">④ 多头张量 Qₕ, Kₕ, Vₕ</text>
+          <text x="723" y="92" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#5b21b6">3 × (2, 5, 4)</text>
+          <rect x="651" y="103" width="144" height="19" rx="5" fill="#ede9fe"/>
+          <text x="723" y="116" text-anchor="middle" font-size="10" font-weight="700" fill="#6d28d9">特征维 8 → (nₕ=2, dₕ=4)</text>
+          <text x="723" y="138" text-anchor="middle" font-size="9.5" fill="#64748b">零拷贝 reshape，不动自变量 X</text>
+
+          <!-- S-connector from Card 4 bottom to Card 5 top with RoPE pill -->
+          <path d="M 723 148 L 723 175 L 98 175 L 98 199" fill="none" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arDimP)"/>
+          <rect x="218" y="162" width="384" height="26" rx="13" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+          <text x="410" y="179" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">⑤a 仅对 Qₕ, Kₕ 施加 RoPE 旋转（Vₕ 不旋转） · 形状 (2, 5, 4) 不变</text>
+
+          <!-- ROW 2: y = 202..306 -->
+          <!-- Card 5: Scores + Mask + Softmax -->
+          <rect x="14" y="202" width="174" height="104" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.7"/>
+          <text x="101" y="223" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5b21b6">⑤b QₕKₕᵀ/√4 + Mask</text>
+          <text x="101" y="250" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#5b21b6">A: (2, 5, 5)</text>
+          <rect x="25" y="261" width="152" height="19" rx="5" fill="#ede9fe"/>
+          <text x="101" y="274" text-anchor="middle" font-size="10" font-weight="700" fill="#6d28d9">(5,4)·(4,5) → 消去 dₕ</text>
+          <text x="101" y="296" text-anchor="middle" font-size="9.5" fill="#64748b">Softmax 后每行和为 1（因果下三角）</text>
+
+          <!-- Arrow 5 -> 6 -->
+          <line x1="188" y1="254" x2="229" y2="254" stroke="#475569" stroke-width="1.8" marker-end="url(#arDim)"/>
+          <text x="208" y="243" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">× Vₕ</text>
+
+          <!-- Card 6: Per-head Output O_h -->
+          <rect x="232" y="202" width="166" height="104" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.7"/>
+          <text x="315" y="223" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5b21b6">⑥ 各头加权搬运 Oₕ</text>
+          <text x="315" y="250" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#5b21b6">(2, 5, 4)</text>
+          <rect x="242" y="261" width="146" height="19" rx="5" fill="#ede9fe"/>
+          <text x="315" y="274" text-anchor="middle" font-size="10" font-weight="700" fill="#6d28d9">(5,5)·(5,4) → 恢复 dₕ=4</text>
+          <text x="315" y="296" text-anchor="middle" font-size="9.5" fill="#64748b">按权重聚合历史 Vₕ 干货</text>
+
+          <!-- Arrow 6 -> 7 -->
+          <line x1="398" y1="254" x2="439" y2="254" stroke="#475569" stroke-width="1.8" marker-end="url(#arDim)"/>
+          <text x="418" y="243" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">Concat</text>
+
+          <!-- Card 7: Concat -->
+          <rect x="442" y="202" width="162" height="104" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.7"/>
+          <text x="523" y="223" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5b21b6">⑦ 拼接 [O₁ | O₂]</text>
+          <text x="523" y="250" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#5b21b6">(5, 8)</text>
+          <rect x="454" y="261" width="138" height="19" rx="5" fill="#ede9fe"/>
+          <text x="523" y="274" text-anchor="middle" font-size="10" font-weight="700" fill="#6d28d9">(2, 4) 合并回 d=8</text>
+          <text x="523" y="296" text-anchor="middle" font-size="9.5" fill="#64748b">每词恢复 1 条 8 维向量</text>
+
+          <!-- Arrow 7 -> 8 -->
+          <line x1="604" y1="254" x2="643" y2="254" stroke="#475569" stroke-width="1.8" marker-end="url(#arDim)"/>
+          <text x="623" y="243" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">× W_O</text>
+
+          <!-- Card 8: Final Attention Output O -->
+          <rect x="646" y="202" width="160" height="104" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.7"/>
+          <text x="726" y="223" text-anchor="middle" font-size="11.5" font-weight="800" fill="#065f46">⑧ 注意力输出 O</text>
+          <text x="726" y="250" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#065f46">(5, 8)</text>
+          <rect x="657" y="261" width="138" height="19" rx="5" fill="#d1fae5"/>
+          <text x="726" y="274" text-anchor="middle" font-size="10" font-weight="700" fill="#047857">8→8 跨头线性融合</text>
+          <text x="726" y="296" text-anchor="middle" font-size="9.5" fill="#64748b">每词 oₜ∈ℝ⁸，残差加回 X</text>
+
+          <!-- Bottom invariant callout -->
+          <text x="410" y="330" text-anchor="middle" font-size="11.2" font-weight="700" fill="#475569">核心不变式：中间仅注意力打分矩阵 A 变成 (nₕ, L, L) = (2, 5, 5)；进出主干张量严格保持 (L, d) = (5, 8)，才能与残差 X 直接逐元素相加！</text>
+        </svg>
+        <div class="figure-cap">图 3：从输入 Token ID 到多头注意力输出 O（每词 oₜ ∈ ℝ⁸）的逐层维度变化全景图。紫色框表示张量形状发生变化，绿色框表示形状不变、仅发生数值变换。</div>
+      </div>
+
       <p>
         看清楚这里的两个绝妙事实：
       </p>
