@@ -16,6 +16,16 @@
 | **RoFormer (RoPE 旋转位置编码)** | 2021 | 用二维旋转把绝对位置变成点积中的相对夹角，支持长上下文外推 | [arXiv:2104.09864](https://arxiv.org/abs/2104.09864) |
 | **FlashAttention** | 2022 | 用 GPU 片上 SRAM 分块 + Online Softmax 避免把 $L \times L$ 注意力矩阵写回显存 | [arXiv:2205.14135](https://arxiv.org/abs/2205.14135) |
 
+### 延伸：批量大小（Batch Size）与优化策略
+
+| 论文 | 年份 | 对应直觉与核心结论 | 原文链接 |
+|---|---|---|---|
+| **An Empirical Model of Large-Batch Training** (OpenAI) | 2018 | 提出梯度噪声尺度与**临界批量（Critical Batch Size）**，解释为何 Full-Batch 在临界点后纯属浪费算力 | [arXiv:1812.06162](https://arxiv.org/abs/1812.06162) |
+| **On Large-Batch Training: Generalization Gap and Sharp Minima** | 2017 | 解释过大批量为何容易落入“尖锐极小值”，适度小批量噪声反而助于泛化 | [arXiv:1609.04836](https://arxiv.org/abs/1609.04836) |
+| **Don't Decay the Learning Rate, Increase the Batch Size** | 2018 | 从窄到宽的 **Batch Size Warmup** 理论依据（DeepSeek-V3 实战同样采用） | [arXiv:1711.00489](https://arxiv.org/abs/1711.00489) |
+| **Local SGD** (Stich) & **DiLoCo** (DeepMind) | 2019 / 2023 | **深广交替**的分布式落地：各节点本地连走几十~几百步，再跨机房同步平均权重 | [arXiv:1805.09767](https://arxiv.org/abs/1805.09767) / [arXiv:2311.08105](https://arxiv.org/abs/2311.08105) |
+| **EWC (Catastrophic Forgetting)** & **PPO** | 2017 | 解释“单批死磕”为何触发灾难性遗忘；以及 RL 中如何靠 Clip 保护对单批采样受控多走几步 | [PNAS 2017](https://doi.org/10.1073/pnas.1611835114) / [arXiv:1707.06347](https://arxiv.org/abs/1707.06347) |
+
 ---
 
 ## 从 TinyLM 放大到前沿：DeepSeek 核心演进线
