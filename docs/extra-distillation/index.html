@@ -588,7 +588,7 @@ loss_kd = F.kl_div(log_p_s.reshape(-1, K), p_t.reshape(-1, K), reduction="batchm
             <tr class="hl">
               <td><strong>740 参数 TinyLM 实测 KL↓</strong><br/><small>（老师 = 494M <code>Qwen2.5-0.5B</code>）</small></td>
               <td><code>1.2547</code>（学会续写，但丢失「骨头 11.4%」真实暗知识）</td>
-              <td>全词表 <strong><code>0.0034</code></strong> · Top-4 稀疏 <strong><code>0.0058</code></strong>（667,612× 压缩仍几乎无损还原！）</td>
+              <td>全词表 <strong><code>0.0082</code></strong> · Top-4 稀疏 <strong><code>0.0090</code></strong>（<code>α=0.50</code>，4/4 全对且暗知识无损还原！）</td>
             </tr>
           </tbody>
         </table>
@@ -645,7 +645,8 @@ loss_kd = F.kl_div(log_p_s.reshape(-1, K), p_t.reshape(-1, K), reduction="batchm
       </p>
       <ol>
         <li>先选 <strong>「① 黑盒序列级蒸馏」</strong>，点击 <strong>▶ 开始蒸馏 140 步</strong>：740 参数小学生成功学会 4/4 续写，但把「鱼」推到接近 <code>100%</code>，彻底丢掉了 Qwen2.5 认为「骨头 (11.4%) 也属于食物」的暗知识；</li>
-        <li>再切到 <strong>「② 软标签 Logit KD」</strong>，点击 <strong>▶ 开始蒸馏 140 步</strong>：观察「小猫 喜欢 吃 ___」的暗知识（<code>鱼 87.9% · 骨头 11.4%</code>）被 740 参数学生精准吸收；同时切换第 4 句「小狗 正在 追 ___」并拖动 <strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span> 滑块（如 <code>0.35</code> vs <code>0.85</code>）</strong>，亲眼体验<strong>大老师预训练先验（认为狗更常追蝴蝶）与垂直领域硬标签（飞盘）的真实拉锯</strong>！</li>
+        <li>再切到 <strong>「② 软标签 Logit KD」</strong>（默认 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>2.5</mn><mo separator="true">,</mo><mtext>  </mtext><mi>α</mi><mo>=</mo><mn>0.50</mn></mrow><annotation encoding="application/x-tex">T=2.5,\; \alpha=0.50</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">2.5</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.50</span></span></span></span>），点击 <strong>▶ 开始蒸馏 140 步</strong>：不仅 <strong>4/4 续写全对</strong>，还同步吸收了 Qwen2.5 在「小猫 喜欢 吃 ___」上的真实暗知识（<code>鱼 91.5% · 骨头 7.9%</code>）；</li>
+        <li><strong>🕵️ 必试彩蛋——亲手复现「老师偏见（Teacher Bias）」</strong>：切到第 4 句「小狗 正在 追 ___」，把 <strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span> 滑块拉高到 <code>0.65 ~ 0.90</code></strong> 再重新蒸馏——你会看到命中率从 <code>4/4</code> 掉到 <strong><code>3/4</code></strong>！原因是真实 <code>Qwen2.5-0.5B</code> 认为狗更常追「蝴蝶 (50.3%)」而非「飞盘 (0.0%)」，一旦 <strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>≥</mo><mn>0.65</mn></mrow><annotation encoding="application/x-tex">\alpha \ge 0.65</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.65</span></span></span></span></strong> 过于迷信未微调的通用大老师，学生就会把老师的偏见原样继承下来！（工业界解法：① 调低 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span>；② 先把大老师 SFT 成业务专家，再去蒸馏学生。）</li>
       </ol>
 
       <div class="lab-box">
@@ -661,7 +662,8 @@ loss_kd = F.kl_div(log_p_s.reshape(-1, K), p_t.reshape(-1, K), reduction="batchm
 
         <div class="slider-bar" id="softControls">
           <label>温度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span>：<input type="range" id="kdTemp" min="1.0" max="5.0" step="0.1" value="2.5" /> <code id="kdTempLbl">2.5</code></label>
-          <label>蒸馏权重 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span>：<input type="range" id="kdAlpha" min="0.1" max="1.0" step="0.05" value="0.65" /> <code id="kdAlphaLbl">0.65</code></label>
+          <label>蒸馏权重 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span>：<input type="range" id="kdAlpha" min="0.1" max="1.0" step="0.05" value="0.50" /> <code id="kdAlphaLbl">0.50</code></label>
+          <span style="font-size:12px;color:var(--text-3);">提示：默认 <code>α=0.50</code> 为 <code>4/4</code>；拉高到 <code>α ≥ 0.65</code> 可在第 4 句复现「老师偏见（3/4）」</span>
         </div>
 
         <div class="btn-row">
@@ -1218,7 +1220,7 @@ loss_kd = F.kl_div(log_p_s.reshape(-1, K), p_t.reshape(-1, K), reduction="batchm
   let student = new TinyLM740(2);
   let kdMode = 'soft_kd'; // 'seq_kd' or 'soft_kd'
   let kdT = 2.5;
-  let kdAlpha = 0.65;
+  let kdAlpha = 0.50;
   let inspectSent = 0;
   let animId = null;
 

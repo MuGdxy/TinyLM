@@ -219,8 +219,9 @@ def main() -> None:
     t_logits = torch.tensor(wb_info["logits_4x5x12"], dtype=torch.float32, device=device)  # (4, 5, 12)
 
     student_hard4 = distill_into_740_tinylm(x_wb, y_wb, teacher_logits=None)
-    student_wb_full = distill_into_740_tinylm(x_wb, y_wb, teacher_logits=t_logits, temperature=2.5, alpha=0.65)
-    student_wb_top4 = distill_into_740_tinylm(x_wb, y_wb, teacher_logits=t_logits, temperature=2.5, alpha=0.65, topk=4)
+    student_wb_full = distill_into_740_tinylm(x_wb, y_wb, teacher_logits=t_logits, temperature=2.5, alpha=0.50)
+    student_wb_top4 = distill_into_740_tinylm(x_wb, y_wb, teacher_logits=t_logits, temperature=2.5, alpha=0.50, topk=4)
+    student_wb_bias = distill_into_740_tinylm(x_wb, y_wb, teacher_logits=t_logits, temperature=2.5, alpha=0.70)
 
     print(
         f"\n[白盒来源] 真实开源模型 {wb_info['teacher_model']} "
@@ -249,16 +250,19 @@ def main() -> None:
             vals = "  ".join(f"{dist[WORD2ID[w]].item():5.2f}" for w in focus)
             print(f"{name:30s} | {vals} | {kl_v:8.4f}")
 
-        # 顺带展示真实实验发现：「小狗 正在 追 ___」上 Qwen2.5 先验偏爱「蝴蝶」，靠 (1-alpha)*CE 纠回「飞盘」！
+        # 顺带展示真实实验发现：「小狗 正在 追 ___」上 α=0.50 (4/4) vs α=0.70 (触发老师偏见 -> 3/4)！
         p_t_dog = F.softmax(t_logits[3, 3], dim=-1)
         p_f_dog = F.softmax(student_wb_full(x_wb[3:4])[0][0, 3], dim=-1)
-        print("\n  💡 真实模型先验发现（「小狗 正在 追 ___」）：")
+        p_b_dog = F.softmax(student_wb_bias(x_wb[3:4])[0][0, 3], dim=-1)
+        print("\n  💡 真实模型「老师偏见（Teacher Bias）」对照（「小狗 正在 追 ___」）：")
         print(
-            f"     • 真实 Qwen2.5-0.5B 认为中文儿歌里狗更常追蝴蝶：蝴蝶={p_t_dog[WORD2ID['蝴蝶']]*100:.1f}% vs 飞盘={p_t_dog[WORD2ID['飞盘']]*100:.1f}%"
+            f"     • 真实 Qwen2.5-0.5B 预训练先验：蝴蝶={p_t_dog[WORD2ID['蝴蝶']]*100:.1f}% vs 飞盘={p_t_dog[WORD2ID['飞盘']]*100:.1f}%"
         )
         print(
-            f"     • 在 α=0.65 软硬混合下，740参数学生给出了 飞盘={p_f_dog[WORD2ID['飞盘']]*100:.1f}% vs 蝴蝶={p_f_dog[WORD2ID['蝴蝶']]*100:.1f}%"
-            "（老师强先验与本域硬标签拉锯——这正是工程里为何需要调 α 或做领域对齐老师的真实写照！）"
+            f"     • 平衡权重 α=0.50（默认 4/4）：飞盘={p_f_dog[WORD2ID['飞盘']]*100:.1f}% > 蝴蝶={p_f_dog[WORD2ID['蝴蝶']]*100:.1f}%（兼顾暗知识与本域目标！）"
+        )
+        print(
+            f"     • 过高权重 α=0.70（复现偏见 3/4）：蝴蝶={p_b_dog[WORD2ID['蝴蝶']]*100:.1f}% > 飞盘={p_b_dog[WORD2ID['飞盘']]*100:.1f}%（过度听信未微调老师导致偏见迁移！）"
         )
 
     # 3) 解析梯度公式验算
