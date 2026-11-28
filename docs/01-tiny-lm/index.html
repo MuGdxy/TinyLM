@@ -1247,6 +1247,136 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
           </tbody>
         </table>
       </div>
+
+      <div class="figure-box">
+        <svg viewBox="0 0 820 356" width="820" height="356" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+          <defs>
+            <marker id="arF4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+            </marker>
+            <marker id="arF4P" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/>
+            </marker>
+            <marker id="arF4B" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+            </marker>
+          </defs>
+
+          <!-- Legend bar -->
+          <text x="16" y="24" font-size="11.5" font-weight="700" fill="#334155">维度约定：L=5 序列维（FFN 逐词独立） · d=8 特征维 · d_ff=16 隐层维 · V=12 词表维</text>
+          <rect x="520" y="12" width="12" height="12" rx="3" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.5"/>
+          <text x="537" y="22.5" font-size="10.8" fill="#5b21b6" font-weight="600">形状改变</text>
+          <rect x="592" y="12" width="12" height="12" rx="3" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+          <text x="609" y="22.5" font-size="10.8" fill="#065f46" font-weight="600">形状不变</text>
+          <rect x="664" y="12" width="12" height="12" rx="3" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+          <text x="681" y="22.5" font-size="10.8" fill="#1d4ed8" font-weight="600">残差直连主干</text>
+
+          <!-- ROW 1: y = 42..142 -->
+          <!-- Card 1: Residual #1 X^(1) = X + O -->
+          <rect x="14" y="42" width="160" height="100" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.7"/>
+          <text x="94" y="63" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1e3a8a">① 残差 #1：X⁽¹⁾=X+O</text>
+          <text x="94" y="89" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#1d4ed8">(5, 8)</text>
+          <rect x="28" y="100" width="132" height="19" rx="5" fill="#dbeafe"/>
+          <text x="94" y="113" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4ed8">逐元素相加 · 形状不变</text>
+          <text x="94" y="133" text-anchor="middle" font-size="9.5" fill="#475569">词义 + 注意力上下文补丁</text>
+
+          <!-- Arrow 1 -> 2 -->
+          <line x1="174" y1="92" x2="215" y2="92" stroke="#475569" stroke-width="1.8" marker-end="url(#arF4)"/>
+          <text x="194" y="81" text-anchor="middle" font-size="9.8" font-weight="700" fill="#475569">RMSNorm</text>
+
+          <!-- Card 2: Pre-RMSNorm -->
+          <rect x="218" y="42" width="164" height="100" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.7"/>
+          <text x="300" y="63" text-anchor="middle" font-size="11.5" font-weight="800" fill="#065f46">② 均方根归一化 N₂</text>
+          <text x="300" y="89" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#065f46">(5, 8)</text>
+          <rect x="234" y="100" width="132" height="19" rx="5" fill="#d1fae5"/>
+          <text x="300" y="113" text-anchor="middle" font-size="10" font-weight="700" fill="#047857">沿 d=8 缩尺 · 形状不变</text>
+          <text x="300" y="133" text-anchor="middle" font-size="9.5" fill="#64748b">每词独立均衡音量，不混词</text>
+
+          <!-- Arrow 2 -> 3 -->
+          <line x1="382" y1="92" x2="425" y2="92" stroke="#475569" stroke-width="1.8" marker-end="url(#arF4)"/>
+          <text x="403" y="81" text-anchor="middle" font-size="9.8" font-weight="700" fill="#475569">×W₁+b₁</text>
+
+          <!-- Card 3: FFN Up-projection -->
+          <rect x="428" y="42" width="164" height="100" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.7"/>
+          <text x="510" y="63" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5b21b6">③ FFN 升维投影</text>
+          <text x="510" y="89" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#5b21b6">(5, 16)</text>
+          <rect x="441" y="100" width="138" height="19" rx="5" fill="#ede9fe"/>
+          <text x="510" y="113" text-anchor="middle" font-size="10" font-weight="700" fill="#6d28d9">特征维扩张：8 → 16</text>
+          <text x="510" y="133" text-anchor="middle" font-size="9.5" fill="#64748b">W₁(8×16)，展开特征空间</text>
+
+          <!-- Arrow 3 -> 4 -->
+          <line x1="592" y1="92" x2="635" y2="92" stroke="#475569" stroke-width="1.8" marker-end="url(#arF4)"/>
+          <text x="613" y="81" text-anchor="middle" font-size="9.8" font-weight="700" fill="#475569">SiLU</text>
+
+          <!-- Card 4: SiLU Activation -->
+          <rect x="638" y="42" width="168" height="100" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.7"/>
+          <text x="722" y="63" text-anchor="middle" font-size="11.5" font-weight="800" fill="#065f46">④ 非线性激活 SiLU</text>
+          <text x="722" y="89" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#065f46">(5, 16)</text>
+          <rect x="652" y="100" width="140" height="19" rx="5" fill="#d1fae5"/>
+          <text x="722" y="113" text-anchor="middle" font-size="10" font-weight="700" fill="#047857">逐元素 x·σ(x) · 形状不变</text>
+          <text x="722" y="133" text-anchor="middle" font-size="9.5" fill="#64748b">触发“小猫∧吃”等条件神经元</text>
+
+          <!-- Middle Band: Main S-connector (Card 4 -> Card 5) -->
+          <path d="M 722 142 L 722 167 L 96 167 L 96 207" fill="none" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arF4P)"/>
+          <rect x="378" y="154" width="216" height="25" rx="12" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.4"/>
+          <text x="486" y="170.5" text-anchor="middle" font-size="10.8" font-weight="700" fill="#5b21b6">× W₂ (16×8) + b₂ · 降维写回</text>
+
+          <!-- Blue Residual Bypass Highway (Card 1 -> Card 6) with clean white halo over crossing -->
+          <path d="M 152 142 L 152 190 L 306 190 L 306 207" fill="none" stroke="#ffffff" stroke-width="6"/>
+          <path d="M 152 142 L 152 190 L 306 190 L 306 207" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arF4B)"/>
+          <rect x="166" y="178" width="126" height="22" rx="11" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.3"/>
+          <text x="229" y="192.5" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4ed8">残差直连 + X⁽¹⁾ (5,8)</text>
+
+          <!-- ROW 2: y = 210..312 -->
+          <!-- Card 5: FFN Down-projection F -->
+          <rect x="14" y="210" width="164" height="102" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.7"/>
+          <text x="96" y="231" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5b21b6">⑤ FFN 推理增量 F</text>
+          <text x="96" y="257" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#5b21b6">(5, 8)</text>
+          <rect x="28" y="268" width="136" height="19" rx="5" fill="#ede9fe"/>
+          <text x="96" y="281" text-anchor="middle" font-size="10" font-weight="700" fill="#6d28d9">特征维压缩：16 → 8</text>
+          <text x="96" y="302" text-anchor="middle" font-size="9.5" fill="#64748b">每词 fₜ∈ℝ⁸（偏向“鱼”的信号）</text>
+
+          <!-- Arrow 5 -> 6 -->
+          <line x1="178" y1="261" x2="219" y2="261" stroke="#475569" stroke-width="1.8" marker-end="url(#arF4)"/>
+          <text x="198" y="250" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4ed8">+ X⁽¹⁾</text>
+
+          <!-- Card 6: Residual #2 H = X^(2) -->
+          <rect x="222" y="210" width="168" height="102" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.7"/>
+          <text x="306" y="231" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1e3a8a">⑥ 残差 #2：H=X⁽¹⁾+F</text>
+          <text x="306" y="257" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#1d4ed8">(5, 8)</text>
+          <rect x="239" y="268" width="134" height="19" rx="5" fill="#dbeafe"/>
+          <text x="306" y="281" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4ed8">Block 输出 · 形状不变</text>
+          <text x="306" y="302" text-anchor="middle" font-size="9.5" fill="#475569">每词最终表征 hₜ∈ℝ⁸（进 §06）</text>
+
+          <!-- Arrow 6 -> 7 -->
+          <line x1="390" y1="261" x2="435" y2="261" stroke="#475569" stroke-width="1.8" marker-end="url(#arF4)"/>
+          <text x="412" y="250" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569">×W_out</text>
+
+          <!-- Card 7: LM Head Logits (Bridge to §06) -->
+          <rect x="438" y="210" width="164" height="102" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.7"/>
+          <text x="520" y="231" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5b21b6">⑦ 输出头 Logits Z</text>
+          <text x="520" y="257" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#5b21b6">(5, 12)</text>
+          <rect x="451" y="268" width="138" height="19" rx="5" fill="#ede9fe"/>
+          <text x="520" y="281" text-anchor="middle" font-size="10" font-weight="700" fill="#6d28d9">特征维 8 → 词表维 V=12</text>
+          <text x="520" y="302" text-anchor="middle" font-size="9.5" fill="#64748b">W_out(8×12)+b_out（§06）</text>
+
+          <!-- Arrow 7 -> 8 -->
+          <line x1="602" y1="261" x2="643" y2="261" stroke="#475569" stroke-width="1.8" marker-end="url(#arF4)"/>
+          <text x="622" y="250" text-anchor="middle" font-size="9.5" font-weight="700" fill="#475569">Softmax</text>
+
+          <!-- Card 8: Probabilities -->
+          <rect x="646" y="210" width="160" height="102" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.7"/>
+          <text x="726" y="231" text-anchor="middle" font-size="11.5" font-weight="800" fill="#065f46">⑧ 下词概率分布 P̂</text>
+          <text x="726" y="257" text-anchor="middle" font-size="14" font-weight="800" font-family="monospace" fill="#065f46">(5, 12)</text>
+          <rect x="657" y="268" width="138" height="19" rx="5" fill="#d1fae5"/>
+          <text x="726" y="281" text-anchor="middle" font-size="10" font-weight="700" fill="#047857">沿 V=12 归一 · 行和=1</text>
+          <text x="726" y="302" text-anchor="middle" font-size="9.5" fill="#64748b">每行给出 12 词的预测概率</text>
+
+          <!-- Bottom invariant callout -->
+          <text x="410" y="340" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">对比图 3 与图 4：Attention 沿序列维 L=5 跨词通信；FFN 严格逐词独立，只在特征维 8 → 16 → 8 上非线性加工；LM Head 最后投到词表维 V=12！</text>
+        </svg>
+        <div class="figure-cap">图 4：§05（残差 #1 → RMSNorm → FFN 升维/SiLU/降维 → 残差 #2）并衔接 §06 输出头的完整维度流程图。蓝线展示了残差直连主干如何不改形状直接跨过 FFN。</div>
+      </div>
       <p>
         你可以用一句话彻底记住一个 Transformer Block 的结构：<strong>Attention 负责“跨位置开会同步情报”（纯线性加权），FFN 负责“每个位置关起门来非线性加工情报”，残差连接把两步的结果累加回主干道</strong>。大型模型（比如 61 层的 DeepSeek-V3）做的事，无非是把这个「开会 → 闭门思考」的循环重复做 61 轮，让信息逐层提炼得越来越深！
       </p>
