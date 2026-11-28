@@ -602,6 +602,125 @@
         </table>
       </div>
 
+      <div class="callout concrete">
+        <div class="callout-title">💡 为什么选 8 维隐层？放心继续看！</div>
+        <p>
+          对于这 12 个词、4 句话的小任务，把每个词表示成 <strong>8 维向量</strong>（2 个头 × 每头 4 维）是在表达余量与优化稳定性之间权衡后的舒适选择，既不会因维度太窄而卡死，又足够小到肉眼可读。先不用在第一课深究具体数字——如果你想看“为什么 4 维就够、2 维开始撞墙、12 维为何要调学习率”的数学细节与实测对照，可随时点开选读笔记：<a class="paper-chip" href="hidden-dim.html">📐 延伸阅读：隐层维度 d 带来的影响与实测 →</a>
+        </p>
+      </div>
+
+      <h3>先看一眼全局：788 参数 TinyLM 完整连接网络图</h3>
+      <p>
+        在逐个拆解每个零件之前，先把整台 TinyLM 的<strong>完整数据流与连接电路</strong>铺在眼前。后面第 01～06 节只是把这张图里的每一块依次放大：
+      </p>
+
+      <div class="figure-box">
+        <svg viewBox="0 0 780 610" width="780" height="610" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+          <defs>
+            <marker id="wAr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+            </marker>
+            <marker id="wArBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+            </marker>
+            <marker id="wArPurp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/>
+            </marker>
+            <marker id="wArOrg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#ea580c"/>
+            </marker>
+          </defs>
+
+          <!-- Background Transformer Block container -->
+          <rect x="64" y="156" width="600" height="316" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="80" y="177" font-size="11.5" font-weight="800" fill="#64748b">TRANSFORMER BLOCK × 1（大模型就是把这个虚线框重复叠 N_L 层）</text>
+
+          <!-- 1. Input Token IDs -->
+          <rect x="215" y="12" width="290" height="44" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+          <text x="360" y="31" text-anchor="middle" font-size="12.5" font-weight="800" fill="#0f172a">输入 Token IDs：["&lt;BOS&gt;", "小猫", "喜欢", "吃", "鱼"]</text>
+          <text x="360" y="48" text-anchor="middle" font-size="11" font-family="monospace" fill="#475569">[0, 2, 4, 6, 8] · shape (5,)</text>
+          <rect x="684" y="21" width="80" height="24" rx="6" fill="#ecfdf5" stroke="#a7f3d0"/>
+          <text x="724" y="37" text-anchor="middle" font-size="11" font-weight="750" fill="#047857">§01 分词</text>
+
+          <line x1="360" y1="56" x2="360" y2="80" stroke="#475569" stroke-width="1.8" marker-end="url(#wAr)"/>
+
+          <!-- 2. Embedding + Position -->
+          <rect x="195" y="84" width="330" height="48" rx="10" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.5"/>
+          <text x="360" y="104" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1e3a8a">词嵌入表 E (12×8) + 位置表 P (6×8)</text>
+          <text x="360" y="122" text-anchor="middle" font-size="11" font-family="monospace" fill="#1d4ed8">输出 x₀: (5, 8)  ·  参数: 96 + 48 = 144</text>
+          <rect x="684" y="96" width="80" height="24" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+          <text x="724" y="112" text-anchor="middle" font-size="11" font-weight="750" fill="#1d4ed8">§02 嵌入</text>
+
+          <!-- Split x0: Residual highway on left + Branch into Attention -->
+          <line x1="360" y1="132" x2="360" y2="192" stroke="#2563eb" stroke-width="2" marker-end="url(#wArBlue)"/>
+          <!-- Residual Wire 1 (left highway) -->
+          <circle cx="360" cy="144" r="3.5" fill="#2563eb"/>
+          <path d="M 360 144 L 116 144 L 116 322 L 336 322" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#wArBlue)"/>
+          <rect x="76" y="218" width="76" height="40" rx="7" fill="#eff6ff" stroke="#93c5fd"/>
+          <text x="114" y="235" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1d4ed8">残差主干道</text>
+          <text x="114" y="250" text-anchor="middle" font-size="10" font-family="monospace" fill="#2563eb">x₀ (5, 8)</text>
+
+          <!-- 3. Attention Sublayer -->
+          <rect x="195" y="196" width="330" height="104" rx="12" fill="#f5f3ff" stroke="#a78bfa" stroke-width="1.6"/>
+          <text x="360" y="215" text-anchor="middle" font-size="12" font-weight="800" fill="#5b21b6">RMSNorm 1 → 2 头因果自注意力（Causal MHA）</text>
+          <!-- Two heads inside -->
+          <rect x="210" y="224" width="142" height="36" rx="7" fill="#fff" stroke="#c4b5fd"/>
+          <text x="281" y="240" text-anchor="middle" font-size="10.5" font-weight="750" fill="#5b21b6">Head 1 (Q₁,K₁,V₁)</text>
+          <text x="281" y="253" text-anchor="middle" font-size="9.5" font-family="monospace" fill="#64748b">(5,4) · 下三角掩码</text>
+
+          <rect x="368" y="224" width="142" height="36" rx="7" fill="#fff" stroke="#fdba74"/>
+          <text x="439" y="240" text-anchor="middle" font-size="10.5" font-weight="750" fill="#c2410c">Head 2 (Q₂,K₂,V₂)</text>
+          <text x="439" y="253" text-anchor="middle" font-size="9.5" font-family="monospace" fill="#64748b">(5,4) · 下三角掩码</text>
+
+          <text x="360" y="278" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#5b21b6">Concat (5,8) × W_O (8×8) → attn_out (5,8)</text>
+          <text x="360" y="293" text-anchor="middle" font-size="10" font-family="monospace" fill="#64748b">参数: W_Q, W_K, W_V, W_O 各 64 = 256</text>
+          <rect x="684" y="236" width="80" height="24" rx="6" fill="#f5f3ff" stroke="#ddd6fe"/>
+          <text x="724" y="252" text-anchor="middle" font-size="11" font-weight="750" fill="#6d28d9">§03-04 MHA</text>
+
+          <!-- Plus node 1 -->
+          <line x1="360" y1="300" x2="360" y2="309" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#wArPurp)"/>
+          <circle cx="360" cy="322" r="14" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+          <text x="360" y="327" text-anchor="middle" font-size="16" font-weight="900" fill="#2563eb">+</text>
+          <text x="444" y="326" font-size="11" font-family="monospace" font-weight="700" fill="#1e3a8a">x₁ = x₀ + attn_out · (5, 8)</text>
+
+          <!-- Split x1: Residual highway 2 on left + Branch into FFN -->
+          <line x1="360" y1="336" x2="360" y2="360" stroke="#2563eb" stroke-width="2" marker-end="url(#wArBlue)"/>
+          <circle cx="360" cy="347" r="3.5" fill="#2563eb"/>
+          <path d="M 360 347 L 116 347 L 116 446 L 336 446" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#wArBlue)"/>
+          <rect x="76" y="378" width="76" height="36" rx="7" fill="#eff6ff" stroke="#93c5fd"/>
+          <text x="114" y="394" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1d4ed8">残差主干道</text>
+          <text x="114" y="408" text-anchor="middle" font-size="10" font-family="monospace" fill="#2563eb">x₁ (5, 8)</text>
+
+          <!-- 4. FFN Sublayer -->
+          <rect x="195" y="364" width="330" height="58" rx="12" fill="#fff7ed" stroke="#fb923c" stroke-width="1.6"/>
+          <text x="360" y="383" text-anchor="middle" font-size="12" font-weight="800" fill="#9a3412">RMSNorm 2 → FFN：W₁ (8→16) → SiLU → W₂ (16→8)</text>
+          <text x="360" y="400" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#c2410c">逐 Token 独立非线性加工 → ffn_out (5, 8)</text>
+          <text x="360" y="415" text-anchor="middle" font-size="10" font-family="monospace" fill="#64748b">参数: (8×16+16) + (16×8+8) = 280</text>
+          <rect x="684" y="381" width="80" height="24" rx="6" fill="#fff7ed" stroke="#fed7aa"/>
+          <text x="724" y="397" text-anchor="middle" font-size="11" font-weight="750" fill="#c2410c">§05 FFN</text>
+
+          <!-- Plus node 2 -->
+          <line x1="360" y1="422" x2="360" y2="432" stroke="#ea580c" stroke-width="1.8" marker-end="url(#wArOrg)"/>
+          <circle cx="360" cy="446" r="14" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+          <text x="360" y="451" text-anchor="middle" font-size="16" font-weight="900" fill="#2563eb">+</text>
+          <text x="444" y="450" font-size="11" font-family="monospace" font-weight="700" fill="#1e3a8a">x₂ = x₁ + ffn_out · (5, 8)</text>
+
+          <!-- 5. LM Head + Softmax -->
+          <line x1="360" y1="460" x2="360" y2="488" stroke="#475569" stroke-width="1.8" marker-end="url(#wAr)"/>
+          <rect x="195" y="492" width="330" height="48" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+          <text x="360" y="512" text-anchor="middle" font-size="12.5" font-weight="800" fill="#065f46">LM Head W_out (8×12 + 12) → Softmax</text>
+          <text x="360" y="529" text-anchor="middle" font-size="11" font-family="monospace" fill="#047857">概率分布 probs: (5, 12)  ·  参数: 96 + 12 = 108</text>
+          <rect x="684" y="504" width="80" height="24" rx="6" fill="#ecfdf5" stroke="#a7f3d0"/>
+          <text x="724" y="520" text-anchor="middle" font-size="11" font-weight="750" fill="#047857">§06 输出</text>
+
+          <!-- 6. Loss / Generation output -->
+          <line x1="360" y1="540" x2="360" y2="558" stroke="#475569" stroke-width="1.8" marker-end="url(#wAr)"/>
+          <rect x="64" y="562" width="600" height="36" rx="9" fill="#0f172a"/>
+          <text x="364" y="584" text-anchor="middle" font-size="11.5" font-weight="750" fill="#f8fafc">训练：与右移目标 y 算交叉熵 Loss 反向更新 788 参数 ｜ 推理：取末位 argmax 吐下一个词</text>
+        </svg>
+        <div class="figure-cap">图 0：TinyLM 完整前向连接网络图（参数账本：144 + 256 + 280 + 108 = 788）。蓝色左侧支线是两条“残差主干道”，每一层的计算都是对主干道的增量修补。</div>
+      </div>
+
       <!-- Section 1 -->
       <h2 id="sec1"><span class="sec-no">01</span>词表（Vocabulary）与分词（Tokenizer）：文字怎么变成整数？</h2>
       <p>

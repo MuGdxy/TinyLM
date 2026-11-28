@@ -23,6 +23,45 @@ $$H^* = \frac{\ln 2 + \ln 2 + 0 + 0 + 0}{5} = \frac{2\ln 2}{5} \approx 0.2773$$
 
 当你把本步模型训到 Loss 贴近 `0.2773` 时，说明模型学出的条件概率分布与语料真实分布之间的 KL 散度已经收敛到 0！
 
+> 💡 **为什么选 8 维隐层？** 对当前这个 12 词 4 句的小任务，8 维（2 头 × 4 维）是在表达余量与优化稳定性之间权衡后的舒适抉择（放心往下看即可）。如果想了解不同维度（`d = 2 / 4 / 8 / 12`）带来的影响与实测对比，见选读笔记：[`notes/hidden-dim.md`](notes/hidden-dim.md)。
+
+---
+
+## 完整连接网络图（788 参数全链路）
+
+```mermaid
+flowchart TD
+    IN["输入 Token IDs: [0, 2, 4, 6, 8]<br/>shape (5,)"]
+    EMB["Embedding E (12×8) + Pos P (6×8)<br/>输出 x₀: (5, 8) · 144 params"]
+    NORM1["RMSNorm 1"]
+    H1["Head 1: Q₁, K₁, V₁ (5, 4)<br/>Causal Mask + Softmax"]
+    H2["Head 2: Q₂, K₂, V₂ (5, 4)<br/>Causal Mask + Softmax"]
+    WO["Concat (5, 8) × W_O (8×8)<br/>MHA 共 256 params"]
+    ADD1(("⊕ 残差 1<br/>x₁ = x₀ + attn_out"))
+    NORM2["RMSNorm 2"]
+    FFN["FFN: W₁ (8→16) → SiLU → W₂ (16→8)<br/>280 params"]
+    ADD2(("⊕ 残差 2<br/>x₂ = x₁ + ffn_out"))
+    HEAD["LM Head W_out (8×12) → Softmax<br/>probs (5, 12) · 108 params"]
+    OUT["训练: 与右移目标 y 算交叉熵 Loss<br/>推理: 取末位 argmax 吐下一个词"]
+
+    IN --> EMB
+    EMB -->|残差主干道 x₀| ADD1
+    EMB --> NORM1
+    NORM1 --> H1
+    NORM1 --> H2
+    H1 --> WO
+    H2 --> WO
+    WO --> ADD1
+    ADD1 -->|残差主干道 x₁| ADD2
+    ADD1 --> NORM2
+    NORM2 --> FFN
+    FFN --> ADD2
+    ADD2 --> HEAD
+    HEAD --> OUT
+```
+
+> 参数总账：`144 (Emb+Pos) + 256 (MHA) + 280 (FFN) + 108 (LM Head) = 788` 个浮点数。
+
 ---
 
 ## 本步包含的三份材料
