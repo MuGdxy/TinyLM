@@ -247,6 +247,30 @@ def main() -> None:
         merged_words = [t.format_token(256 + i) for i in range(len(t.merges))]
         print(f"use_pretokenize={str(flag):5s} -> 学到的子词: {merged_words}")
 
+    # 实验 4：衔接 PyTorch / GPU 视角（CPU 分词 -> 打包成定长 Batch 张量 -> GPU nn.Embedding）
+    import torch
+    import torch.nn as nn
+
+    print("\n" + "=" * 68)
+    print("实验 4：CPU 分词 -> PyTorch Batch 张量 -> GPU/设备端 nn.Embedding")
+    print("=" * 68)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    tok.register_special_tokens(["<PAD>"])
+    pad_id = tok.special_tokens["<PAD>"]
+
+    batch_texts = ["<BOS>小猫喜欢吃鱼<EOS>", "<BOS>小狗正在吃飞盘🐟<EOS>"]
+    encoded_batch = [tok.encode(s) for s in batch_texts]
+    max_len = max(len(seq) for seq in encoded_batch)
+    padded = [seq + [pad_id] * (max_len - len(seq)) for seq in encoded_batch]
+
+    # CPU 侧整理为连续内存 int64 (torch.long) 张量，再搬运至 GPU 显存
+    input_ids = torch.tensor(padded, dtype=torch.long, device=device)  # (B=2, L=max_len)
+    emb = nn.Embedding(len(tok.vocab), 8, padding_idx=pad_id).to(device)
+    x = emb(input_ids)  # (B=2, L=max_len, d=8) —— 直接送入 Step 01 Transformer！
+    print(f"运行设备: {device} | 词表大小 V = {len(tok.vocab)}")
+    print(f"input_ids 形状: {tuple(input_ids.shape)} (dtype={input_ids.dtype})")
+    print(f"Embedding 输出形状: {tuple(x.shape)} (dtype={x.dtype}) -> 已就绪送入 Transformer Block!")
+
 
 if __name__ == "__main__":
     main()

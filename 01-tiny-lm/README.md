@@ -52,13 +52,12 @@ flowchart TD
 
 ---
 
-## 本步包含的三份材料
+## 本步包含的两份核心材料
 
 | 文件 | 角色 | 推荐怎么用 |
 |---|---|---|
 | [`../docs/01-tiny-lm/index.html`](../docs/01-tiny-lm/index.html) | 交互式中文教程 + 浏览器内可训练实验室 | **先看它！** 点击“一键训到收敛”，肉眼看双头热力图如何分化、Embedding 如何聚类、KV Cache 如何一步步增长 |
-| [`tinylm_numpy.py`](tinylm_numpy.py) | 纯 NumPy 手写前向 + 精确反向传播 + Adam | **拆黑盒！** 零框架魔法，自带有限差分梯度校验（误差 `< 1e-9`），一行行看矩阵乘与梯度流 |
-| [`tinylm_torch.py`](tinylm_torch.py) | 极简 PyTorch 实现 + 显式 KV Cache 推理 | **接轨工程！** 完整张量形状注释 `(B, L, D)`，并演示 Prefill 与 Decode 复用 KV Cache 的数学等价性 |
+| [`tinylm_torch.py`](tinylm_torch.py) | 极简 PyTorch / GPU 实现 + 显式 KV Cache 推理 | **工程视角！** 完整张量形状注释 `(B, L, D)`，自动适配 CUDA/CPU，并演示 Prefill 与 Decode 复用 KV Cache 的数学等价性 |
 
 ---
 
@@ -70,10 +69,7 @@ flowchart TD
 # 1. 启动交互式网页（访问 http://127.0.0.1:8000/01-tiny-lm/）
 uv run python -m http.server 8000 --directory docs
 
-# 2. 运行纯 NumPy 手写版（含梯度校验、训练收敛、打印双头注意力矩阵与生成结果）
-uv run python 01-tiny-lm/tinylm_numpy.py
-
-# 3. 运行极简 PyTorch 版（含训练、双头权重可视化、Prefill vs Decode KV Cache 逐拍验证）
+# 2. 运行极简 PyTorch / GPU 版（含训练、双头权重可视化、Prefill vs Decode KV Cache 逐拍验证）
 uv run python 01-tiny-lm/tinylm_torch.py
 ```
 

@@ -12,7 +12,7 @@
 每一个学习步骤都围绕同一套最小例子，配套提供三样东西：
 
 1. **交互式 HTML 教程（`docs/`）**：浏览器直接打开，在页面里点按钮真跑模型、看热力图与概率变化（零外网 CDN 依赖，内置本地 KaTeX 公式渲染）。
-2. **极简 Python / PyTorch 代码（`01-tiny-lm/` 等）**：使用 [`uv`](https://docs.astral.sh/uv/) 管理环境，手写纯 NumPy 版 + 极简 PyTorch 版，每行代码都标注张量形状，与网页实验 100% 对应。
+2. **极简 PyTorch / GPU 代码（`01-tiny-lm/` 等）**：使用 [`uv`](https://docs.astral.sh/uv/) 管理环境，统一站在 **PyTorch 张量与 GPU 并行视角**编写（无 NumPy CPU 实现），每行代码都标注张量形状 `(B, L, D)`，与网页实验 100% 对应。
 3. **高杠杆论文索引（`papers/reading-list.md`）**：不堆书单，只放“学完当前这一步就能立刻看懂”的经典与前沿论文直链（Transformer、RoPE、FlashAttention、DeepSeek-V2 / V3 / R1 / V4 等）。
 
 ---
@@ -48,17 +48,17 @@ uv run python -m http.server 8000 --directory docs
 - 学习总入口：`http://127.0.0.1:8000/`
 - Step 01 手造 TinyLM 交互教程：`http://127.0.0.1:8000/01-tiny-lm/`
 
-### 2. 运行 Python / PyTorch 代码（使用 `uv`）
+### 2. 运行 PyTorch / GPU 代码（使用 `uv`）
 
 ```bash
-# 同步依赖（首次运行自动创建 .venv 并安装 numpy + torch）
+# 同步依赖（首次运行自动创建 .venv 并安装 PyTorch）
 uv sync
 
-# 1) 纯 NumPy 手写版（零框架黑盒：精确反向传播 + 梯度数值校验 + Adam）
-uv run python 01-tiny-lm/tinylm_numpy.py
-
-# 2) 极简 PyTorch 版（完整张量形状注释 + 显式 KV Cache 的 Prefill/Decode 演示）
+# Step 01：极简 PyTorch / GPU 版 TinyLM（完整张量形状注释 + 显式 KV Cache 的 Prefill/Decode 演示）
 uv run python 01-tiny-lm/tinylm_torch.py
+
+# Step 02：Byte-Level BPE 分词器 + CPU 分词到 PyTorch/GPU Embedding 闭环演示
+uv run python 02-bpe-tokenizer/bpe_tokenizer.py
 ```
 
 ---
@@ -87,13 +87,12 @@ TinyLM/
 │       └── lm-head-linear.html # 延伸笔记：线性 LM Head 的理论瓶颈与工程妥协
 │   └── 02-bpe-tokenizer/
 │       └── index.html        # Step 02：从零手造 Byte-Level BPE 分词器交互教程
-├── 01-tiny-lm/               # Step 01 极简代码实现
+├── 01-tiny-lm/               # Step 01 PyTorch / GPU 极简代码实现
 │   ├── README.md             # 本步导读与运行说明
-│   ├── tinylm_numpy.py       # 纯 NumPy 手写完整 Transformer + 反向传播
 │   └── tinylm_torch.py       # 极简 PyTorch 实现 + 显式 KV Cache 推理
-├── 02-bpe-tokenizer/         # Step 02 分词器极简代码实现
+├── 02-bpe-tokenizer/         # Step 02 分词器与 PyTorch 衔接实现
 │   ├── README.md             # 本步导读与运行说明
-│   └── bpe_tokenizer.py      # 零依赖纯 Python Byte-Level BPE 训练与编解码
+│   └── bpe_tokenizer.py      # Byte-Level BPE 训练、编解码与 PyTorch Embedding 衔接
 └── papers/
     └── reading-list.md       # 按学习步骤挂接的精选论文直链
 ```

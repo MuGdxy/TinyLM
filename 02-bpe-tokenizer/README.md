@@ -17,7 +17,7 @@
 | 文件 | 角色 | 说明 |
 |---|---|---|
 | [`../docs/02-bpe-tokenizer/index.html`](../docs/02-bpe-tokenizer/index.html) | 交互式中文教程 + 浏览器内实验室 | 内置 **UTF-8 字节透视器** + **可单步慢放的 Byte-Level BPE 训练与编解码实验室** |
-| [`bpe_tokenizer.py`](bpe_tokenizer.py) | 零依赖纯 Python 极简实现 | 完整实现 `train / encode / decode`、预分词对比与未登录词（含 Emoji）无损往返校验 |
+| [`bpe_tokenizer.py`](bpe_tokenizer.py) | Byte-Level BPE + PyTorch/GPU 衔接实现 | 完整实现 `train / encode / decode`、预分词对比、零 OOV 无损校验，以及 CPU 分词打包成 `torch.long` 张量送入 GPU `nn.Embedding` 的闭环演示 |
 
 ## 运行方式（`uv`）
 

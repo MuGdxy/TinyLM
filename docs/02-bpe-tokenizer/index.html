@@ -525,6 +525,15 @@
         <li><strong>另一条子词路线（Unigram LM / SentencePiece）：</strong>除了自底向上“不断合并”的 BPE，Google 提出的 <strong>Unigram LM</strong>（集成于 SentencePiece）则反其道而行之——先建一个超大候选词表，再用概率语言模型自顶向下“不断裁剪”掉对似然损失最小的词块。当代主流开源大模型（GPT-4、LLaMA 3、Qwen、DeepSeek-V3）已普遍收敛到 <strong>Byte-Level BPE + 预分词正则</strong> 路线。</li>
       </ul>
 
+      <div class="callout info">
+        <strong>🔥 PyTorch / GPU 工程视角：为什么 Tokenizer 跑在 CPU 上，而不是 GPU 上？</strong><br/>
+        BPE 涉及<strong>变长字符串正则匹配、串行贪心循环与哈希表查找</strong>，天然存在大量分支跳转，完全违背 GPU（SIMT/Tensor Core）最擅长的规整密集矩阵计算。因此真实大模型训练与推理流水线的分工非常清晰：
+        <ul style="margin:6px 0 0 0;padding-left:20px;">
+          <li style="margin-bottom:4px;"><strong>CPU 侧（Rust 多线程异步预处理）</strong>：工业界用 Rust 实现的 <code>tiktoken</code> / HuggingFace <code>tokenizers</code> 在 CPU DataLoader 后台把文本高速转成定长/打包好的 <code>torch.long</code>（<code>int64</code>）张量（形状 <code>(B, L)</code>）；</li>
+          <li style="margin-bottom:0;"><strong>PCIe 异步搬运 → GPU 显存</strong>：通过 <code>pin_memory=True</code> + <code>.to("cuda", non_blocking=True)</code> 与 GPU 计算流水线重叠搬运；一旦进入 GPU 显存，<code>nn.Embedding</code> 查表、RoPE、FlashAttention、FFN 和 <code>LM Head</code> 就全程停留在 GPU 显存里高速并行奔跑（见 <code>02-bpe-tokenizer/bpe_tokenizer.py</code> 实验 4 的 PyTorch 衔接示例）！</li>
+        </ul>
+      </div>
+
       <div class="callout ok">
         <strong>🔗 端到端闭环打通！</strong><br/>
         把本章手写的 <code>ByteLevelBPETokenizer.encode(text)</code> 接到 <strong>Step 01（TinyLM）</strong> 的 <code>Embedding</code> 入口，再把模型预测出的 Token ID 交给 <code>decode(ids)</code>——你现在已经从头到尾亲手摸透了一台现代大语言模型从<strong>原始字符串 → 字节 → 子词 Token → 向量 → RoPE + 多头注意力 + FFN → 交叉熵训练 → 自回归解码还原文字</strong>的完整闭环！<br/>

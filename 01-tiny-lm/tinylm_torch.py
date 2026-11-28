@@ -1,8 +1,8 @@
 """
-TinyLM 极简 PyTorch 版（带完整张量形状注释 + 显式 KV Cache 推理对比）
-=====================================================================
-目标：把纯 NumPy 手写版无缝翻译成标准工业界 PyTorch 代码，同时用 30 行代码
-直观演示 Prefill（并行预填充）与 Decode（逐词复用 KV Cache）的数值等价性。
+TinyLM 极简 PyTorch / GPU 版（带完整张量形状注释 + 显式 KV Cache 推理对比）
+===========================================================================
+目标：全程站在 PyTorch 与 GPU 张量并行视角，用极简代码写透 740 参数微型 Transformer，
+并用 30 行代码直观演示 Prefill（并行预填充）与 Decode（逐词复用 KV Cache）的数值等价性。
 
 运行方式：
     uv run python 01-tiny-lm/tinylm_torch.py
@@ -167,11 +167,12 @@ class TinyLM(nn.Module):
 def generate_with_kv_cache(model: TinyLM, prompt: list[str] | list[int], max_len: int = 6) -> list[str]:
     """显式演示 Prefill（一次并行）-> Decode（每次只送 1 个新词 + 复用 KV Cache）"""
     model.eval()
+    device = next(model.parameters()).device
     prompt_ids = encode(prompt) if prompt and isinstance(prompt[0], str) else list(prompt)
     seq = list(prompt_ids)
 
     # 第一幕：Prefill —— 一次性并行处理全部 Prompt，填满初始 KV Cache
-    prompt_tensor = torch.tensor([prompt_ids], dtype=torch.long)  # (1, L_prompt)
+    prompt_tensor = torch.tensor([prompt_ids], dtype=torch.long, device=device)  # (1, L_prompt)
     logits, _, kv_cache = model(prompt_tensor, start_pos=0, kv_cache=None)
     next_id = int(logits[0, -1].argmax().item())
     seq.append(next_id)
@@ -179,11 +180,11 @@ def generate_with_kv_cache(model: TinyLM, prompt: list[str] | list[int], max_len
     # 第二幕：Decode —— 每拍只送入刚生成的 1 个新词，历史 KV 直接复用
     while len(seq) < max_len and next_id != EOS_ID:
         cur_pos = len(seq) - 1
-        new_tok = torch.tensor([[next_id]], dtype=torch.long)  # (1, 1)
+        new_tok = torch.tensor([[next_id]], dtype=torch.long, device=device)  # (1, 1)
         logits, _, kv_cache = model(new_tok, start_pos=cur_pos, kv_cache=kv_cache)
 
         # 顺手校验：用 KV Cache 算出的 logits 与全量重算在 FP32 精度内完全一致！
-        full_logits, _, _ = model(torch.tensor([seq], dtype=torch.long))
+        full_logits, _, _ = model(torch.tensor([seq], dtype=torch.long, device=device))
         max_diff = (logits[0, -1] - full_logits[0, -1]).abs().max().item()
         assert max_diff < 1e-4, f"KV Cache mismatch: {max_diff}"
 
@@ -193,14 +194,15 @@ def generate_with_kv_cache(model: TinyLM, prompt: list[str] | list[int], max_len
 
 
 def main() -> None:
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.manual_seed(42)
-    model = TinyLM()
+    model = TinyLM().to(device)
     n_params = sum(p.numel() for p in model.parameters())
-    print(f"TinyLM (PyTorch) 总参数量: {n_params}")
+    print(f"TinyLM (PyTorch on {device}) 总参数量: {n_params}")
 
-    data = torch.tensor(CORPUS, dtype=torch.long)  # (4, 6)
-    x_train = data[:, :-1]                         # (4, 5) 输入序列
-    y_train = data[:, 1:]                          # (4, 5) 右移一位的目标序列
+    data = torch.tensor(CORPUS, dtype=torch.long, device=device)  # (4, 6)
+    x_train = data[:, :-1]                                        # (4, 5) 输入序列
+    y_train = data[:, 1:]                                         # (4, 5) 右移一位的目标序列
 
     opt = torch.optim.Adam(model.parameters(), lr=0.05)
     print(f"理论香农熵下界 H* = 2*ln(2)/5 = {SHANNON_ENTROPY_BOUND:.4f}")
