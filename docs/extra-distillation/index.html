@@ -330,93 +330,102 @@
         有了直觉之后，我们直接落到「具体数据 → 数学公式 → PyTorch 代码」：<strong>在 740 参数 <code>TinyLM</code> 上，我们到底向大老师请求并拿回了什么数据？黑盒如何直接复用 Step 01 训练？白盒 Logits 里的 KL 散度、温度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span> 与 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">T^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span> 又怎么推导与写代码？</strong>
       </p>
 
-      <h3>4.1 具体实例：在 TinyLM 上，我们到底向大老师获取了哪些数据？</h3>
+      <h3>4.1 具体实例：在 TinyLM 上，我们到底向真实大老师获取了哪些数据？</h3>
       <p>
-        记住 Step 01 里 <code>TinyLM</code> 的全部世界只有 <strong>12 个词</strong>（2 个特殊符 <code>&lt;BOS&gt;</code>、<code>&lt;EOS&gt;</code> + 10 个内容词 <code>小猫/小狗/喜欢/正在/吃/追/鱼/骨头/蝴蝶/飞盘</code>）。按黑盒与白盒两种路线，我们向大老师索取的数据长下面这样：
+        记住 Step 01 里 <code>TinyLM</code> 的全部世界只有 <strong>12 个词</strong>（2 个特殊符 <code>&lt;BOS&gt;</code>、<code>&lt;EOS&gt;</code> + 10 个内容词 <code>小猫/小狗/喜欢/正在/吃/追/鱼/骨头/蝴蝶/飞盘</code>）。下面展示的不是假想例子，而是我们通过 <code>extra-distillation/fetch_teacher_data.py</code> <strong>真实抓回并离线存盘在 <code>teacher_snapshot.json</code> 里的两份真实大老师数据</strong>：
       </p>
 
       <div class="callout concrete">
-        <div class="callout-title">📦 数据形式 ①（黑盒蒸馏）：只向大老师要「纯文本合成句子」</div>
+        <div class="callout-title">📦 数据形式 ①（真实黑盒蒸馏）：调 <code>gemini-3.8-flash-low</code> 拿回的「纯文本合成句子」</div>
         <p style="margin-bottom:8px;">
-          我们给任意大模型（Gemini / DeepSeek / GPT / 本地 Ollama）发一段<strong>约束词表的 Prompt</strong>（见 <code>extra-distillation/distill_torch.py</code> 中的 <code>query_real_teacher_llm()</code>）：
+          我们通过本机 Cursor CLI（或任意 OpenAI 兼容 API）给真实旗舰大模型发一段<strong>约束词表的 Prompt</strong>（耗时 2.29 秒，<strong>只需抓取一次存盘复用</strong>）：
         </p>
-<pre class="code-block" style="margin:8px 0 10px;"><code><span class="diff-com"># 发给大老师的 Prompt（只要文本，不需要访问大老师权重！）</span>
-"你是一个教师大模型。请仅使用以下 10 个中文词：
- ['小猫','小狗','喜欢','正在','吃','追','鱼','骨头','蝴蝶','飞盘']，
- 按真实世界常识造 8 句 4 个词的短句（主语 + 喜欢/正在 + 吃/追 + 宾语）。严格返回 JSON 数组。"
+<pre class="code-block" style="margin:8px 0 10px;"><code><span class="diff-com"># 发给真实大老师 gemini-3.8-flash-low 的 Prompt（纯黑盒，无需访问老师权重！）</span>
+"请仅使用以下 10 个中文词：['小猫','小狗','喜欢','正在','吃','追','鱼','骨头','蝴蝶','飞盘']，
+ 按真实世界常识造 8 句 4 个词的短句（[主语, 喜欢或正在, 吃或追, 宾语]）。严格返回二维 JSON 数组。"
 
-<span class="diff-com"># 大老师返回给我们的原始数据（文本 JSON）：</span>
+<span class="diff-com"># 真实大老师 gemini-3.8-flash-low 返回的原始 JSON（8/8 通过拒绝采样校验！）：</span>
 <span class="diff-add">[
-  ["小猫", "喜欢", "吃", "鱼"],
-  ["小狗", "喜欢", "吃", "骨头"],
-  ["小猫", "正在", "追", "蝴蝶"],
-  ["小狗", "正在", "追", "飞盘"],
-  ...
+  ["小猫", "喜欢", "吃", "鱼"],  ["小猫", "正在", "吃", "鱼"],
+  ["小猫", "喜欢", "追", "蝴蝶"], ["小猫", "正在", "追", "蝴蝶"],
+  ["小狗", "喜欢", "吃", "骨头"], ["小狗", "正在", "吃", "骨头"],
+  ["小狗", "喜欢", "追", "飞盘"], ["小狗", "正在", "追", "飞盘"]
 ]</span>
 
-<span class="diff-com"># 本地过滤（拒绝采样：丢弃超词表词如"老鼠"或反常识句如"小猫吃飞盘"）→ 转为 Step 01 的训练张量：</span>
+<span class="diff-com"># 拒绝采样过滤（若老师漏字/超词表如"小猫喜欢正在吃鱼"则丢弃）→ 转为 Step 01 训练张量：</span>
 加头尾符：["&lt;BOS&gt;", "小猫", "喜欢", "吃", "鱼", "&lt;EOS&gt;"]  →  ID 序列：[0, 2, 4, 6, 8, 1]
-错位切片：x_ids = [0, 2, 4, 6, 8]   (输入给 TinyLM)
-          y_ids = [2, 4, 6, 8, 1]   (硬标签目标，直接送进 Step 01 的 F.cross_entropy！)</code></pre>
+错位切片：x_ids = [0, 2, 4, 6, 8]   (输入给 740 参数 TinyLM)
+          y_ids = [2, 4, 6, 8, 1]   (硬标签目标，零改动直接送进 Step 01 的 F.cross_entropy！)</code></pre>
         <p style="margin:0;font-size:13.6px;color:var(--text-3);">
-          💬 换成真实工业界（如 Google 蒸馏服务 / DeepSeek-R1），就是把上面发给老师的 Prompt 换成用户的真实业务/数学题，大老师返回<strong>「&lt;think&gt;完整思维链&lt;/think&gt; + 最终答案」</strong>文本，再用规则验算过滤后直接做学生 SFT。
+          💬 换成真实工业界（如 Google 蒸馏服务 / DeepSeek-R1），就是把 Prompt 换成真实业务/数学题，大老师返回<strong>「&lt;think&gt;完整思维链&lt;/think&gt; + 最终答案」</strong>文本，验算过滤后直接做学生 SFT。
         </p>
       </div>
 
       <div class="callout concrete">
-        <div class="callout-title">📊 数据形式 ②（白盒 Logit 蒸馏）：向大老师要每个位置的「打分向量 / 软分布矩阵」</div>
+        <div class="callout-title">📊 数据形式 ②（真实白盒 Logit 蒸馏）：从 4.94 亿参数 <code>Qwen/Qwen2.5-0.5B</code> 实测提取的 <code>(5, 12)</code> 条件对数概率矩阵！</div>
         <p style="margin-bottom:8px;">
-          相比黑盒只拿到一条 5 个整数的 <code>y_ids = [2, 4, 6, 8, 1]</code>，白盒蒸馏要求大老师对这句话的<strong>每一个位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>=</mo><mn>0</mn><mo>…</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">t=0\dots 4</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">4</span></span></span></span></strong>，都给出<strong>整个 12 词表上的打分向量（Logits）</strong>——也就是说，单单这一句话，我们向大老师拿回来的是一张 <strong><code>(L=5, V=12)</code> 的浮点数矩阵</strong>（共 60 个数）：
+          相比黑盒只拿回 5 个整数，白盒蒸馏中我们在本地用 PyTorch 跑了一次真实开源大模型 <strong><code>Qwen/Qwen2.5-0.5B</code>（494,032,768 参数、词表 V = 151,936 → 压缩 667,612 倍进 740 参数 TinyLM！）</strong>。为了避免 Step 02 学过的 BPE 跨边界合并（例如 <code>"喜欢" + "吃"</code> 会被 Qwen 分词器合成单 token <code>"喜欢吃"</code>！），我们用精确概率比 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>log</mi><mo>⁡</mo><mi>P</mi><mo stretchy="false">(</mo><mi>w</mi><mo>∣</mo><mtext>prefix</mtext><mo stretchy="false">)</mo><mo>=</mo><mi>log</mi><mo>⁡</mo><mi>P</mi><mo stretchy="false">(</mo><mtext>prefix</mtext><mo>+</mo><mi>w</mi><mo stretchy="false">)</mo><mo>−</mo><mi>log</mi><mo>⁡</mo><mi>P</mi><mo stretchy="false">(</mo><mtext>prefix</mtext><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\log P(w \mid \text{prefix}) = \log P(\text{prefix}+w) - \log P(\text{prefix})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">lo<span style="margin-right:0.01389em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.02691em;">w</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">prefix</span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">lo<span style="margin-right:0.01389em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="mopen">(</span><span class="mord text"><span class="mord">prefix</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.02691em;">w</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">lo<span style="margin-right:0.01389em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="mopen">(</span><span class="mord text"><span class="mord">prefix</span></span><span class="mclose">)</span></span></span></span> 算出下面这张<strong>百分百真实的 <code>Qwen2.5-0.5B</code> 暗知识矩阵</strong>（句子 0：<code>&lt;BOS&gt; 小猫 喜欢 吃 鱼</code>）：
         </p>
         <div class="table-wrap" style="margin:8px 0 10px;">
           <table>
             <thead>
               <tr>
                 <th>位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span></th>
-                <th>当前已看到的输入前缀</th>
-                <th>黑盒硬标签 <code>y[t]</code></th>
-                <th>白盒向大老师获取的 Logits 向量 <code>t_logits[t]</code>（及 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">T=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 软概率）</th>
+                <th>输入前缀</th>
+                <th>硬标签 <code>y[t]</code></th>
+                <th>真实 <code>Qwen/Qwen2.5-0.5B</code> 算出的 Top 条件对数概率（及 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">T=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 投影软概率）</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td><code>t=0</code></td>
                 <td><code>&lt;BOS&gt;</code></td>
-                <td><code>小猫</code> (ID=2)</td>
-                <td><code>小猫:+3.5 (49.9%)</code>, <code>小狗:+3.5 (49.9%)</code>, 其余 10 词 <code>-3.0</code>（教学生：句首主语猫狗均可！）</td>
+                <td><code>小猫</code></td>
+                <td><code>喜欢:-7.52 (31.9%)</code>, <code>小狗:-7.81 (23.7%)</code>, <code>小猫:-8.08 (18.1%)</code>, <code>吃:-8.19 (16.3%)</code></td>
               </tr>
               <tr>
                 <td><code>t=1</code></td>
                 <td><code>&lt;BOS&gt; 小猫</code></td>
-                <td><code>喜欢</code> (ID=4)</td>
-                <td><code>喜欢:+3.5 (49.9%)</code>, <code>正在:+3.5 (49.9%)</code>, 其余 10 词 <code>-3.0</code>（教学生：两种谓语都合理！）</td>
+                <td><code>喜欢</code></td>
+                <td><code>小猫:-4.06 (33.2%)</code>, <code>喜欢:-4.25 (27.3%)</code>, <code>小狗:-4.46 (22.2%)</code>, <code>吃:-5.13 (11.3%)</code></td>
               </tr>
               <tr>
                 <td><code>t=2</code></td>
                 <td><code>&lt;BOS&gt; 小猫 喜欢</code></td>
-                <td><code>吃</code> (ID=6)</td>
-                <td><code>吃:+4.2 (99.2%)</code>, 其余 11 词 <code>-3.0</code></td>
+                <td><code>吃</code></td>
+                <td><code>吃:-0.35 (98.8%)</code>, <code>追:-5.42 (0.6%)</code>, <code>鱼:-6.45 (0.2%)</code>（跨边界 BPE 修正后极其精准！）</td>
               </tr>
               <tr class="hl">
                 <td><code>t=3</code></td>
                 <td><code>&lt;BOS&gt; 小猫 喜欢 吃</code></td>
-                <td><code>鱼</code> (ID=8)</td>
-                <td><strong>暗知识核心行！</strong> <code>鱼:+4.2 (89.7%)</code>, <code>骨头:+1.6 (6.7%)</code>, <code>蝴蝶:+0.8 (3.0%)</code>, <code>飞盘:-2.5 (0.1%)</code>, 其余 <code>-3.0</code></td>
+                <td><code>鱼</code></td>
+                <td><strong>真实暗知识！</strong> <code>鱼:-0.84 (87.9%)</code>, <strong><code>骨头:-2.89 (11.4%)</code></strong>（虽偏狗但同属食物！）, <code>蝴蝶:-9.74 (0.0%)</code>, <code>飞盘:-11.44 (0.0%)</code></td>
               </tr>
               <tr>
                 <td><code>t=4</code></td>
                 <td><code>&lt;BOS&gt; 小猫 喜欢 吃 鱼</code></td>
-                <td><code>&lt;EOS&gt;</code> (ID=1)</td>
-                <td><code>&lt;EOS&gt;:+4.2 (99.2%)</code>, 其余 11 词 <code>-3.0</code></td>
+                <td><code>&lt;EOS&gt;</code></td>
+                <td><code>&lt;EOS&gt;(。):-2.40 (89.7%)</code>, <code>吃:-4.81 (8.0%)</code>, <code>鱼:-6.81 (1.1%)</code>（模型自然判断该句号收尾！）</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p style="margin:0;font-size:13.6px;color:var(--text-2);">
-          <strong>🔎 真实工程里这组 Logits 从哪来？两种取法：</strong><br/>
-          ① <strong>同词表白盒直取</strong>（如 Gemma 2 27B → 2B、Qwen 72B → 7B）：直接对同一批输入跑一次 <code>teacher(x_ids)</code>，当场拿到 <code>(B, L, V)</code>（或只取 <code>topk(64)</code>）；<br/>
-          ② <strong>跨词表受限打分 / API <code>logprobs</code></strong>（把真实 128k 词表大模型蒸进我们的 12 词 <code>TinyLM</code>）：对每个前缀（如 <code>"小猫喜欢吃"</code>）向大老师查询 12 个候选词各自的条件对数概率 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>log</mi><mo>⁡</mo><msub><mi>p</mi><mtext>teacher</mtext></msub><mo stretchy="false">(</mo><mi>w</mi><mo>∣</mo><mtext>prefix</mtext><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\log p_{\text{teacher}}(w \mid \text{prefix})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">lo<span style="margin-right:0.01389em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">teacher</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.02691em;">w</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">prefix</span></span><span class="mclose">)</span></span></span></span>（或调用 OpenAI / vLLM / DeepSeek 的 <code>logprobs=True, top_logprobs=20</code> 接口取回前 20 个词的概率并投影到 12 词表），就得到了上面这张 <code>(5, 12)</code> 矩阵！
+        <p style="margin:0;font-size:13.4px;color:var(--text-2);">
+          💡 <strong>真实大模型带来的意外收获：</strong>在另一句 <code>小狗 正在 追 ___</code> 上，真实的 <code>Qwen2.5-0.5B</code> 认为中文语境里狗更常追蝴蝶（<code>蝴蝶=50.3%</code> vs <code>飞盘=0.0%</code>）！这恰恰直观展示了<strong>为什么 Hinton 必须用 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>⋅</mo><mtext>KD</mtext><mo>+</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>α</mi><mo stretchy="false">)</mo><mo>⋅</mo><mtext>CE</mtext></mrow><annotation encoding="application/x-tex">\alpha \cdot \text{KD} + (1-\alpha) \cdot \text{CE}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4445em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord">KD</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord">CE</span></span></span></span></span> 混合硬标签</strong>——既吸收老师在「鱼/骨头」上的真实暗知识，又防止通用大老师的先验把垂直业务目标「飞盘」带偏！
         </p>
+      </div>
+
+      <div class="callout info">
+        <strong>🔍 工程必答三连：能否让大模型“自省报概率”？哪些 API 给 <code>logprobs</code>？抓一次离线还是训练时在线？</strong>
+        <ol style="margin:6px 0 0;padding-left:18px;font-size:13.8px;">
+          <li style="margin-bottom:6px;"><strong>不能靠大模型“自省口述百分比”替代白盒 Logits：</strong>前向算完 <code>LM Head</code> 采样出字后，原始 Logits 向量已丢弃；让模型口述“我给鱼 90%、骨头 8%”只是按人类写作习惯“编整数”（口述置信度失校准 Verbalized Calibration Bias），且吞吐比单次并行前向慢上百倍。真正白盒必须从底层张量或 <code>logprobs</code> 字段读取。</li>
+          <li style="margin-bottom:6px;"><strong>2026 主流接口 <code>logprobs</code> 实测现状：</strong>
+            <strong>DeepSeek API</strong> 原生支持 <code>top_logprobs ≤ 20</code>（含思维链 token）；
+            <strong>OpenAI 官方 API</strong> 在 GPT-5.x 系列需关推理 <code>reasoning_effort="none"</code> 且上限 <code>≤ 5</code>（Codex 订阅 OAuth 更是只返回采样词本身、拒绝 <code>top_logprobs</code>）；
+            <strong>Google Gemini 3/4 与 Antigravity IDE</strong> 已关闭对外 <code>logprobs</code>（官方主推云端托管蒸馏服务）；
+            想要全词表/Top-64 自由提取，最稳的就是像本仓库这样<strong>本地跑开源权重（Qwen / Gemma / DeepSeek）</strong>！</li>
+          <li style="margin-bottom:0;"><strong>抓一次离线存盘 vs 训练时在线拉取：</strong>常规黑盒与白盒蒸馏中，大老师权重冻结，输入句子固定 → <strong>只需离线抓取一次存盘（如本仓库的 <code>teacher_snapshot.json</code>）即可反复调参复用</strong>，零重复费用与显存！唯有<strong>在策略蒸馏（OPD / GKD）</strong>因学生每步自己生成的新句子都在变，才必须在训练循环里实时在线调用大老师。</li>
+        </ol>
       </div>
 
       <h3>4.2 黑盒序列级蒸馏（Sequence-Level KD）：零改动直接复用 Step 01 的训练循环</h3>
@@ -577,9 +586,9 @@ loss_kd = F.kl_div(log_p_s.reshape(-1, K), p_t.reshape(-1, K), reduction="batchm
               <td><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mi>T</mi><mo stretchy="false">(</mo><msubsup><mi>p</mi><mi>S</mi><mrow><mo stretchy="false">(</mo><mi>T</mi><mo stretchy="false">)</mo></mrow></msubsup><mo>−</mo><msubsup><mi>p</mi><mi>T</mi><mrow><mo stretchy="false">(</mo><mi>T</mi><mo stretchy="false">)</mo></mrow></msubsup><mo stretchy="false">)</mo><mo>+</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>α</mi><mo stretchy="false">)</mo><mo stretchy="false">(</mo><msubsup><mi>p</mi><mi>S</mi><mrow><mo stretchy="false">(</mo><mn>1</mn><mo stretchy="false">)</mo></mrow></msubsup><mo>−</mo><mi>q</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\alpha T(p_S^{(T)} - p_T^{(T)}) + (1-\alpha)(p_S^{(1)} - q)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.3383em;vertical-align:-0.2935em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4065em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05764em;">S</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2935em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.3383em;vertical-align:-0.2935em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4065em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2935em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.3383em;vertical-align:-0.2935em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mclose">)</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.4065em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05764em;">S</span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mtight">1</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2935em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">q</span><span class="mclose">)</span></span></span></span></td>
             </tr>
             <tr class="hl">
-              <td><strong>740 参数 TinyLM 实测 KL↓</strong></td>
-              <td><code>1.0924</code>（学会续写，但丢失尾部语义亲疏）</td>
-              <td>全词表 <strong><code>0.0008</code></strong> · Top-4 稀疏 <strong><code>0.0078</code></strong>（暗知识几乎无损还原！）</td>
+              <td><strong>740 参数 TinyLM 实测 KL↓</strong><br/><small>（老师 = 494M <code>Qwen2.5-0.5B</code>）</small></td>
+              <td><code>1.2547</code>（学会续写，但丢失「骨头 11.4%」真实暗知识）</td>
+              <td>全词表 <strong><code>0.0034</code></strong> · Top-4 稀疏 <strong><code>0.0058</code></strong>（667,612× 压缩仍几乎无损还原！）</td>
             </tr>
           </tbody>
         </table>
@@ -630,29 +639,29 @@ loss_kd = F.kl_div(log_p_s.reshape(-1, K), p_t.reshape(-1, K), reduction="batchm
       </div>
 
       <!-- Section 6: Interactive Lab 2 -->
-      <h2 id="sec6"><span class="sec-no">06</span>🧪 浏览器实操：把“大老师常识”实时蒸馏进 740 参数 TinyLM！</h2>
+      <h2 id="sec6"><span class="sec-no">06</span>🧪 浏览器实操：把真实 4.94 亿参数 Qwen2.5-0.5B 蒸馏进 740 参数 TinyLM！</h2>
       <p>
-        下面运行的是 <strong>原汁原味的 Step 01 740 参数 TinyLM</strong>（2.89 KB，含 RoPE + 2 头因果注意力 + SiLU FFN + 精确解析反向传播）。请你亲手做一遍对比实验：
+        下面运行的是 <strong>原汁原味的 Step 01 740 参数 TinyLM</strong>（2.89 KB，含 RoPE + 2 头因果注意力 + SiLU FFN + 精确解析反向传播），而绿色条则是<strong>从本地真实 <code>Qwen/Qwen2.5-0.5B</code>（494M 参数、151,936 词表）实测提取的条件概率快照</strong>（参数压缩比高达 <strong>667,612 倍</strong>！）。请你亲手做两轮对比实验：
       </p>
       <ol>
-        <li>先选 <strong>「① 黑盒序列级蒸馏」</strong>，点击 <strong>▶ 开始蒸馏 140 步</strong>：观察 740 参数小学生成功学会 4/4 续写，但看下方柱状图——它把「鱼」推到了接近 <code>100%</code>，完全不知道「骨头」和「飞盘」的语义远近（与老师 KL ≈ <code>1.0+</code>）；</li>
-        <li>再切到 <strong>「② 软标签 Logit KD」</strong>，点击 <strong>▶ 开始蒸馏 140 步</strong>：同样的 740 个浮点数，不仅 4/4 续写全对，连大老师藏在尾部的 <strong>暗知识分布（如 <code>鱼 90% · 骨头 7% · 蝴蝶 3% · 飞盘 0%</code>）</strong> 也被精准复刻（KL 暴降到 <strong>&lt; 0.01</strong>）！</li>
+        <li>先选 <strong>「① 黑盒序列级蒸馏」</strong>，点击 <strong>▶ 开始蒸馏 140 步</strong>：740 参数小学生成功学会 4/4 续写，但把「鱼」推到接近 <code>100%</code>，彻底丢掉了 Qwen2.5 认为「骨头 (11.4%) 也属于食物」的暗知识；</li>
+        <li>再切到 <strong>「② 软标签 Logit KD」</strong>，点击 <strong>▶ 开始蒸馏 140 步</strong>：观察「小猫 喜欢 吃 ___」的暗知识（<code>鱼 87.9% · 骨头 11.4%</code>）被 740 参数学生精准吸收；同时切换第 4 句「小狗 正在 追 ___」并拖动 <strong><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span> 滑块（如 <code>0.35</code> vs <code>0.85</code>）</strong>，亲眼体验<strong>大老师预训练先验（认为狗更常追蝴蝶）与垂直领域硬标签（飞盘）的真实拉锯</strong>！</li>
       </ol>
 
       <div class="lab-box">
         <div class="lab-header">
-          <div class="lab-title">🧪 交互感知 2：740 参数 TinyLM 蒸馏实验室（黑盒 SFT vs 软标签 Logit KD）</div>
-          <span class="lab-badge">复用 Step 01 740 参数引擎</span>
+          <div class="lab-title">🧪 交互感知 2：494M Qwen2.5-0.5B → 740 参数 TinyLM 真数据蒸馏实验室</div>
+          <span class="lab-badge">667,612× 压缩 · 真实 Qwen 快照</span>
         </div>
 
         <div class="btn-row" id="kdModeBtns">
           <button class="btn" data-mode="seq_kd">① 黑盒序列级蒸馏（只看大老师生成文本）</button>
-          <button class="btn active" data-mode="soft_kd">② 软标签 Logit KD（吸收大老师暗知识）</button>
+          <button class="btn active" data-mode="soft_kd">② 软标签 Logit KD（吸收真实 Qwen2.5 暗知识）</button>
         </div>
 
         <div class="slider-bar" id="softControls">
           <label>温度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span>：<input type="range" id="kdTemp" min="1.0" max="5.0" step="0.1" value="2.5" /> <code id="kdTempLbl">2.5</code></label>
-          <label>蒸馏权重 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span>：<input type="range" id="kdAlpha" min="0.1" max="1.0" step="0.05" value="0.85" /> <code id="kdAlphaLbl">0.85</code></label>
+          <label>蒸馏权重 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span>：<input type="range" id="kdAlpha" min="0.1" max="1.0" step="0.05" value="0.65" /> <code id="kdAlphaLbl">0.65</code></label>
         </div>
 
         <div class="btn-row">
@@ -818,38 +827,8 @@ loss_kd = F.kl_div(log_p_s.reshape(-1, K), p_t.reshape(-1, K), reduction="batchm
   ];
   const CORPUS_IDS = CORPUS_WORDS.map(s => s.map(w => W2I[w]));
 
-  // Projected Teacher Logits (4 sentences x 5 positions x 12 vocab) carrying real Dark Knowledge
-  function buildTeacherLogits() {
-    const out = [];
-    for (let b = 0; b < 4; b++) {
-      const seq = CORPUS_IDS[b];
-      const sentLogits = [];
-      for (let t = 0; t < 5; t++) {
-        const z = new Float64Array(V).fill(-3.0);
-        z[seq[t + 1]] = 4.2;
-        if (t === 0) {
-          z[W2I["小猫"]] = 3.5; z[W2I["小狗"]] = 3.5;
-        } else if (t === 1) {
-          z[W2I["喜欢"]] = 3.5; z[W2I["正在"]] = 3.5;
-        } else if (t === 3) {
-          const subj = seq[1], verb = seq[3];
-          if (subj === W2I["小猫"] && verb === W2I["吃"]) {
-            z[W2I["鱼"]] = 4.2; z[W2I["骨头"]] = 1.6; z[W2I["蝴蝶"]] = 0.8; z[W2I["飞盘"]] = -2.5;
-          } else if (subj === W2I["小狗"] && verb === W2I["吃"]) {
-            z[W2I["骨头"]] = 4.2; z[W2I["鱼"]] = 1.6; z[W2I["飞盘"]] = 0.8; z[W2I["蝴蝶"]] = -2.5;
-          } else if (subj === W2I["小猫"] && verb === W2I["追"]) {
-            z[W2I["蝴蝶"]] = 4.2; z[W2I["飞盘"]] = 1.7; z[W2I["鱼"]] = 0.6; z[W2I["骨头"]] = -2.5;
-          } else {
-            z[W2I["飞盘"]] = 4.2; z[W2I["蝴蝶"]] = 1.7; z[W2I["骨头"]] = 0.6; z[W2I["鱼"]] = -2.5;
-          }
-        }
-        sentLogits.push(z);
-      }
-      out.push(sentLogits);
-    }
-    return out;
-  }
-  const TEACHER_LOGITS = buildTeacherLogits();
+  // 100% REAL Qwen/Qwen2.5-0.5B (494M params, V=151,936) projected conditional log-probabilities
+  const TEACHER_LOGITS = [[[-18,-10.5805,-8.0843,-7.8142,-7.5167,-10.7189,-8.1913,-10.6565,-9.3337,-13.3265,-11.6614,-15.0707],[-18,-6.4056,-4.0566,-4.4595,-4.2538,-7.5967,-5.1317,-7.4,-8.171,-10.6158,-12.4545,-13.7037],[-18,-8.4133,-8.2067,-6.7616,-7.7246,-10.4749,-0.3502,-5.4154,-6.4459,-7.4618,-10.1583,-12.9992],[-18,-8.3285,-7.6754,-8.7047,-9.2635,-12.3759,-6.1365,-11.3775,-0.844,-2.8869,-9.7438,-11.4429],[-18,-2.4029,-8.0723,-10.367,-8.2555,-13.3094,-4.8145,-11.4955,-6.8099,-7.5251,-13.6542,-16.5157]],[[-18,-10.5805,-8.0843,-7.8142,-7.5167,-10.7189,-8.1913,-10.6565,-9.3337,-13.3265,-11.6614,-15.0707],[-18,-6.6583,-5.6825,-3.6905,-4.791,-7.8004,-4.7972,-7.1222,-10.4198,-8.2309,-12.3046,-13.5058],[-18,-7.7701,-7.1675,-5.1396,-7.571,-10.6465,-0.6496,-4.6468,-8.1945,-4.6854,-10.2918,-12.8147],[-18,-8.2718,-8.1225,-7.9325,-9.1161,-12.3034,-5.7749,-11.386,-2.5806,-0.6879,-10.3817,-12.2788],[-18,-2.0984,-9.7109,-7.1571,-9.497,-13.4414,-6.9957,-13.5758,-10.9687,-9.7778,-15.2818,-15.756]],[[-18,-10.5805,-8.0843,-7.8142,-7.5167,-10.7189,-8.1913,-10.6565,-9.3337,-13.3265,-11.6614,-15.0707],[-18,-6.4056,-4.0566,-4.4595,-4.2538,-7.5967,-5.1317,-7.4,-8.171,-10.6158,-12.4545,-13.7037],[-18,-8.3058,-9.7488,-7.2646,-8.3746,-10.5621,-1.9623,-4.3134,-7.9852,-9.882,-13.0187,-14.0958],[-18,-7.374,-5.5021,-4.7933,-9.3223,-7.6582,-5.8914,-5.2708,-4.2966,-10.0768,-3.2084,-11.1617],[-18,-2.3722,-7.6235,-10.9759,-12.0242,-9.8079,-6.9025,-8.3522,-12.4224,-16.024,-9.2166,-14.9741]],[[-18,-10.5805,-8.0843,-7.8142,-7.5167,-10.7189,-8.1913,-10.6565,-9.3337,-13.3265,-11.6614,-15.0707],[-18,-6.6583,-5.6825,-3.6905,-4.791,-7.8004,-4.7972,-7.1222,-10.4198,-8.2309,-12.3046,-13.5058],[-18,-7.6458,-9.3821,-5.4662,-8.8027,-10.7454,-1.6668,-3.8726,-11.1292,-8.5471,-13.1037,-14.2086],[-18,-6.9892,-3.433,-4.9516,-9.636,-8.1759,-6.1705,-4.8726,-5.1542,-8.4294,-2.8631,-11.806],[-18,-2.582,-7.7466,-7.4583,-11.1061,-10.8643,-5.4741,-7.8417,-8.6041,-12.0479,-9.462,-10.2157]]].map(sent => sent.map(row => new Float64Array(row)));
 
   // Exact 740-param TinyLM (RoPE + 2-head Causal MHA + RMSNorm + SiLU FFN + LM Head + Exact Backprop)
   const ROPE_COS = [], ROPE_SIN = [];
@@ -1239,7 +1218,7 @@ loss_kd = F.kl_div(log_p_s.reshape(-1, K), p_t.reshape(-1, K), reduction="batchm
   let student = new TinyLM740(2);
   let kdMode = 'soft_kd'; // 'seq_kd' or 'soft_kd'
   let kdT = 2.5;
-  let kdAlpha = 0.85;
+  let kdAlpha = 0.65;
   let inspectSent = 0;
   let animId = null;
 
