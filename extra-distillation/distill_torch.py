@@ -170,6 +170,54 @@ def build_projected_teacher_soft_targets(
     return t_logits
 
 
+def whitebox_logit_kd_loss(
+    s_logits: torch.Tensor,
+    t_logits: torch.Tensor,
+    y_train: torch.Tensor,
+    temperature: float = 2.5,
+    alpha: float = 0.85,
+    topk: int | None = None,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """
+    白盒 Token 级 Logit 蒸馏损失（逐行对应网页 §04 数学推导）：
+      L = alpha * T^2 * KL( softmax(z_T / T) || softmax(z_S / T) ) + (1 - alpha) * CE(y, z_S)
+
+    参数形状：
+      s_logits : (B, L, V)  学生模型输出的未归一化 Logits
+      t_logits : (B, L, V)  大老师输出的未归一化 Logits（已在 torch.no_grad() 下算出）
+      y_train  : (B, L)     硬标签目标 Token ID
+      topk     : 若设为整数 K（如 128k 词表下取 K=64），则只对老师 Top-K 词做稀疏 Logit 蒸馏！
+    """
+    V = s_logits.size(-1)
+    # 1) 硬标签交叉熵损失（与 Step 01 完全相同的写法）
+    loss_ce = F.cross_entropy(s_logits.reshape(-1, V), y_train.reshape(-1))
+
+    # 2) 白盒软标签 KL 损失（支持全词表 或 Top-K 稀疏版）
+    if topk is not None and topk < V:
+        # 工业界 128k 词表常用省显存写法：只取大老师概率最高的 K 个词，对齐学生对应下标
+        t_top, idx = t_logits.topk(topk, dim=-1)    # (B, L, K), (B, L, K)
+        s_top = s_logits.gather(-1, idx)            # (B, L, K)
+        p_t = F.softmax(t_top / temperature, dim=-1)
+        log_p_s = F.log_softmax(s_top / temperature, dim=-1)
+        k_dim = topk
+    else:
+        p_t = F.softmax(t_logits / temperature, dim=-1)       # (B, L, V) 老师软分布
+        log_p_s = F.log_softmax(s_logits / temperature, dim=-1)  # (B, L, V) 学生 log 软分布
+        k_dim = V
+
+    # ⚠️ PyTorch 避坑：F.kl_div(input=学生log概率, target=老师概率, reduction="batchmean")
+    #   切忌用 reduction="mean"（那会额外除以词表大小 V，把梯度缩小 V 倍！）
+    #   切忌漏乘 (temperature ** 2)（高温下梯度天然缩水 1/T^2，必须乘回补齐尺度）
+    loss_kd = F.kl_div(
+        log_p_s.reshape(-1, k_dim),
+        p_t.reshape(-1, k_dim),
+        reduction="batchmean",
+    ) * (temperature ** 2)
+
+    loss = alpha * loss_kd + (1.0 - alpha) * loss_ce
+    return loss, loss_kd, loss_ce
+
+
 def distill_into_740_tinylm(
     x_train: torch.Tensor,
     y_train: torch.Tensor,
@@ -177,29 +225,25 @@ def distill_into_740_tinylm(
     temperature: float = 2.5,
     alpha: float = 0.8,
     steps: int = 160,
+    topk: int | None = None,
 ) -> TinyLM:
-    """复用 Step 01 的 740 参数 TinyLM 作为学生，执行黑盒序列级蒸馏或软标签 KL 蒸馏。"""
+    """复用 Step 01 的 740 参数 TinyLM 作为学生，执行黑盒序列级蒸馏或白盒 Logit 蒸馏。"""
     torch.manual_seed(42)
     student = TinyLM().to(x_train.device)
     opt = torch.optim.Adam(student.parameters(), lr=0.05)
 
     for _ in range(steps):
         s_logits, _, _ = student(x_train)  # (B, 5, 12)
-        loss_ce = F.cross_entropy(s_logits.reshape(-1, len(VOCAB)), y_train.reshape(-1))
 
         if teacher_logits is None:
-            # 模式 A：序列级黑盒蒸馏（纯拿大老师生成的文本做交叉熵 SFT）
-            loss = loss_ce
+            # 模式 A：序列级黑盒蒸馏（完全复用 Step 01 交叉熵训练，只换了老师生成的语料）
+            loss = F.cross_entropy(s_logits.reshape(-1, len(VOCAB)), y_train.reshape(-1))
         else:
-            # 模式 B：软标签 Logit KD（Hinton 2015: T^2 * KL(P_teacher || P_student)）
-            p_t = F.softmax(teacher_logits / temperature, dim=-1)
-            log_p_s = F.log_softmax(s_logits / temperature, dim=-1)
-            loss_kd = F.kl_div(
-                log_p_s.reshape(-1, len(VOCAB)),
-                p_t.reshape(-1, len(VOCAB)),
-                reduction="batchmean",
-            ) * (temperature ** 2)
-            loss = alpha * loss_kd + (1.0 - alpha) * loss_ce
+            # 模式 B：白盒 Logit KD（Hinton 2015: alpha * T^2 * KL + (1 - alpha) * CE）
+            loss, _, _ = whitebox_logit_kd_loss(
+                s_logits, teacher_logits, y_train,
+                temperature=temperature, alpha=alpha, topk=topk,
+            )
 
         opt.zero_grad()
         loss.backward()
@@ -207,6 +251,28 @@ def distill_into_740_tinylm(
 
     student.eval()
     return student
+
+
+def verify_kd_gradient_formula(device: torch.device) -> float:
+    """
+    数学公式数值验算：
+    验证 PyTorch 对 T^2 * D_KL(p_T^(T) || p_S^(T)) 自动求导得到的 dL/dz_S，
+    与解析公式 T * (p_S^(T) - p_T^(T)) / (B * L) 完全一致（误差 < 1e-6）。
+    """
+    torch.manual_seed(0)
+    B, L, V, T = 4, 5, len(VOCAB), 2.5
+    z_s = torch.randn(B, L, V, device=device, requires_grad=True)
+    z_t = torch.randn(B, L, V, device=device)
+
+    p_t = F.softmax(z_t / T, dim=-1)
+    log_p_s = F.log_softmax(z_s / T, dim=-1)
+    loss_kd = F.kl_div(log_p_s.reshape(-1, V), p_t.reshape(-1, V), reduction="batchmean") * (T ** 2)
+    loss_kd.backward()
+
+    # 解析公式：d(T^2 * KL) / dz_S = T * (p_S^(T) - p_T^(T))，再除以 batchmean 的样本数 B*L
+    p_s = F.softmax(z_s.detach() / T, dim=-1)
+    analytic_grad = T * (p_s - p_t) / (B * L)
+    return (z_s.grad - analytic_grad).abs().max().item()
 
 
 def main() -> None:
@@ -240,33 +306,42 @@ def main() -> None:
     ]:
         print(f"  输入 [{' '.join(prompt)}]  ==>  {' '.join(generate_with_kv_cache(student_seq, prompt))}")
 
-    # 2) 对比：给 740 参数 TinyLM 喂大老师软标签（暗知识） vs 只喂硬标签
+    # 2) 对比：黑盒硬标签 vs 全词表白盒 Logit KD vs Top-4 稀疏白盒 Logit KD
     t_logits = build_projected_teacher_soft_targets(x_train, y_train, device)
     student_soft = distill_into_740_tinylm(x_train, y_train, teacher_logits=t_logits, temperature=2.5, alpha=0.85)
+    student_topk = distill_into_740_tinylm(x_train, y_train, teacher_logits=t_logits, temperature=2.5, alpha=0.85, topk=4)
 
     with torch.no_grad():
         sample_x = torch.tensor([encode(["<BOS>", "小猫", "喜欢", "吃", "鱼"])[:-1]], dtype=torch.long, device=device)
         p_t = F.softmax(t_logits[0, 3], dim=-1)
         p_seq = F.softmax(student_seq(sample_x)[0][0, 3], dim=-1)
         p_soft = F.softmax(student_soft(sample_x)[0][0, 3], dim=-1)
+        p_topk = F.softmax(student_topk(sample_x)[0][0, 3], dim=-1)
 
         kl_seq = F.kl_div(p_seq.log(), p_t, reduction="sum").item()
         kl_soft = F.kl_div(p_soft.log(), p_t, reduction="sum").item()
+        kl_topk = F.kl_div(p_topk.log(), p_t, reduction="sum").item()
 
     focus = ["鱼", "骨头", "蝴蝶", "飞盘"]
     print("\n--- 验收 2：「小猫 喜欢 吃 ___」的暗知识对比（学生同样只有 740 参数！）---")
-    print("模型版本                    |   鱼    骨头   蝴蝶   飞盘  | 与老师分布 KL↓")
-    print("-" * 74)
+    print("模型版本                      |   鱼    骨头   蝴蝶   飞盘  | 与老师分布 KL↓")
+    print("-" * 76)
     for name, dist, kl_v in [
         ("大老师投影分布 (Teacher)", p_t, 0.0),
         ("740参数学生A (黑盒硬标签)", p_seq, kl_seq),
-        ("740参数学生B (软标签Logit KD)", p_soft, kl_soft),
+        ("740参数学生B (全词表白盒KD)", p_soft, kl_soft),
+        ("740参数学生C (Top-4稀疏KD)", p_topk, kl_topk),
     ]:
         vals = "  ".join(f"{dist[WORD2ID[w]].item():5.2f}" for w in focus)
-        print(f"{name:26s} | {vals} | {kl_v:8.4f}")
+        print(f"{name:28s} | {vals} | {kl_v:8.4f}")
 
-    # 3) GPU 显存账本：把视角拉回 128k 词表真实大模型
-    print("\n--- 验收 3：GPU 显存账本（V = 128,000, B = 8, L = 4096, BF16）---")
+    # 3) 数学公式解析梯度验算
+    grad_err = verify_kd_gradient_formula(device)
+    print(f"\n--- 验收 3：白盒 KD 解析梯度公式 T*(p_S^(T) - p_T^(T)) 数值验算 ---")
+    print(f"  PyTorch Autograd vs 解析公式最大误差 = {grad_err:.2e}（严格吻合！）")
+
+    # 4) GPU 显存账本：把视角拉回 128k 词表真实大模型
+    print("\n--- 验收 4：GPU 显存账本（V = 128,000, B = 8, L = 4096, BF16）---")
     B, L, V, b_bf16 = 8, 4096, 128_000, 2
     dense_gb = B * L * V * b_bf16 / (1024 ** 3)
     topk_mb = B * L * 64 * (b_bf16 + 4) / (1024 ** 2)
