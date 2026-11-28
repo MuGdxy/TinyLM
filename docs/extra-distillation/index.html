@@ -327,10 +327,99 @@
       <!-- Section 4: Concrete Methods, Math Derivation & PyTorch Implementation -->
       <h2 id="sec4"><span class="sec-no">04</span>具体方法、数学推导与 PyTorch 实现（黑盒 vs 白盒 Logits）</h2>
       <p>
-        有了直觉之后，我们直接落到工程与数学细节：<strong>动手写代码时，黑盒蒸馏和白盒 Logit 蒸馏到底分别怎么做？白盒里的 KL 散度、温度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span> 与 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">T^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span> 在数学上是怎么来的？</strong>
+        有了直觉之后，我们直接落到「具体数据 → 数学公式 → PyTorch 代码」：<strong>在 740 参数 <code>TinyLM</code> 上，我们到底向大老师请求并拿回了什么数据？黑盒如何直接复用 Step 01 训练？白盒 Logits 里的 KL 散度、温度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span> 与 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">T^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span> 又怎么推导与写代码？</strong>
       </p>
 
-      <h3>4.1 黑盒序列级蒸馏（Sequence-Level KD）：零改动直接复用 Step 01 的训练循环</h3>
+      <h3>4.1 具体实例：在 TinyLM 上，我们到底向大老师获取了哪些数据？</h3>
+      <p>
+        记住 Step 01 里 <code>TinyLM</code> 的全部世界只有 <strong>12 个词</strong>（2 个特殊符 <code>&lt;BOS&gt;</code>、<code>&lt;EOS&gt;</code> + 10 个内容词 <code>小猫/小狗/喜欢/正在/吃/追/鱼/骨头/蝴蝶/飞盘</code>）。按黑盒与白盒两种路线，我们向大老师索取的数据长下面这样：
+      </p>
+
+      <div class="callout concrete">
+        <div class="callout-title">📦 数据形式 ①（黑盒蒸馏）：只向大老师要「纯文本合成句子」</div>
+        <p style="margin-bottom:8px;">
+          我们给任意大模型（Gemini / DeepSeek / GPT / 本地 Ollama）发一段<strong>约束词表的 Prompt</strong>（见 <code>extra-distillation/distill_torch.py</code> 中的 <code>query_real_teacher_llm()</code>）：
+        </p>
+<pre class="code-block" style="margin:8px 0 10px;"><code><span class="diff-com"># 发给大老师的 Prompt（只要文本，不需要访问大老师权重！）</span>
+"你是一个教师大模型。请仅使用以下 10 个中文词：
+ ['小猫','小狗','喜欢','正在','吃','追','鱼','骨头','蝴蝶','飞盘']，
+ 按真实世界常识造 8 句 4 个词的短句（主语 + 喜欢/正在 + 吃/追 + 宾语）。严格返回 JSON 数组。"
+
+<span class="diff-com"># 大老师返回给我们的原始数据（文本 JSON）：</span>
+<span class="diff-add">[
+  ["小猫", "喜欢", "吃", "鱼"],
+  ["小狗", "喜欢", "吃", "骨头"],
+  ["小猫", "正在", "追", "蝴蝶"],
+  ["小狗", "正在", "追", "飞盘"],
+  ...
+]</span>
+
+<span class="diff-com"># 本地过滤（拒绝采样：丢弃超词表词如"老鼠"或反常识句如"小猫吃飞盘"）→ 转为 Step 01 的训练张量：</span>
+加头尾符：["&lt;BOS&gt;", "小猫", "喜欢", "吃", "鱼", "&lt;EOS&gt;"]  →  ID 序列：[0, 2, 4, 6, 8, 1]
+错位切片：x_ids = [0, 2, 4, 6, 8]   (输入给 TinyLM)
+          y_ids = [2, 4, 6, 8, 1]   (硬标签目标，直接送进 Step 01 的 F.cross_entropy！)</code></pre>
+        <p style="margin:0;font-size:13.6px;color:var(--text-3);">
+          💬 换成真实工业界（如 Google 蒸馏服务 / DeepSeek-R1），就是把上面发给老师的 Prompt 换成用户的真实业务/数学题，大老师返回<strong>「&lt;think&gt;完整思维链&lt;/think&gt; + 最终答案」</strong>文本，再用规则验算过滤后直接做学生 SFT。
+        </p>
+      </div>
+
+      <div class="callout concrete">
+        <div class="callout-title">📊 数据形式 ②（白盒 Logit 蒸馏）：向大老师要每个位置的「打分向量 / 软分布矩阵」</div>
+        <p style="margin-bottom:8px;">
+          相比黑盒只拿到一条 5 个整数的 <code>y_ids = [2, 4, 6, 8, 1]</code>，白盒蒸馏要求大老师对这句话的<strong>每一个位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>=</mo><mn>0</mn><mo>…</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">t=0\dots 4</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">4</span></span></span></span></strong>，都给出<strong>整个 12 词表上的打分向量（Logits）</strong>——也就是说，单单这一句话，我们向大老师拿回来的是一张 <strong><code>(L=5, V=12)</code> 的浮点数矩阵</strong>（共 60 个数）：
+        </p>
+        <div class="table-wrap" style="margin:8px 0 10px;">
+          <table>
+            <thead>
+              <tr>
+                <th>位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span></th>
+                <th>当前已看到的输入前缀</th>
+                <th>黑盒硬标签 <code>y[t]</code></th>
+                <th>白盒向大老师获取的 Logits 向量 <code>t_logits[t]</code>（及 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">T=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 软概率）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>t=0</code></td>
+                <td><code>&lt;BOS&gt;</code></td>
+                <td><code>小猫</code> (ID=2)</td>
+                <td><code>小猫:+3.5 (49.9%)</code>, <code>小狗:+3.5 (49.9%)</code>, 其余 10 词 <code>-3.0</code>（教学生：句首主语猫狗均可！）</td>
+              </tr>
+              <tr>
+                <td><code>t=1</code></td>
+                <td><code>&lt;BOS&gt; 小猫</code></td>
+                <td><code>喜欢</code> (ID=4)</td>
+                <td><code>喜欢:+3.5 (49.9%)</code>, <code>正在:+3.5 (49.9%)</code>, 其余 10 词 <code>-3.0</code>（教学生：两种谓语都合理！）</td>
+              </tr>
+              <tr>
+                <td><code>t=2</code></td>
+                <td><code>&lt;BOS&gt; 小猫 喜欢</code></td>
+                <td><code>吃</code> (ID=6)</td>
+                <td><code>吃:+4.2 (99.2%)</code>, 其余 11 词 <code>-3.0</code></td>
+              </tr>
+              <tr class="hl">
+                <td><code>t=3</code></td>
+                <td><code>&lt;BOS&gt; 小猫 喜欢 吃</code></td>
+                <td><code>鱼</code> (ID=8)</td>
+                <td><strong>暗知识核心行！</strong> <code>鱼:+4.2 (89.7%)</code>, <code>骨头:+1.6 (6.7%)</code>, <code>蝴蝶:+0.8 (3.0%)</code>, <code>飞盘:-2.5 (0.1%)</code>, 其余 <code>-3.0</code></td>
+              </tr>
+              <tr>
+                <td><code>t=4</code></td>
+                <td><code>&lt;BOS&gt; 小猫 喜欢 吃 鱼</code></td>
+                <td><code>&lt;EOS&gt;</code> (ID=1)</td>
+                <td><code>&lt;EOS&gt;:+4.2 (99.2%)</code>, 其余 11 词 <code>-3.0</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin:0;font-size:13.6px;color:var(--text-2);">
+          <strong>🔎 真实工程里这组 Logits 从哪来？两种取法：</strong><br/>
+          ① <strong>同词表白盒直取</strong>（如 Gemma 2 27B → 2B、Qwen 72B → 7B）：直接对同一批输入跑一次 <code>teacher(x_ids)</code>，当场拿到 <code>(B, L, V)</code>（或只取 <code>topk(64)</code>）；<br/>
+          ② <strong>跨词表受限打分 / API <code>logprobs</code></strong>（把真实 128k 词表大模型蒸进我们的 12 词 <code>TinyLM</code>）：对每个前缀（如 <code>"小猫喜欢吃"</code>）向大老师查询 12 个候选词各自的条件对数概率 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>log</mi><mo>⁡</mo><msub><mi>p</mi><mtext>teacher</mtext></msub><mo stretchy="false">(</mo><mi>w</mi><mo>∣</mo><mtext>prefix</mtext><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\log p_{\text{teacher}}(w \mid \text{prefix})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">lo<span style="margin-right:0.01389em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">teacher</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.02691em;">w</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">prefix</span></span><span class="mclose">)</span></span></span></span>（或调用 OpenAI / vLLM / DeepSeek 的 <code>logprobs=True, top_logprobs=20</code> 接口取回前 20 个词的概率并投影到 12 词表），就得到了上面这张 <code>(5, 12)</code> 矩阵！
+        </p>
+      </div>
+
+      <h3>4.2 黑盒序列级蒸馏（Sequence-Level KD）：零改动直接复用 Step 01 的训练循环</h3>
       <p>
         正如你可能已经直觉到的——黑盒蒸馏之所以能在 Google 蒸馏服务和 DeepSeek-R1 中大杀四方，是因为它在工程上<strong>极其干净，甚至可以直接复用 Step 01 <code>TinyLM</code> 的交叉熵训练代码，一行损失函数都不用改</strong>：
       </p>
@@ -349,7 +438,7 @@
         ✅ <strong>优缺点一句话：</strong>零额外显存、无视词表差异；但每个时间步只给学生一个离散词 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover accent="true"><mi>y</mi><mo>^</mo></mover><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">\hat{y}_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>（硬标签），老师藏在其余 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">V-1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.22222em;">V</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 个词上的暗知识全被丢弃了。
       </p>
 
-      <h3>4.2 白盒 Logit 蒸馏的完整数学引入：从 Step 01 的交叉熵一步推到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>T</mi><mn>2</mn></msup><mo>⋅</mo><msub><mi>D</mi><mtext>KL</mtext></msub></mrow><annotation encoding="application/x-tex">T^2 \cdot D_{\text{KL}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">KL</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></h3>
+      <h3>4.3 白盒 Logit 蒸馏的完整数学引入：从 Step 01 的交叉熵一步推到 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>T</mi><mn>2</mn></msup><mo>⋅</mo><msub><mi>D</mi><mtext>KL</mtext></msub></mrow><annotation encoding="application/x-tex">T^2 \cdot D_{\text{KL}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">KL</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></h3>
       <p>
         如果大老师和学生<strong>共享同一套词表 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi></mrow><annotation encoding="application/x-tex">V</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.22222em;">V</span></span></span></span></strong>，且我们能拿到大老师在每个位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> 输出的未归一化分数向量（Logits）<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>z</mi><mrow><mo stretchy="false">(</mo><mi>T</mi><mo stretchy="false">)</mo></mrow></msup><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mi>V</mi></msup></mrow><annotation encoding="application/x-tex">z^{(T)} \in \mathbb{R}^V</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.9271em;vertical-align:-0.0391em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8413em;"></span><span class="mord"><span class="mord mathbb">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8413em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.22222em;">V</span></span></span></span></span></span></span></span></span></span></span>，就可以进行<strong>Token 级白盒蒸馏（Logit KD）</strong>。下面分 4 步把数学推导彻底讲透（直接承接 Step 01 §6.2）：
       </p>
@@ -411,7 +500,7 @@ c100.7 8.3 195.3 44 280 108 55.3 42 101.7 93 139 153l9 14c2.7-4 5.7-8.7 9-14
         <li><strong>Reverse KL（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>D</mi><mtext>KL</mtext></msub><mo stretchy="false">(</mo><msub><mi>p</mi><mi>S</mi></msub><mi mathvariant="normal">∥</mi><mtext> </mtext><msub><mi>p</mi><mi>T</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">D_{\text{KL}}(p_S \|\, p_T)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">KL</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05764em;">S</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∥</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>，聚焦主峰 Mode-Seeking）</strong>：反过来惩罚“老师说不行但学生敢给高概率的词”，允许小模型放弃次要分支、专注学精老师最有把握的几条主峰路径——这正是 <strong>MiniLLM</strong> 与 <strong>Google GKD / 在策略蒸馏</strong>常改用 Reverse KL（或两者折中 Jensen-Shannon 散度）的原因！</li>
       </ul>
 
-      <h3>4.3 逐行 PyTorch 实现：白盒 Logit KD 到底比 Step 01 多写了哪几行？</h3>
+      <h3>4.4 逐行 PyTorch 实现：白盒 Logit KD 到底比 Step 01 多写了哪几行？</h3>
       <div class="code-cap">🔥 实现 A：全词表白盒 Logit KD（张量形状逐行标注，对应 <code>extra-distillation/distill_torch.py</code>）</div>
 <pre class="code-block"><code><span class="diff-com"># 假设 teacher（大模型）与 student（小模型，如 740 参数 TinyLM）共享词表大小 V</span>
 teacher.eval()                                      <span class="diff-com"># ① 切 eval（关 Dropout），冻结老师</span>
