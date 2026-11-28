@@ -93,6 +93,11 @@ TinyLM/
 ├── 02-bpe-tokenizer/         # Step 02 分词器与 PyTorch 衔接实现
 │   ├── README.md             # 本步导读与运行说明
 │   └── bpe_tokenizer.py      # Byte-Level BPE 训练、编解码与 PyTorch Embedding 衔接
+├── meta-docs/                # 面向 Agent 与协作者的元文档（生成规范 / 路线图 / 复盘）
+│   ├── README.md             # 元文档索引
+│   ├── AGENT_GUIDE.md        # 教程写作铁律、PyTorch/GPU 视角与验证清单
+│   ├── ROADMAP.md            # 渐进式课程总路线图与候选章节池
+│   └── SESSION_SUMMARY.md    # 阶段性迭代复盘与核心共识记录
 └── papers/
     └── reading-list.md       # 按学习步骤挂接的精选论文直链
 ```
