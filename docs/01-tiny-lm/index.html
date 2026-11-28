@@ -1250,6 +1250,11 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
       <p>
         你可以用一句话彻底记住一个 Transformer Block 的结构：<strong>Attention 负责“跨位置开会同步情报”（纯线性加权），FFN 负责“每个位置关起门来非线性加工情报”，残差连接把两步的结果累加回主干道</strong>。大型模型（比如 61 层的 DeepSeek-V3）做的事，无非是把这个「开会 → 闭门思考」的循环重复做 61 轮，让信息逐层提炼得越来越深！
       </p>
+      <p style="font-size:13.5px;color:var(--text-3);margin-top:-6px;">
+        🛣️ <em>疑问选读：为什么残差连接偏偏是简单的加法 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>+</mo><mi mathvariant="script">F</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">x + \mathcal{F}(x)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathcal" style="margin-right:0.09931em;">F</span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mclose">)</span></span></span></span>？因为只有系数严格为 1 的加法能让反向传播导数恒含单位阵 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">I</mi></mrow><annotation encoding="application/x-tex">\mathbf{I}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6861em;"></span><span class="mord mathbf">I</span></span></span></span>（防止深层梯度爆炸/消失），同时保持维度不变。如果把单条残差流拓宽成多条，DeepSeek 2025 年底的 <strong>mHC</strong> 用“双随机矩阵流形约束”守住了这条底线：</em>
+        <a class="paper-chip" href="residual-mhc.html">🛣️ 延伸阅读：为什么残差是简单加法 &amp; DeepSeek mHC →</a>
+        <a class="paper-chip" href="https://arxiv.org/abs/2512.24880" target="_blank" rel="noopener noreferrer">📄 mHC 论文原文 (arXiv:2512.24880) ↗</a>
+      </p>
 
       <!-- Section 6 -->
       <h2 id="sec6"><span class="sec-no">06</span>输出头、文字接龙答案与交叉熵 Loss</h2>

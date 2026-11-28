@@ -80,7 +80,8 @@ TinyLM/
 │       ├── index.html        # Step 01：740 参数 TinyLM 交互实战教程（含 RoPE）
 │       ├── hidden-dim.html   # 延伸笔记：隐层维度 d 的选择
 │       ├── pos-encoding.html # 延伸笔记：绝对位置表 P[t] 为何被 RoPE 取代
-│       └── causal-mask.html  # 延伸笔记：因果掩码 vs 双向注意力与 KV Cache
+│       ├── causal-mask.html  # 延伸笔记：因果掩码 vs 双向注意力与 KV Cache
+│       └── residual-mhc.html # 延伸笔记：为什么残差是简单加法 & DeepSeek mHC
 ├── 01-tiny-lm/               # Step 01 极简代码实现
 │   ├── README.md             # 本步导读与运行说明
 │   ├── tinylm_numpy.py       # 纯 NumPy 手写完整 Transformer + 反向传播
