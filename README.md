@@ -21,7 +21,7 @@
 
 | 步骤 | 主题 | 解决的核心困惑 | 交互式网页 | 代码目录 | 状态 |
 |---|---|---|---|---|---|
-| **Step 01** | **手造微型语言模型（TinyLM）** | 什么是词表、分词、Embedding、位置编码、Q/K/V、多头注意力分工、Causal Mask、FFN、交叉熵香农熵下界、Prefill/Decode 与 KV Cache？ | [`docs/01-tiny-lm/index.html`](docs/01-tiny-lm/index.html) | [`01-tiny-lm/`](01-tiny-lm/) | ✅ 已上线 |
+| **Step 01** | **手造微型语言模型（TinyLM）** | 什么是词表、分词、Embedding、位置编码、Q/K/V、多头注意力分工、Causal Mask、FFN、交叉熵香农熵下界、Prefill/Decode 与 KV Cache？ | [在线交互教程](https://mugdxy.github.io/TinyLM/01-tiny-lm/)（[`docs/01-tiny-lm/index.html`](docs/01-tiny-lm/index.html)） | [`01-tiny-lm/`](01-tiny-lm/) | ✅ 已上线 |
 | **Step 02** | *待定（随学习反馈推进）* | 例如：BPE 分词手写、RoPE 旋转位置编码、或从 MHA → GQA → MLA（DeepSeek-V2） | — | — | 🔜 规划中 |
 | **Step 03** | *待定（随学习反馈推进）* | 例如：MoE 稀疏专家、FP8 低精度与 GPU Roofline、GRPO 强化学习等 | — | — | 🔜 规划中 |
 
@@ -33,7 +33,11 @@
 
 ### 1. 打开交互式网页（推荐第一步先看网页建立直觉！）
 
-最简单的方式是用 Python 启动本地静态服务（或在仓库开启 GitHub Pages，指向 `docs/`）：
+直接在线访问 **GitHub Pages**：
+- 🌐 学习总入口：[https://mugdxy.github.io/TinyLM/](https://mugdxy.github.io/TinyLM/)
+- 🧪 Step 01 手造 TinyLM 交互教程：[https://mugdxy.github.io/TinyLM/01-tiny-lm/](https://mugdxy.github.io/TinyLM/01-tiny-lm/)
+
+也可以用 Python 启动本地静态服务离线阅读：
 
 ```bash
 uv run python -m http.server 8000 --directory docs
@@ -68,11 +72,15 @@ uv run python 01-tiny-lm/tinylm_torch.py
 TinyLM/
 ├── README.md                 # 仓库总览与快速开始
 ├── pyproject.toml            # uv 项目与依赖配置
-├── docs/                     # 交互式 HTML 教程（支持直接开启 GitHub Pages）
+├── docs/                     # 交互式 HTML 教程（已发布至 GitHub Pages）
+│   ├── .nojekyll             # 跳过 Jekyll，直接静态托管
 │   ├── index.html            # 学习路线首页
 │   ├── vendor/katex/         # 本地 KaTeX 0.16.11（离线秒渲染公式）
 │   └── 01-tiny-lm/
-│       └── index.html        # Step 01：740 参数 TinyLM 交互实战教程（含 RoPE）
+│       ├── index.html        # Step 01：740 参数 TinyLM 交互实战教程（含 RoPE）
+│       ├── hidden-dim.html   # 延伸笔记：隐层维度 d 的选择
+│       ├── pos-encoding.html # 延伸笔记：绝对位置表 P[t] 为何被 RoPE 取代
+│       └── causal-mask.html  # 延伸笔记：因果掩码 vs 双向注意力与 KV Cache
 ├── 01-tiny-lm/               # Step 01 极简代码实现
 │   ├── README.md             # 本步导读与运行说明
 │   ├── tinylm_numpy.py       # 纯 NumPy 手写完整 Transformer + 反向传播
