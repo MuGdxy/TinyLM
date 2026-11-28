@@ -27,40 +27,26 @@ $$H^* = \frac{\ln 2 + \ln 2 + 0 + 0 + 0}{5} = \frac{2\ln 2}{5} \approx 0.2773$$
 
 ---
 
-## 完整连接网络图（788 参数全链路）
+## 完整连接流程图（先看主干阶段，不纠结细节数字）
 
 ```mermaid
 flowchart TD
-    IN["输入 Token IDs: [0, 2, 4, 6, 8]<br/>shape (5,)"]
-    EMB["Embedding E (12×8) + Pos P (6×8)<br/>输出 x₀: (5, 8) · 144 params"]
-    NORM1["RMSNorm 1"]
-    H1["Head 1: Q₁, K₁, V₁ (5, 4)<br/>Causal Mask + Softmax"]
-    H2["Head 2: Q₂, K₂, V₂ (5, 4)<br/>Causal Mask + Softmax"]
-    WO["Concat (5, 8) × W_O (8×8)<br/>MHA 共 256 params"]
-    ADD1(("⊕ 残差 1<br/>x₁ = x₀ + attn_out"))
-    NORM2["RMSNorm 2"]
-    FFN["FFN: W₁ (8→16) → SiLU → W₂ (16→8)<br/>280 params"]
-    ADD2(("⊕ 残差 2<br/>x₂ = x₁ + ffn_out"))
-    HEAD["LM Head W_out (8×12) → Softmax<br/>probs (5, 12) · 108 params"]
-    OUT["训练: 与右移目标 y 算交叉熵 Loss<br/>推理: 取末位 argmax 吐下一个词"]
+    TOK["1. 分词与查词表<br/>文字 → 整数编号"]
+    EMB["2. 词嵌入 + 位置编码<br/>整数编号 → 带顺序的语义向量"]
+    MHA["3. 多头因果自注意力<br/>词与词互相打听上下文"]
+    ADD1(("＋"))
+    FFN["4. 前馈网络 FFN<br/>每个词独立非线性加工"]
+    ADD2(("＋"))
+    HEAD["5. 输出头 → 概率分布<br/>给词表里每个候选词打分"]
+    OUT["训练：算误差反向调参 ｜ 推理：选最高概率词续写"]
 
-    IN --> EMB
-    EMB -->|残差主干道 x₀| ADD1
-    EMB --> NORM1
-    NORM1 --> H1
-    NORM1 --> H2
-    H1 --> WO
-    H2 --> WO
-    WO --> ADD1
-    ADD1 -->|残差主干道 x₁| ADD2
-    ADD1 --> NORM2
-    NORM2 --> FFN
-    FFN --> ADD2
-    ADD2 --> HEAD
-    HEAD --> OUT
+    TOK --> EMB
+    EMB -->|残差直连| ADD1
+    EMB --> MHA --> ADD1
+    ADD1 -->|残差直连| ADD2
+    ADD1 --> FFN --> ADD2
+    ADD2 --> HEAD --> OUT
 ```
-
-> 参数总账：`144 (Emb+Pos) + 256 (MHA) + 280 (FFN) + 108 (LM Head) = 788` 个浮点数。
 
 ---
 
