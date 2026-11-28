@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>延伸笔记：因果掩码会不会太强？德语倒装、BERT 双向与 KV Cache · TinyLM</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-3: #64748b;
+      --accent: #2563eb;
+      --opt: #6d28d9;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.78; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: var(--mono); font-size: 0.88em; background: #f1f5f9; padding: 1.5px 5px; border-radius: 5px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 880px; margin: 0 auto; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .nav-btn {
+      font-size: 13px; font-weight: 650; padding: 6px 12px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--text-2);
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+    .wrap { max-width: 880px; margin: 26px auto 70px; padding: 0 20px; }
+    article {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 34px 38px 42px; box-shadow: 0 4px 18px rgba(15,23,42,0.05);
+    }
+    @media (max-width: 640px) { article { padding: 22px 18px 30px; } }
+    .badge {
+      display: inline-block; font-size: 12px; font-weight: 750; padding: 3px 10px;
+      border-radius: 999px; background: #f5f3ff; color: var(--opt); margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 12px; font-size: clamp(22px, 3vw, 29px); line-height: 1.3; }
+    h2 { margin: 30px 0 12px; font-size: 19px; padding-bottom: 6px; border-bottom: 2px solid var(--surface-2); }
+    p { margin: 0 0 13px; color: var(--text-2); font-size: 15px; }
+    ul, ol { margin: 0 0 15px; padding-left: 22px; color: var(--text-2); font-size: 15px; }
+    li { margin-bottom: 8px; }
+    strong { color: var(--text); }
+    .math-block {
+      background: #f8fafc; border: 1px solid var(--border); border-left: 4px solid var(--opt);
+      border-radius: 10px; padding: 12px 16px; margin: 14px 0; text-align: center; overflow-x: auto;
+    }
+    .table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 580px; }
+    th { background: var(--surface-2); padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--text-2); }
+    tr:last-child td { border-bottom: none; }
+    tr.hl { background: #f0fdf4; }
+    .callout {
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+      border-radius: 12px; padding: 14px 16px; margin: 16px 0; font-size: 14.2px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>🔍 延伸笔记 · 因果掩码（Causal Mask）会不会太强？</strong>
+      <div style="display:flex;gap:8px;">
+        <a class="nav-btn" href="index.html#sec3">← 返回 Step 01 §03</a>
+        <a class="nav-btn" href="../index.html">学习路线首页</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <article>
+      <span class="badge">选读 · 语言学直觉、架构流派与系统约束</span>
+      <h1>因果掩码（Causal Mask）会不会太强？</h1>
+      <p>
+        读到单向因果掩码（位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> 只能看 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi><mo>≤</mo><mi>t</mi></mrow><annotation encoding="application/x-tex">s \le t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mord mathnormal">s</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span>）时，一个极其深刻且自然的质疑是：<strong>在自然语言里，前面的词明明常常会被后面的词影响！</strong>
+      </p>
+      <p>
+        例如在<strong>德语</strong>中，主谓宾并不依赖固定语序，而是通过<strong>变格（Kasus / Case）</strong>区分：
+      </p>
+      <ul>
+        <li>宾格提前的倒装句：<em>"Den Hund beißt der Mann"</em>（真正咬人的是句末主格 <em>der Mann</em>，而不是句首宾格 <em>Den Hund</em>）；</li>
+        <li>动词压轴的从句：<em>"..., weil er das Buch <strong>gelesen hat</strong>"</em>（整句核心动作直到最后两个词才揭晓）。</li>
+      </ul>
+      <p>
+        拉丁语、日语乃至中文里的歧义句也处处存在“后文决定前文语义”的现象。那为什么现代大语言模型（GPT、LLaMA、DeepSeek、Qwen）仍然统一采用单向因果掩码？答案藏在<strong>数学、架构流派、和系统工程</strong>三个层面。
+      </p>
+
+      <h2>1. 数学上无损：后面的词负责“统一结算总账”</h2>
+      <p>
+        首先，因果掩码是<strong>“从左到右自回归生成”的硬约束</strong>，而不是对语言规律的否定。推理生成时模型逐词吐出，预测第 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>+</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">t+1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6984em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 个词时，后面的词在物理上还不存在；如果训练时允许位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> 偷看未来，模型直接抄答案，推理时就会彻底失效。
+      </p>
+      <p>
+        更重要的是，无论一门语言的语序多么自由、依赖方向多么复杂，由<strong>概率链式法则</strong>，整句话的联合概率分布都可以<strong>精确无损地</strong>分解为从左到右的条件概率乘积：
+      </p>
+      <div class="math-block"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mn>0</mn></msub><mo separator="true">,</mo><msub><mi>x</mi><mn>1</mn></msub><mo separator="true">,</mo><mo>…</mo><mo separator="true">,</mo><msub><mi>x</mi><mrow><mi>L</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false">)</mo><mo>=</mo><munderover><mo>∏</mo><mrow><mi>t</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>L</mi><mo>−</mo><mn>1</mn></mrow></munderover><mi>P</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>x</mi><mn>0</mn></msub><mo separator="true">,</mo><mo>…</mo><mo separator="true">,</mo><msub><mi>x</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">P(x_0, x_1, \dots, x_{L-1}) = \prod_{t=0}^{L-1} P(x_t \mid x_0, \dots, x_{t-1})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">L</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:3.0954em;vertical-align:-1.2671em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.8283em;"><span style="top:-1.8829em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mrel mtight">=</span><span class="mord mtight">0</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∏</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">L</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2671em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">P</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span></div>
+      <p>
+        这在实际表征中意味着什么？读到句首 <em>"Den Hund"</em> 时，模型确实还不知道主语是谁，但此时它只需在隐向量里记住“这里出现了一个<strong>宾格</strong>的狗”（悬而未决）；等到读到句末 <em>"der Mann"</em>（主格）或动词 <em>"gelesen hat"</em> 时，<strong>后面的位置可以回头看见前面所有词</strong>，把宾格、主格与动词一次性对齐消歧！之后无论继续续写还是回答问题，新位置看到的都是已经完整“结算”好的上下文。
+      </p>
+
+      <h2>2. 去掉因果掩码会怎样？——NLP 的四大架构分水岭</h2>
+      <p>
+        你的直觉恰恰命中了 Transformer 诞生以来最重要的架构分化：如果任务不是逐词生成，<strong>确实可以去掉因果掩码</strong>！
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>架构流派</th>
+              <th>代表模型</th>
+              <th>注意力掩码方式</th>
+              <th>优势与局限</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Encoder-Only（纯双向）</strong></td>
+              <td>BERT、RoBERTa、向量检索模型</td>
+              <td>无因果掩码，每个词看前后全部词</td>
+              <td>擅长文本理解、分类与检索向量提取；用“遮住 15% 词做完形填空（MLM）”训练，<strong>不能直接流畅生成长文本</strong>。</td>
+            </tr>
+            <tr>
+              <td><strong>Prefix LM（前缀双向）</strong></td>
+              <td>T5、早期 GLM</td>
+              <td>输入 Prompt 内双向可见 + 生成输出部分加因果掩码</td>
+              <td>兼顾输入段双向理解与输出段自回归生成；但 Prompt 区间无法全量参与 Next-Token 预测，且多轮对话追加新内容时前缀缓存容易失效。</td>
+            </tr>
+            <tr class="hl">
+              <td><strong>Decoder-Only（纯因果）</strong></td>
+              <td>GPT、LLaMA、DeepSeek、Qwen、TinyLM</td>
+              <td>全程下三角因果掩码（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi><mo>≤</mo><mi>t</mi></mrow><annotation encoding="application/x-tex">s \le t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mord mathnormal">s</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span>）</td>
+              <td><strong>当前大一统主流</strong>：训练效率拉满 + 天然兼容 KV Cache 增量推理 + 靠后文位置回头汇聚完成全局理解。</td>
+            </tr>
+            <tr>
+              <td><strong>Diffusion LLM（前沿探索）</strong></td>
+              <td>LLaDA、Gemini Diffusion 等</td>
+              <td>全程双向可见，整段并行迭代去噪生成</td>
+              <td>正在挑战自回归因果范式的新方向；但在推理吞吐、变长生成与 KV Cache 复用上仍在持续演进。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>3. 工程上为什么最终是纯因果（Decoder-Only）胜出？</h2>
+      <ol>
+        <li><strong>100% 训练梯度利用率</strong>：纯因果掩码下，一句话里<strong>每一个位置</strong>都在同时预测下一个词，所有 token 都产生监督信号；而双向完形填空（如 BERT）每轮只有被遮住的那约 15% 的词提供梯度，同等算力下训练效率低得多。</li>
+        <li><strong>KV Cache 增量复用（推理系统命脉）</strong>：正因为历史词的表示<strong>绝对不依赖未来的词</strong>，在长文本生成或多轮对话中，前面已经算好的 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi><mo separator="true">,</mo><mi>V</mi></mrow><annotation encoding="application/x-tex">K, V</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.07153em;">K</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.22222em;">V</span></span></span></span> 向量可以永远冻在显存里直接复用（甚至跨请求共享 Prefix Cache）。一旦允许前面的词回头看后面的词，<strong>每新生成一个词，前面十万个词的隐藏状态都会全部改变、被迫从头重算</strong>——推理延迟与显存带宽开销将直接爆炸。</li>
+      </ol>
+
+      <div class="callout">
+        <strong>一句话总结：</strong>因果掩码并不是假装“语言里后文不影响前文”，而是用<strong>“后文位置回头统一结算”</strong>换来了自回归生成、100% 样本梯度利用与 KV Cache 增量复用三大底座红利。
+      </div>
+
+      <p style="margin-top:24px;">
+        <a class="nav-btn" href="index.html#sec3">← 回到 Step 01 §03 继续阅读</a>
+      </p>
+    </article>
+  </div>
+</body>
+</html>
