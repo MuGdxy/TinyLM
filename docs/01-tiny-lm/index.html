@@ -634,8 +634,8 @@
           </defs>
 
           <!-- Background Transformer Block container -->
-          <rect x="74" y="150" width="540" height="228" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 4"/>
-          <text x="92" y="172" font-size="11.5" font-weight="800" fill="#64748b">核心思考模块（Transformer Block · 大模型会重复堆叠多层）</text>
+          <rect x="74" y="150" width="540" height="228" rx="16" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="6 4"/>
+          <text x="92" y="172" font-size="11.5" font-weight="800" fill="#475569">核心思考模块（Transformer Block · 重复堆叠 N 层，如 DeepSeek 叠 61 层）</text>
 
           <!-- 1. Input & Tokenize -->
           <rect x="200" y="14" width="290" height="44" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
@@ -705,6 +705,15 @@
           <text x="345" y="481" text-anchor="middle" font-size="12" font-weight="750" fill="#f8fafc">训练：算误差反向调参（§07） ｜ 推理：选最高概率词续写（§08）</text>
         </svg>
         <div class="figure-cap">图 0：TinyLM 阶段连接全景图。先记住这 5 个阶段和左侧的残差直连主干，细节维度与公式在后续章节逐一展开。</div>
+      </div>
+
+      <div class="callout concrete">
+        <div class="callout-title">🏛️ 哪一部分叫「Transformer」？—— 顺便看懂 ChatGPT 里的「GPT」</div>
+        <ul style="margin:0;padding-left:18px;">
+          <li style="margin-bottom:6px;"><strong>狭义核心积木（Transformer Block）：</strong>就是上图<strong>虚线框</strong>里的「多头因果自注意力 + 残差 + 前馈网络 FFN + 残差」这一套循环单元——TinyLM 只叠了 <strong>1 层</strong>，而 DeepSeek-V3 把这块积木一模一样地堆叠了 <strong>61 层</strong>。</li>
+          <li style="margin-bottom:6px;"><strong>广义整座架构（Decoder-Only Transformer）：</strong>把「词嵌入（§02）+ <em>N</em> 层 Transformer Block（§03–05）+ 输出头（§06）」拼在一起，就是完整的 Transformer 神经网络（最顶端的分词器 Tokenizer 是进模型前的独立文本预处理外壳，见 Step 02）。</li>
+          <li style="margin-bottom:0;"><strong>ChatGPT 里的「GPT」三个字母正好把本章串成一句话：</strong><strong>G</strong>enerative（生成式，像 §06 &amp; §08 逐词接龙）· <strong>P</strong>re-trained（预训练，像 §6.1 &amp; §07 靠语料自监督训参）· <strong>T</strong>ransformer（正是上图虚线框里这套由 Google 2017 年论文 <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener noreferrer"><em>Attention Is All You Need</em></a> 提出的架构）。也就是说，走完这一章，你亲手造出的 740 参数 TinyLM，本质上就是一台麻雀虽小五脏俱全的<strong>迷你 GPT</strong>！</li>
+        </ul>
       </div>
 
       <!-- Section 1 -->
