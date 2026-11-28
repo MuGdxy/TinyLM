@@ -23,6 +23,7 @@
 |---|---|---|---|---|---|
 | **Step 01** | **手造微型语言模型（TinyLM）** | 什么是词表、分词、Embedding、位置编码、Q/K/V、多头注意力分工、Causal Mask、FFN、交叉熵香农熵下界、Prefill/Decode 与 KV Cache？ | [在线交互教程](https://mugdxy.github.io/TinyLM/01-tiny-lm/)（[`docs/01-tiny-lm/index.html`](docs/01-tiny-lm/index.html)） | [`01-tiny-lm/`](01-tiny-lm/) | ✅ 已上线 |
 | **Step 02** | **手造 Byte-Level BPE 分词器** | 为什么不能按词或按字节切？UTF-8 256 字节如何零 OOV 迭代合并成子词？预分词正则、Merge Rank 编码与流式乱码 `` 怎么来的？ | [在线交互教程](https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/)（[`docs/02-bpe-tokenizer/index.html`](docs/02-bpe-tokenizer/index.html)） | [`02-bpe-tokenizer/`](02-bpe-tokenizer/) | ✅ 已上线 |
+| **EXTRA（未编号专题）** | **模型蒸馏（Model Distillation）** | 为什么 Google 在推模型蒸馏服务？如何把任意大模型蒸馏进 Step 01 的 **740 参数 TinyLM**？暗知识、温度 $T$、黑盒/白盒/OPD 与 GPU 显存账本？ | [在线交互教程](https://mugdxy.github.io/TinyLM/extra-distillation/)（[`docs/extra-distillation/index.html`](docs/extra-distillation/index.html)） | [`extra-distillation/`](extra-distillation/) | ✅ 已上线 |
 | **Step 03** | *待定（随学习反馈推进）* | 例如：RoPE 旋转位置编码深挖、MHA → GQA → MLA（DeepSeek-V2）、MoE 稀疏专家、GRPO 强化学习等 | — | — | 🔜 规划中 |
 
 > 欢迎直接提 Issue / 修改笔记，把“哪里突然变抽象了”“哪个概念还需要更具体的例子”记录下来，持续打磨这条路径。
@@ -37,6 +38,7 @@
 - 🌐 学习总入口：[https://mugdxy.github.io/TinyLM/](https://mugdxy.github.io/TinyLM/)
 - 🧪 Step 01 手造 TinyLM 交互教程：[https://mugdxy.github.io/TinyLM/01-tiny-lm/](https://mugdxy.github.io/TinyLM/01-tiny-lm/)
 - 🧩 Step 02 手造 Byte-Level BPE 分词器：[https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/](https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/)
+- ✨ EXTRA 未编号专题 · 模型蒸馏：[https://mugdxy.github.io/TinyLM/extra-distillation/](https://mugdxy.github.io/TinyLM/extra-distillation/)
 
 也可以用 Python 启动本地静态服务离线阅读：
 
@@ -59,6 +61,9 @@ uv run python 01-tiny-lm/tinylm_torch.py
 
 # Step 02：Byte-Level BPE 分词器 + CPU 分词到 PyTorch/GPU Embedding 闭环演示
 uv run python 02-bpe-tokenizer/bpe_tokenizer.py
+
+# EXTRA 专题：复用 Step 01 的 740 参数 TinyLM 做模型蒸馏（配置 TEACHER_API_KEY 可实时连任意真实大模型）
+uv run python extra-distillation/distill_torch.py
 ```
 
 ---
@@ -87,12 +92,17 @@ TinyLM/
 │       └── lm-head-linear.html # 延伸笔记：线性 LM Head 的理论瓶颈与工程妥协
 │   └── 02-bpe-tokenizer/
 │       └── index.html        # Step 02：从零手造 Byte-Level BPE 分词器交互教程
+│   └── extra-distillation/
+│       └── index.html        # EXTRA 未编号专题：模型蒸馏 + 740 参数 TinyLM 蒸馏实验室
 ├── 01-tiny-lm/               # Step 01 PyTorch / GPU 极简代码实现
 │   ├── README.md             # 本步导读与运行说明
 │   └── tinylm_torch.py       # 极简 PyTorch 实现 + 显式 KV Cache 推理
 ├── 02-bpe-tokenizer/         # Step 02 分词器与 PyTorch 衔接实现
 │   ├── README.md             # 本步导读与运行说明
 │   └── bpe_tokenizer.py      # Byte-Level BPE 训练、编解码与 PyTorch Embedding 衔接
+├── extra-distillation/       # EXTRA 未编号专题：复用 Step 01 的 740 参数 TinyLM 跑模型蒸馏
+│   ├── README.md             # 专题导读与对接真实大模型 API 说明
+│   └── distill_torch.py      # 序列级黑盒 KD + 软标签 Logit KD + 128k 词表 GPU 显存账本
 ├── meta-docs/                # 面向 Agent 与协作者的元文档（生成规范 / 路线图 / 复盘）
 │   ├── README.md             # 元文档索引
 │   ├── AGENT_GUIDE.md        # 教程写作铁律、PyTorch/GPU 视角与验证清单

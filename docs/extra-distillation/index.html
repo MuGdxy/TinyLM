@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EXTRA 专题：模型蒸馏（把任意大模型蒸馏进 740 参数 TinyLM） · TinyLM</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-3: #64748b;
+      --accent: #059669;
+      --accent-2: #2563eb;
+      --opt: #6d28d9;
+      --warn: #d97706;
+      --err: #dc2626;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.78; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: var(--mono); font-size: 0.87em; background: #f1f5f9; padding: 1.5px 5px; border-radius: 5px; color: #0f172a; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1120px; margin: 0 auto; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14.5px; }
+    .brand-tag {
+      font-family: var(--mono); font-size: 11.5px; font-weight: 800;
+      padding: 3px 9px; border-radius: 6px; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe;
+    }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      font-size: 12.8px; font-weight: 650; padding: 5px 11px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--text-2);
+    }
+    .nav-btn:hover { border-color: var(--accent-2); color: var(--accent-2); text-decoration: none; }
+
+    .layout {
+      max-width: 1120px; margin: 26px auto 80px; padding: 0 20px;
+      display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 26px; align-items: start;
+    }
+    @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } .toc { display: none; } }
+    .toc {
+      position: sticky; top: 68px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 16px 14px; font-size: 13px;
+    }
+    .toc-title { font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); margin-bottom: 10px; }
+    .toc ol { list-style: none; margin: 0; padding: 0; }
+    .toc li { margin-bottom: 7px; }
+    .toc a { color: var(--text-2); font-weight: 600; display: block; padding: 2px 6px; border-radius: 6px; }
+    .toc a:hover { background: var(--surface-2); color: var(--accent-2); text-decoration: none; }
+
+    article {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 36px 40px 46px; box-shadow: 0 4px 20px rgba(15,23,42,0.045);
+    }
+    @media (max-width: 680px) { article { padding: 22px 18px 32px; } }
+
+    .hero-pill {
+      display: inline-block; font-size: 12px; font-weight: 750; padding: 4px 11px;
+      border-radius: 999px; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 14px; font-size: clamp(24px, 3.2vw, 33px); line-height: 1.26; letter-spacing: -0.02em; }
+    h2 {
+      margin: 34px 0 14px; font-size: 20px; padding-bottom: 7px;
+      border-bottom: 2px solid var(--surface-2); display: flex; align-items: center; gap: 10px;
+    }
+    .sec-no {
+      font-family: var(--mono); font-size: 12.5px; font-weight: 800;
+      padding: 2px 8px; border-radius: 7px; background: #6d28d9; color: #fff;
+    }
+    h3 { margin: 22px 0 10px; font-size: 16.5px; color: var(--text); }
+    p { margin: 0 0 14px; color: var(--text-2); font-size: 15.2px; }
+    ul, ol { margin: 0 0 15px; padding-left: 22px; color: var(--text-2); font-size: 15px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); }
+
+    .math-block {
+      background: #f8fafc; border: 1px solid var(--border); border-left: 4px solid var(--opt);
+      border-radius: 10px; padding: 12px 16px; margin: 14px 0; text-align: center; overflow-x: auto;
+    }
+    .callout { border-radius: 13px; padding: 15px 18px; margin: 16px 0; font-size: 14.4px; }
+    .callout-title { font-weight: 800; margin-bottom: 7px; font-size: 14.8px; }
+    .callout.concrete { background: #f8fafc; border: 1px solid #cbd5e1; color: var(--text-2); }
+    .callout.concrete .callout-title { color: var(--text); }
+    .callout.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+    .callout.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .callout.ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; }
+
+    .table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 580px; }
+    th { background: var(--surface-2); padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 750; }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--text-2); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr.hl { background: #f5f3ff; }
+
+    .figure-box {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 14px 10px; margin: 18px 0; text-align: center; overflow-x: auto;
+    }
+    .figure-box svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+
+    .paper-chip {
+      display: inline-block; font-size: 12.8px; font-weight: 650;
+      padding: 4px 11px; border-radius: 999px; margin: 3px 4px 3px 0;
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8;
+    }
+    .paper-chip:hover { background: #dbeafe; text-decoration: none; }
+
+    /* Interactive Labs */
+    .lab-box {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 16px;
+      padding: 18px 20px 22px; margin: 18px 0 22px;
+    }
+    .lab-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .lab-title { font-size: 15.5px; font-weight: 800; color: var(--text); }
+    .lab-badge {
+      font-size: 11.5px; font-weight: 750; padding: 3px 9px; border-radius: 999px;
+      background: #ede9fe; color: #6d28d9;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; align-items: center; }
+    .btn {
+      font-family: var(--font); font-size: 12.8px; font-weight: 650;
+      padding: 6px 12px; border-radius: 8px; border: 1px solid #cbd5e1;
+      background: #fff; color: var(--text-2); cursor: pointer; transition: all .14s;
+    }
+    .btn:hover { border-color: var(--accent-2); color: var(--accent-2); }
+    .btn.active { background: var(--opt); border-color: var(--opt); color: #fff; }
+    .btn.primary { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .btn.primary:hover { background: #1e293b; color: #fff; }
+
+    .slider-bar {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px;
+    }
+    .slider-bar input[type=range] { accent-color: var(--opt); width: 170px; }
+    .bar-row {
+      display: grid; grid-template-columns: 115px 1fr 52px 175px;
+      gap: 10px; align-items: center; margin-bottom: 7px; font-size: 12.8px;
+    }
+    @media (max-width: 680px) { .bar-row { grid-template-columns: 95px 1fr 48px; } .bar-role { display: none; } }
+    .bar-lbl { display: flex; justify-content: space-between; align-items: baseline; }
+    .bar-lbl small { font-family: var(--mono); color: var(--text-3); font-size: 10.8px; }
+    .bar-track { height: 15px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bar-track.sm { height: 11px; flex: 1; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width .12s; }
+    .bar-pct { font-family: var(--mono); font-weight: 750; text-align: right; color: var(--text); }
+    .bar-role { font-size: 11.8px; color: var(--text-3); }
+
+    .metrics-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 9px; margin: 12px 0;
+    }
+    .metric { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+    .metric-k { font-size: 11.5px; color: var(--text-3); font-weight: 650; }
+    .metric-v { font-size: 17px; font-weight: 800; font-family: var(--mono); color: var(--text); margin-top: 2px; }
+    .metric-v.good { color: var(--accent); }
+    .metric-v.bad { color: var(--err); }
+
+    .panel {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px 15px; margin-top: 10px;
+    }
+    .cmp-row { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: center; margin-bottom: 9px; }
+    .cmp-w { font-weight: 800; font-size: 13.5px; color: var(--text); }
+    .cmp-bars { display: flex; flex-direction: column; gap: 4px; }
+    .cmp-line { display: flex; align-items: center; gap: 7px; }
+    .cmp-tag { font-size: 10.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px; min-width: 34px; text-align: center; }
+    .cmp-tag.t { background: #dcfce7; color: #166534; }
+    .cmp-tag.s { background: #dbeafe; color: #1d4ed8; }
+    .cmp-num { font-family: var(--mono); font-size: 11.8px; font-weight: 700; min-width: 44px; text-align: right; }
+
+    .gen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    @media (max-width: 680px) { .gen-grid { grid-template-columns: 1fr; } }
+    .gen-item { font-size: 12.8px; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; }
+    .ok-pill { display: inline-block; font-size: 11px; font-weight: 750; padding: 1px 6px; border-radius: 999px; background: #dcfce7; color: #166534; }
+    .err-pill { display: inline-block; font-size: 11px; font-weight: 750; padding: 1px 6px; border-radius: 999px; background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-tag">EXTRA · 专题</span>
+        <span>模型蒸馏：把任意大模型蒸馏进 740 参数 TinyLM</span>
+      </div>
+      <div class="nav-links">
+        <a class="nav-btn" href="../01-tiny-lm/index.html">← Step 01：TinyLM</a>
+        <a class="nav-btn" href="../02-bpe-tokenizer/index.html">Step 02：分词器</a>
+        <a class="nav-btn" href="../index.html">学习路线首页</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc">
+      <div class="toc-title">本专题目录</div>
+      <ol>
+        <li><a href="#sec1">1. 为什么大厂都在推模型蒸馏？</a></li>
+        <li><a href="#sec2">2. 把大模型蒸进 740 参数 TinyLM</a></li>
+        <li><a href="#sec3">3. 暗知识与温度 T（互动透视）</a></li>
+        <li><a href="#sec4">4. 大模型蒸馏的三大流派</a></li>
+        <li><a href="#sec5">5. 🧪 740 参数 TinyLM 蒸馏实验室</a></li>
+        <li><a href="#sec6">6. GPU 显存账本与论文地图</a></li>
+      </ol>
+    </aside>
+
+    <article>
+      <div class="hero-pill">未编号专题插播 · 承接 Step 01 交叉熵 &amp; KL 散度 · PyTorch / GPU 视角</div>
+      <h1>模型蒸馏（Model Distillation）：把旗舰大老师的本领，压缩进微型学生</h1>
+      <p>
+        如果你最近关注 AI 工业界，一定会频频看到<strong>「模型蒸馏（Knowledge Distillation, KD）」</strong>：Google Cloud 正在力推 <strong>Gemini Distillation Service</strong> 与 Vertex AI 开源模型蒸馏服务，DeepSeek-R1 用 671B 旗舰模型蒸馏出的 1.5B~32B 小模型横扫同尺寸榜单，Meta 也用 Llama 3.1 70B 蒸馏出了手机端可跑的 Llama 3.2 1B/3B。
+      </p>
+      <p>
+        好消息是：学完 Step 01 的 <code>Softmax</code>、交叉熵与 <code>KL 散度</code> 后，你其实已经掌握了理解蒸馏所需的全部数学！本专题直接复用 <strong>Step 01 那台 740 参数的 <code>TinyLM</code></strong> 作为学生，带你看懂「如何把任意大模型蒸馏进一个极小模型」，并在浏览器与 PyTorch 里亲手跑通它。
+      </p>
+
+      <!-- Section 1 -->
+      <h2 id="sec1"><span class="sec-no">01</span>为什么全行业都在推「模型蒸馏」？—— 兼看 Google 的蒸馏云服务</h2>
+      <p>
+        工业界落地大模型面临一个最真实的矛盾：<strong>「最聪明的模型」和「上线跑得起的模型」不是同一个模型。</strong>
+      </p>
+      <ul>
+        <li><strong>旗舰大模型（大老师 Teacher）</strong>：比如 Gemini Pro、DeepSeek-R1 671B，推理能力强、世界常识广，但单次推理延迟高、显存贵、API 账单吃不消，拿去干高并发企业业务属于“杀鸡用牛刀”；</li>
+        <li><strong>轻量小模型（小学生 Student）</strong>：比如 Gemini Flash、Gemma 3 4B、Qwen 3 8B（乃至我们教学宇宙里的 740 参数 TinyLM），速度快、成本低 10~100 倍，但自己从头学复杂推理非常吃力；</li>
+        <li><strong>人工标数据 SFT 太贵太慢</strong>：很多企业手里只有海量用户提问（<strong>纯 Prompt</strong>），根本没有人力写出几万条高质量推理答案。</li>
+      </ul>
+      <div class="callout info">
+        <strong>☁️ 为什么 Google Cloud 正在大力推动模型蒸馏服务？</strong><br/>
+        以 Google Cloud 的 <a href="https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/tuning/distillation" target="_blank" rel="noopener noreferrer">Gemini Distillation Service</a>（及 Vertex AI 开源模型蒸馏）为例，它的产品形态把蒸馏的商业价值说得极其直白：企业只需上传<strong>纯 Prompt 数据集（无需人工标答案！）</strong>，云端让旗舰老师（如 <code>gemini-3.1-pro</code>）针对你的业务问题生成<strong>最终答案 + 内部原始思维链（Raw Thoughts）</strong>，直接把高阶推理模式蒸馏进低延迟学生（如 <code>gemini-2.5-flash</code> 或 Gemma 3 / Qwen 3）——让小模型以 <strong>Flash 的价格和速度</strong>，在你的垂直业务上逼近 <strong>Pro 的智商</strong>！
+      </div>
+
+      <!-- Section 2 -->
+      <h2 id="sec2"><span class="sec-no">02</span>灵魂拷问：可以把「任意千亿大模型」蒸馏到 740 参数的 TinyLM 上吗？</h2>
+      <p>
+        <strong>完全可以！</strong>而且这个脑洞恰恰能帮你瞬间看透模型蒸馏最核心的两条底层规律：
+      </p>
+      <ol>
+        <li><strong>跨词表怎么办？→ 靠「序列级黑盒蒸馏」或「受限词表投影」！</strong><br/>
+          真实大模型（Gemini / DeepSeek / GPT）的词表有 <strong>128,000 ~ 256,000</strong> 个 BPE 子词，而我们的 TinyLM 只有 <strong>12 个词</strong>——词表完全不同，不能直接把 128k 维的 Logits 拿来和 12 维算 KL 散度。但只要让大老师<strong>输出符合我们受限词表的合成语料</strong>（序列级黑盒蒸馏，这也是 Google 蒸馏服务和 DeepSeek-R1-Distill 跨模型族的秘诀！），或者让大老师对这 12 个候选词给出概率投影，就能毫无障碍地把任意大模型的知识灌进 740 参数 TinyLM！</li>
+        <li><strong>740 个浮点数（仅约 2.89 KB！）能装下什么？→ 理解「容量瓶颈（Capacity Gap）」</strong><br/>
+          2.89 KB 绝不可能装下千亿大模型的全网通识、编程与写诗；但它<strong>完全足以装下大老师在某一个极窄任务上的常识规则</strong>（比如在 <code>{小猫, 小狗, 喜欢, 正在, 吃, 追, 鱼, 骨头, 蝴蝶, 飞盘}</code> 这个微世界里，大老师靠它的千亿常识自动合成训练样本，教给完全没见过人工标注的 740 参数 TinyLM！）。<strong>模型蒸馏的本质，就是用「牺牲通用性」换取「窄域极致压缩」</strong>。</li>
+      </ol>
+      <p style="font-size:13.8px;color:var(--text-3);">
+        💡 仓库里的 <code>extra-distillation/distill_torch.py</code> 已经直接复用了 Step 01 的 740 参数 <code>TinyLM</code>：默认用离线大老师快照 1 秒跑通，只要设置环境变量 <code>TEACHER_API_KEY</code>，你甚至可以<strong>现场连上 DeepSeek / Gemini / OpenAI / 本地 Ollama</strong>，把你手头任意真实大模型的常识当场蒸进这 740 个浮点数里！
+      </p>
+
+      <!-- Section 3 -->
+      <h2 id="sec3"><span class="sec-no">03</span>蒸馏的灵魂：什么是「暗知识（Dark Knowledge）」与温度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span>？</h2>
+      <p>
+        2015 年，Geoffrey Hinton、Oriol Vinyals 与 Jeff Dean 在开山论文中提出了一个至今震撼人心的洞察：<strong>只拿「硬标签（Hard Label / One-Hot）」教学生，浪费了绝大多数信息！</strong>
+      </p>
+      <p>
+        设想看到上文 <code>小猫 喜欢 吃 ___</code>：
+      </p>
+      <ul>
+        <li><strong>硬标签（One-Hot）</strong>只冷冰冰地写着：<code>鱼 = 1.00</code>，而 <code>虾 = 0</code>、<code>猫粮 = 0</code>、<code>骨头 = 0</code>、<code>飞盘 = 0</code>。它把“高度相似的虾”和“风马牛不相及的飞盘”一视同仁全判死刑！</li>
+        <li><strong>大老师的软标签（Soft Targets）</strong>里却藏着丰富的语义亲疏结构——Hinton 称之为<strong>暗知识（Dark Knowledge）</strong>：虽然 <code>鱼</code> 概率最高，但 <code>虾</code> 的概率比 <code>骨头</code> 高 10 倍，<code>骨头</code> 又比 <code>飞盘</code> 高 100 倍！</li>
+      </ul>
+      <p>
+        可平时温度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">T=1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 时，大老师过于自信（比如 <code>鱼 = 0.99</code>），尾部暗知识全挤在 <code>0.001</code> 和 <code>0.00001</code> 里看不清。于是 Hinton 给 Softmax 除以一个<strong>温度系数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>&gt;</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">T &gt; 1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7224em;vertical-align:-0.0391em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span></strong> 把分布“加热软化”，再用 KL 散度逼着学生对齐老师，并乘以 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>T</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">T^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span> 补回因除以 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span> 缩小了的梯度尺度：
+      </p>
+      <div class="math-block"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi>p</mi><mi>v</mi><mrow><mo stretchy="false">(</mo><mi>T</mi><mo stretchy="false">)</mo></mrow></msubsup><mo>=</mo><mfrac><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>v</mi></msub><mi mathvariant="normal">/</mi><mi>T</mi></mrow></msup><mrow><munder><mo>∑</mo><mi>u</mi></munder><msup><mi>e</mi><mrow><msub><mi>z</mi><mi>u</mi></msub><mi mathvariant="normal">/</mi><mi>T</mi></mrow></msup></mrow></mfrac><mo separator="true">,</mo><mspace width="2em"/><msub><mi mathvariant="script">L</mi><mtext>KD</mtext></msub><mo>=</mo><msup><mi>T</mi><mn>2</mn></msup><mo>⋅</mo><msub><mi>D</mi><mtext>KL</mtext></msub><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><msubsup><mi>p</mi><mtext>teacher</mtext><mrow><mo stretchy="false">(</mo><mi>T</mi><mo stretchy="false">)</mo></mrow></msubsup><mtext> </mtext><mi mathvariant="normal">∥</mi><mtext> </mtext><msubsup><mi>p</mi><mtext>student</mtext><mrow><mo stretchy="false">(</mo><mi>T</mi><mo stretchy="false">)</mo></mrow></msubsup><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">p^{(T)}_v = \frac{e^{z_v / T}}{\sum_u e^{z_u / T}}, \qquad \mathcal{L}_{\text{KD}} = T^2 \cdot D_{\text{KL}}\big(p_{\text{teacher}}^{(T)} \,\|\, p_{\text{student}}^{(T)}\big)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.185em;vertical-align:-0.247em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-2.453em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.03588em;">v</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.5687em;vertical-align:-1.0037em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.565em;"><span style="top:-2.296em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.0017em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">u</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.814em;"><span style="top:-2.989em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1645em;"><span style="top:-2.357em;margin-left:-0.044em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">u</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mord mtight">/</span><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span></span></span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1645em;"><span style="top:-2.357em;margin-left:-0.044em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight" style="margin-right:0.03588em;">v</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mord mtight">/</span><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span></span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.0037em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">KD</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8641em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.3948em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.02778em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">KL</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.3987em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">teacher</span></span></span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3013em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">∥</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.3987em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">student</span></span></span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3013em;"><span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span></span></div>
+      <p style="font-size:13.8px;color:var(--text-3);margin-top:-6px;">
+        ✨ <strong>延续 Step 01 §6.2 的优雅梯度：</strong>上面这个损失对学生 Logits <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>z</mi><mi>S</mi></msub></mrow><annotation encoding="application/x-tex">z_S</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.044em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05764em;">S</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 求导后极其干净——正好等于 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi mathvariant="script">L</mi><mtext>KD</mtext></msub></mrow><mrow><mi mathvariant="normal">∂</mi><msub><mi>z</mi><mi>S</mi></msub></mrow></mfrac><mo>=</mo><mi>T</mi><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><msubsup><mi>p</mi><mtext>student</mtext><mrow><mo stretchy="false">(</mo><mi>T</mi><mo stretchy="false">)</mo></mrow></msubsup><mo>−</mo><msubsup><mi>p</mi><mtext>teacher</mtext><mrow><mo stretchy="false">(</mo><mi>T</mi><mo stretchy="false">)</mo></mrow></msubsup><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">\frac{\partial \mathcal{L}_{\text{KD}}}{\partial z_S} = T\big(p_{\text{student}}^{(T)} - p_{\text{teacher}}^{(T)}\big)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.3417em;vertical-align:-0.4453em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8964em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight" style="margin-right:0.05556em;">∂</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.04398em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3567em;margin-left:-0.044em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight" style="margin-right:0.05764em;">S</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1433em;"><span></span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.4103em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight" style="margin-right:0.05556em;">∂</span><span class="mord mtight"><span class="mord mathcal mtight">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3567em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">KD</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1433em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4453em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.3948em;vertical-align:-0.35em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.3987em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">student</span></span></span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3013em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.3948em;vertical-align:-0.35em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.0448em;"><span style="top:-2.3987em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">teacher</span></span></span></span></span><span style="top:-3.2198em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.13889em;">T</span><span class="mclose mtight">)</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3013em;"><span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span>！
+      </p>
+
+      <!-- Interactive Lab 1 -->
+      <div class="lab-box">
+        <div class="lab-header">
+          <div class="lab-title">🧪 交互感知 1：拖动温度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span>，亲眼把大老师的「暗知识」浮出水面</div>
+          <span class="lab-badge">实时 Softmax(z/T)</span>
+        </div>
+        <div class="slider-bar">
+          <strong>温度系数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span>：</strong>
+          <input type="range" id="tempSlider" min="0.5" max="6.0" step="0.1" value="1.0" />
+          <code id="tempVal" style="font-size:14px;font-weight:800;">T = 1.0</code>
+          <span style="font-size:12.5px;color:var(--text-3);">（试着从 <code>0.5</code> 慢慢拉到 <code>3.0</code>，观察「虾 / 猫粮 / 骨头」的相对层级！）</span>
+        </div>
+        <div id="tempStats" style="font-size:13px;color:var(--text-2);margin-bottom:10px;"></div>
+        <div id="tempBars"></div>
+      </div>
+
+      <!-- Section 4 -->
+      <h2 id="sec4"><span class="sec-no">04</span>当代大模型蒸馏的三大流派（一眼分清黑盒、白盒与在策略）</h2>
+      <div class="figure-box">
+        <svg viewBox="0 0 820 205" width="820" height="205" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+          <!-- Column 1: Sequence-Level -->
+          <rect x="10" y="14" width="256" height="176" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6"/>
+          <text x="138" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">① 序列级 / 黑盒蒸馏</text>
+          <text x="138" y="55" text-anchor="middle" font-size="10.5" fill="#1d4ed8">Sequence-Level KD (API 即可做)</text>
+          <rect x="26" y="68" width="224" height="34" rx="7" fill="#fff" stroke="#93c5fd"/>
+          <text x="138" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">大老师生成：文本 + 思维链</text>
+          <text x="138" y="117" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">↓ 普通交叉熵 SFT</text>
+          <rect x="26" y="126" width="224" height="28" rx="7" fill="#dbeafe"/>
+          <text x="138" y="144" text-anchor="middle" font-size="10.8" font-weight="750" fill="#1e3a8a">跨词表 · 跨架构 · 零额外显存</text>
+          <text x="138" y="174" text-anchor="middle" font-size="10" fill="#475569">代表：Google 蒸馏服务 · DeepSeek-R1</text>
+
+          <!-- Column 2: Token-Level Logit KD -->
+          <rect x="282" y="14" width="256" height="176" rx="12" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6"/>
+          <text x="410" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#5b21b6">② Token 级 / 白盒蒸馏</text>
+          <text x="410" y="55" text-anchor="middle" font-size="10.5" fill="#6d28d9">Logit KD (对齐软分布暗知识)</text>
+          <rect x="298" y="68" width="224" height="34" rx="7" fill="#fff" stroke="#c4b5fd"/>
+          <text x="410" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">大老师输出每步 Logits (B, L, V)</text>
+          <text x="410" y="117" text-anchor="middle" font-size="11" font-weight="700" fill="#6d28d9">↓ T² · KL(P_T || P_S)</text>
+          <rect x="298" y="126" width="224" height="28" rx="7" fill="#ede9fe"/>
+          <text x="410" y="144" text-anchor="middle" font-size="10.8" font-weight="750" fill="#5b21b6">信息密度极高 · 需同词表 · 吃显存</text>
+          <text x="410" y="174" text-anchor="middle" font-size="10" fill="#475569">代表：Gemma 2 (2B/9B) · Llama 3.2</text>
+
+          <!-- Column 3: On-Policy Distillation -->
+          <rect x="554" y="14" width="256" height="176" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+          <text x="682" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#065f46">③ 在策略蒸馏 (OPD / GKD)</text>
+          <text x="682" y="55" text-anchor="middle" font-size="10.5" fill="#047857">On-Policy Distillation (前沿主流)</text>
+          <rect x="570" y="68" width="224" height="34" rx="7" fill="#fff" stroke="#6ee7b7"/>
+          <text x="682" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">学生自己先写 → 老师逐词批改</text>
+          <text x="682" y="117" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">↓ Reverse KL / 纠偏自己踩的坑</text>
+          <rect x="570" y="126" width="224" height="28" rx="7" fill="#d1fae5"/>
+          <text x="682" y="144" text-anchor="middle" font-size="10.8" font-weight="750" fill="#065f46">消除暴露偏差 · 效果逼近 RL</text>
+          <text x="682" y="174" text-anchor="middle" font-size="10" fill="#475569">代表：Google GKD · DeepSeek-V4 OPD</text>
+        </svg>
+      </div>
+
+      <div class="callout warn">
+        <strong>⚡ 实测有多猛？看看 DeepSeek-R1 论文里的著名对照实验：</strong><br/>
+        同样以 <code>Qwen2.5-32B</code> 为底座，直接对它跑大规模强化学习（RL）在 AIME 2024 数学竞赛拿到 <strong>47.0%</strong>；而直接把 671B 大老师 DeepSeek-R1 生成的约 80 万条带思维链样本<strong>序列级蒸馏</strong>进同一个底座，分数直接飙到 <strong>72.6%</strong>，且算力花销小得多！结论极其清晰：<strong>对小模型而言，先从强老师蒸馏推理模式，远比自己盲目摸索划算得多。</strong>
+      </div>
+
+      <!-- Section 5: Interactive Lab 2 -->
+      <h2 id="sec5"><span class="sec-no">05</span>🧪 浏览器实操：把“大老师常识”实时蒸馏进 740 参数 TinyLM！</h2>
+      <p>
+        下面运行的是 <strong>原汁原味的 Step 01 740 参数 TinyLM</strong>（2.89 KB，含 RoPE + 2 头因果注意力 + SiLU FFN + 精确解析反向传播）。请你亲手做一遍对比实验：
+      </p>
+      <ol>
+        <li>先选 <strong>「① 黑盒序列级蒸馏」</strong>，点击 <strong>▶ 开始蒸馏 140 步</strong>：观察 740 参数小学生成功学会 4/4 续写，但看下方柱状图——它把「鱼」推到了接近 <code>100%</code>，完全不知道「骨头」和「飞盘」的语义远近（与老师 KL ≈ <code>1.0+</code>）；</li>
+        <li>再切到 <strong>「② 软标签 Logit KD」</strong>，点击 <strong>▶ 开始蒸馏 140 步</strong>：同样的 740 个浮点数，不仅 4/4 续写全对，连大老师藏在尾部的 <strong>暗知识分布（如 <code>鱼 90% · 骨头 7% · 蝴蝶 3% · 飞盘 0%</code>）</strong> 也被精准复刻（KL 暴降到 <strong>&lt; 0.01</strong>）！</li>
+      </ol>
+
+      <div class="lab-box">
+        <div class="lab-header">
+          <div class="lab-title">🧪 交互感知 2：740 参数 TinyLM 蒸馏实验室（黑盒 SFT vs 软标签 Logit KD）</div>
+          <span class="lab-badge">复用 Step 01 740 参数引擎</span>
+        </div>
+
+        <div class="btn-row" id="kdModeBtns">
+          <button class="btn" data-mode="seq_kd">① 黑盒序列级蒸馏（只看大老师生成文本）</button>
+          <button class="btn active" data-mode="soft_kd">② 软标签 Logit KD（吸收大老师暗知识）</button>
+        </div>
+
+        <div class="slider-bar" id="softControls">
+          <label>温度 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.13889em;">T</span></span></span></span>：<input type="range" id="kdTemp" min="1.0" max="5.0" step="0.1" value="2.5" /> <code id="kdTempLbl">2.5</code></label>
+          <label>蒸馏权重 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi></mrow><annotation encoding="application/x-tex">\alpha</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span>：<input type="range" id="kdAlpha" min="0.1" max="1.0" step="0.05" value="0.85" /> <code id="kdAlphaLbl">0.85</code></label>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn primary" id="btnKdRun">▶ 开始蒸馏 140 步到 740 参数 TinyLM</button>
+          <button class="btn" id="btnKdStep">⏩ 走 10 步</button>
+          <button class="btn" id="btnKdReset">↺ 重置学生权重</button>
+        </div>
+
+        <div class="metrics-bar">
+          <div class="metric"><div class="metric-k">蒸馏步数</div><div class="metric-v" id="kdSteps">0</div></div>
+          <div class="metric"><div class="metric-k">全句交叉熵 (CE)</div><div class="metric-v" id="kdCe">—</div></div>
+          <div class="metric"><div class="metric-k">暗知识差距 (与老师 KL↓)</div><div class="metric-v" id="kdKl">—</div></div>
+          <div class="metric"><div class="metric-k">4 句关键宾语预测</div><div class="metric-v" id="kdMatch">—</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="btn-row" id="kdSentBtns" style="margin-bottom:8px;">
+            <span style="font-size:12px;font-weight:750;color:var(--text-3);">切换观察句子：</span>
+            <button class="btn active" data-sent="0">小猫 喜欢 吃 ___</button>
+            <button class="btn" data-sent="1">小狗 喜欢 吃 ___</button>
+            <button class="btn" data-sent="2">小猫 正在 追 ___</button>
+            <button class="btn" data-sent="3">小狗 正在 追 ___</button>
+          </div>
+          <div id="kdCompare"></div>
+        </div>
+
+        <div class="panel">
+          <div style="font-size:13px;font-weight:800;color:var(--text);">🚀 蒸馏后 740 参数 TinyLM 自回归续写验收：</div>
+          <div class="gen-grid" id="kdGen"></div>
+        </div>
+      </div>
+
+      <!-- Section 6 -->
+      <h2 id="sec6"><span class="sec-no">06</span>🔥 PyTorch / GPU 硬件账本与论文地图</h2>
+      <div class="callout concrete">
+        <div class="callout-title">💾 为什么 128k 词表下，全词表白盒 Logit 蒸馏会让 GPU 显存瞬间爆炸？</div>
+        <p style="margin-bottom:8px;">
+          回到我们在 Step 01 §06 算过的那笔词表账——现代大模型词表高达 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi><mo>=</mo><mn>128</mn><mo separator="true" lspace="0em" rspace="0em">,</mo><mn>000</mn></mrow><annotation encoding="application/x-tex">V = 128{,}000</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.22222em;">V</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">128</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">000</span></span></span></span>。假设一个微批量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi><mo>=</mo><mn>8</mn><mo separator="true">,</mo><mtext>  </mtext><mi>L</mi><mo>=</mo><mn>4096</mn></mrow><annotation encoding="application/x-tex">B = 8,\; L = 4096</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.05017em;">B</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord">8</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">4096</span></span></span></span>、使用 BF16（每数 2 字节）：
+        </p>
+        <div class="math-block"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>Teacher Logits 单个张量 </mtext><mo stretchy="false">(</mo><mn>8</mn><mo separator="true">,</mo><mtext> </mtext><mn>4096</mn><mo separator="true">,</mo><mtext> </mtext><mn>128000</mn><mo stretchy="false">)</mo><mo>=</mo><mn>8</mn><mo>×</mo><mn>4096</mn><mo>×</mo><mn>128000</mn><mo>×</mo><mn>2</mn><mtext> B</mtext><mo>≈</mo><mrow><mn mathvariant="bold">7.81</mn><mtext> GB</mtext></mrow></mrow><annotation encoding="application/x-tex">\text{Teacher Logits 单个张量 }(8,\,4096,\,128000) = 8 \times 4096 \times 128000 \times 2\text{ B} \approx \mathbf{7.81\text{ GB}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">Teacher Logits </span><span class="mord cjk_fallback">单个张量</span><span class="mord"> </span></span><span class="mopen">(</span><span class="mord">8</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">4096</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">128000</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">4096</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">128000</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord">2</span><span class="mord text"><span class="mord"> B</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord"><span class="mord mathbf">7.81</span><span class="mord text"><span class="mord"> GB</span></span></span></span></span></span></span></div>
+        <ul style="margin:0;padding-left:18px;">
+          <li style="margin-bottom:5px;">这还仅仅是老师的 1 份输出！加上学生的 logits、Softmax 概率与反向图，<strong>光算一个 KL 损失就要吃掉 20~30 GB 显存</strong>，且跨 GPU 搬运 7.8 GB 浮点数的带宽开销往往比小学生跑完一层 Attention 还慢！</li>
+          <li style="margin-bottom:5px;"><strong>GPU 工程三大破局手法：</strong>① <strong>Top-K 稀疏 Logit 蒸馏</strong>（只传老师概率最高的前 <code>K = 64</code> 个词与下标，单步显存从 <code>7.81 GB</code> 骤降到 <strong><code>12 MB</code>，压缩 667 倍！</strong>）；② <strong>Chunked Fused KL Kernel</strong>（沿序列维分块在片上算完 KL 立刻释放，绝不把整张 <code>(B, L, V)</code> 写回 HBM）；③ <strong>直接转序列级黑盒蒸馏</strong>（像 Google 蒸馏服务与 DeepSeek-R1，只存几 KB 的文本 + 思维链，彻底绕开词表壁垒与显存墙）。</li>
+          <li style="margin-bottom:0;"><strong>清醒记住蒸馏的边界：</strong>学生天花板通常受限于老师（会同步继承老师的偏见与幻觉），且许多闭源商业 API 的使用条款禁止未经授权拿输出去蒸馏竞品模型——这也是云厂商推出官方托管蒸馏服务（如 Google Cloud）的商业原因。</li>
+        </ul>
+      </div>
+
+      <div class="callout ok">
+        <strong>📚 本专题核验论文与官方资料直链：</strong><br/>
+        <span style="display:inline-block;margin-top:6px;">
+          <a class="paper-chip" href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener noreferrer">📄 Hinton et al. 2015: Knowledge Distillation (arXiv:1503.02531) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/1606.07947" target="_blank" rel="noopener noreferrer">📄 Kim &amp; Rush 2016: Sequence-Level KD (arXiv:1606.07947) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/2306.13649" target="_blank" rel="noopener noreferrer">📄 Google DeepMind GKD: On-Policy Distillation (arXiv:2306.13649) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/2408.00118" target="_blank" rel="noopener noreferrer">📄 Gemma 2: Logit Distillation 实践 (arXiv:2408.00118) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener noreferrer">📄 DeepSeek-R1: 思维链蒸馏 (arXiv:2501.12948) ↗</a>
+          <a class="paper-chip" href="https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/tuning/distillation" target="_blank" rel="noopener noreferrer">☁️ Google Cloud Gemini Distillation Service 文档 ↗</a>
+        </span>
+      </div>
+    </article>
+  </div>
+
+  <script>
+
+(() => {
+  const VOCAB = ["<BOS>", "<EOS>", "小猫", "小狗", "喜欢", "正在", "吃", "追", "鱼", "骨头", "蝴蝶", "飞盘"];
+  const W2I = Object.fromEntries(VOCAB.map((w, i) => [w, i]));
+  const V = VOCAB.length; // 12
+  const D = 8, H = 2, DH = 4, DFF = 16;
+
+  function softmax(arr, T = 1.0) {
+    let mx = -Infinity;
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i] / T;
+      if (v > mx) mx = v;
+    }
+    const exps = new Float64Array(arr.length);
+    let sum = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const e = Math.exp(arr[i] / T - mx);
+      exps[i] = e;
+      sum += e;
+    }
+    for (let i = 0; i < arr.length; i++) exps[i] /= sum;
+    return exps;
+  }
+
+  function klDiv(pTarget, pPred) {
+    let s = 0;
+    for (let i = 0; i < pTarget.length; i++) {
+      if (pTarget[i] > 1e-12) {
+        s += pTarget[i] * Math.log(pTarget[i] / Math.max(pPred[i], 1e-12));
+      }
+    }
+    return Math.max(0, s);
+  }
+
+  function entropy(p) {
+    let h = 0;
+    for (let i = 0; i < p.length; i++) {
+      if (p[i] > 1e-12) h -= p[i] * Math.log(p[i]);
+    }
+    return h;
+  }
+
+  // =========================================================================
+  // LAB 1: Temperature T & Dark Knowledge Explorer
+  // =========================================================================
+  const DEMO_WORDS = ["鱼", "虾(类比)", "猫粮(类比)", "骨头", "肉干(类比)", "蝴蝶", "飞盘", "<EOS>"];
+  const DEMO_LOGITS = [4.5, 3.6, 2.7, 0.8, 0.3, -0.5, -2.4, -3.2];
+  const DEMO_ROLES = [
+    "标准答案 (Top-1)",
+    "暗知识：同属水产猫食",
+    "暗知识：同属猫食",
+    "暗知识：虽是食物但偏狗",
+    "暗知识：肉类食物",
+    "微弱关联：猫爱追的对象",
+    "完全无关：狗玩具",
+    "语法不合法：句尾符"
+  ];
+
+  const tempSlider = document.getElementById('tempSlider');
+  const tempVal = document.getElementById('tempVal');
+  const tempBars = document.getElementById('tempBars');
+  const tempStats = document.getElementById('tempStats');
+
+  function renderTempLab() {
+    const T = parseFloat(tempSlider.value);
+    tempVal.textContent = 'T = ' + T.toFixed(1);
+    const probs = softmax(DEMO_LOGITS, T);
+    const Hval = entropy(probs);
+    const effN = Math.exp(Hval);
+    const tailMass = probs[1] + probs[2] + probs[3] + probs[4];
+
+    tempStats.innerHTML =
+      '当前分布信息熵 <strong>H(P_T) = ' + Hval.toFixed(3) + ' nats</strong>（等效候选词数 ≈ <strong>' + effN.toFixed(2) + '</strong>）｜'
+      + '「非标准答案但语义相关」的尾部暗知识概率总和：<strong>' + (tailMass * 100).toFixed(1) + '%</strong>';
+
+    let html = '';
+    for (let i = 0; i < DEMO_WORDS.length; i++) {
+      const pct = probs[i] * 100;
+      const barColor = i === 0 ? '#059669' : (i <= 2 ? '#2563eb' : (i <= 4 ? '#7c3aed' : '#94a3b8'));
+      html += '<div class="bar-row">'
+        + '<div class="bar-lbl"><strong>' + DEMO_WORDS[i] + '</strong><small>z=' + DEMO_LOGITS[i].toFixed(1) + '</small></div>'
+        + '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(pct, 0.6).toFixed(1) + '%;background:' + barColor + ';"></div></div>'
+        + '<div class="bar-pct">' + pct.toFixed(1) + '%</div>'
+        + '<div class="bar-role">' + DEMO_ROLES[i] + '</div>'
+        + '</div>';
+    }
+    tempBars.innerHTML = html;
+  }
+
+  tempSlider.addEventListener('input', renderTempLab);
+  renderTempLab();
+
+  // =========================================================================
+  // LAB 2: Real 740-Parameter Step 01 TinyLM Student Distilled from Teacher
+  // =========================================================================
+  const CORPUS_WORDS = [
+    ["<BOS>", "小猫", "喜欢", "吃", "鱼", "<EOS>"],
+    ["<BOS>", "小狗", "喜欢", "吃", "骨头", "<EOS>"],
+    ["<BOS>", "小猫", "正在", "追", "蝴蝶", "<EOS>"],
+    ["<BOS>", "小狗", "正在", "追", "飞盘", "<EOS>"],
+  ];
+  const CORPUS_IDS = CORPUS_WORDS.map(s => s.map(w => W2I[w]));
+
+  // Projected Teacher Logits (4 sentences x 5 positions x 12 vocab) carrying real Dark Knowledge
+  function buildTeacherLogits() {
+    const out = [];
+    for (let b = 0; b < 4; b++) {
+      const seq = CORPUS_IDS[b];
+      const sentLogits = [];
+      for (let t = 0; t < 5; t++) {
+        const z = new Float64Array(V).fill(-3.0);
+        z[seq[t + 1]] = 4.2;
+        if (t === 0) {
+          z[W2I["小猫"]] = 3.5; z[W2I["小狗"]] = 3.5;
+        } else if (t === 1) {
+          z[W2I["喜欢"]] = 3.5; z[W2I["正在"]] = 3.5;
+        } else if (t === 3) {
+          const subj = seq[1], verb = seq[3];
+          if (subj === W2I["小猫"] && verb === W2I["吃"]) {
+            z[W2I["鱼"]] = 4.2; z[W2I["骨头"]] = 1.6; z[W2I["蝴蝶"]] = 0.8; z[W2I["飞盘"]] = -2.5;
+          } else if (subj === W2I["小狗"] && verb === W2I["吃"]) {
+            z[W2I["骨头"]] = 4.2; z[W2I["鱼"]] = 1.6; z[W2I["飞盘"]] = 0.8; z[W2I["蝴蝶"]] = -2.5;
+          } else if (subj === W2I["小猫"] && verb === W2I["追"]) {
+            z[W2I["蝴蝶"]] = 4.2; z[W2I["飞盘"]] = 1.7; z[W2I["鱼"]] = 0.6; z[W2I["骨头"]] = -2.5;
+          } else {
+            z[W2I["飞盘"]] = 4.2; z[W2I["蝴蝶"]] = 1.7; z[W2I["骨头"]] = 0.6; z[W2I["鱼"]] = -2.5;
+          }
+        }
+        sentLogits.push(z);
+      }
+      out.push(sentLogits);
+    }
+    return out;
+  }
+  const TEACHER_LOGITS = buildTeacherLogits();
+
+  // Exact 740-param TinyLM (RoPE + 2-head Causal MHA + RMSNorm + SiLU FFN + LM Head + Exact Backprop)
+  const ROPE_COS = [], ROPE_SIN = [];
+  for (let pos = 0; pos < 8; pos++) {
+    const c = new Float64Array(DH / 2), s = new Float64Array(DH / 2);
+    for (let k = 0; k < DH / 2; k++) {
+      const ang = pos * Math.pow(10000, -2 * k / DH);
+      c[k] = Math.cos(ang); s[k] = Math.sin(ang);
+    }
+    ROPE_COS.push(c); ROPE_SIN.push(s);
+  }
+
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (1664525 * s + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+  function randn(rng, scale) {
+    const u1 = Math.max(1e-9, rng()), u2 = rng();
+    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2) * scale;
+  }
+
+  class TinyLM740 {
+    constructor(seed = 2) {
+      const rng = makeRng(seed);
+      const init = (n, sc) => { const a = new Float64Array(n); for (let i = 0; i < n; i++) a[i] = randn(rng, sc); return a; };
+      this.p = {
+        E:    init(V * D, 0.35),
+        Wq:   init(D * D, 0.35),
+        Wk:   init(D * D, 0.35),
+        Wv:   init(D * D, 0.35),
+        Wo:   init(D * D, 0.35),
+        W1:   init(D * DFF, 0.30),
+        b1:   new Float64Array(DFF),
+        W2:   init(DFF * D, 0.25),
+        b2:   new Float64Array(D),
+        Wout: init(D * V, 0.35),
+        bout: new Float64Array(V),
+      };
+      this.m = {}; this.v = {};
+      for (const k of Object.keys(this.p)) {
+        this.m[k] = new Float64Array(this.p[k].length);
+        this.v[k] = new Float64Array(this.p[k].length);
+      }
+      this.stepCount = 0;
+    }
+
+    paramCount() {
+      let n = 0;
+      for (const k of Object.keys(this.p)) n += this.p[k].length;
+      return n;
+    }
+
+    forward(ids) {
+      const L = ids.length;
+      const p = this.p;
+      const x0 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        const id = ids[t];
+        for (let i = 0; i < D; i++) x0[t * D + i] = p.E[id * D + i];
+      }
+
+      // RMSNorm 1
+      const n1 = new Float64Array(L * D), inv1 = new Float64Array(L);
+      for (let t = 0; t < L; t++) {
+        let ss = 0;
+        for (let i = 0; i < D; i++) { const v = x0[t * D + i]; ss += v * v; }
+        const inv = 1 / Math.sqrt(ss / D + 1e-5);
+        inv1[t] = inv;
+        for (let i = 0; i < D; i++) n1[t * D + i] = x0[t * D + i] * inv;
+      }
+
+      // Q, K, V projections: (L, D)
+      const matmul = (A, B, M, K, N) => {
+        const C = new Float64Array(M * N);
+        for (let i = 0; i < M; i++)
+          for (let k = 0; k < K; k++) {
+            const a = A[i * K + k];
+            for (let j = 0; j < N; j++) C[i * N + j] += a * B[k * N + j];
+          }
+        return C;
+      };
+      const Q0 = matmul(n1, p.Wq, L, D, D);
+      const K0 = matmul(n1, p.Wk, L, D, D);
+      const Vm = matmul(n1, p.Wv, L, D, D);
+
+      // Apply RoPE to Q0, K0 per head
+      const Q = new Float64Array(Q0), K = new Float64Array(K0);
+      for (let t = 0; t < L; t++) {
+        for (let h = 0; h < H; h++) {
+          const base = t * D + h * DH;
+          for (let k = 0; k < DH / 2; k++) {
+            const c = ROPE_COS[t][k], s = ROPE_SIN[t][k];
+            const q0 = Q0[base + 2 * k], q1 = Q0[base + 2 * k + 1];
+            Q[base + 2 * k]     = q0 * c - q1 * s;
+            Q[base + 2 * k + 1] = q0 * s + q1 * c;
+            const k0 = K0[base + 2 * k], k1 = K0[base + 2 * k + 1];
+            K[base + 2 * k]     = k0 * c - k1 * s;
+            K[base + 2 * k + 1] = k0 * s + k1 * c;
+          }
+        }
+      }
+
+      // Causal MHA
+      const attn = [];
+      const ctx = new Float64Array(L * D);
+      const scale = 1 / Math.sqrt(DH);
+      for (let h = 0; h < H; h++) {
+        const Ah = new Float64Array(L * L);
+        for (let t = 0; t < L; t++) {
+          const scores = new Float64Array(t + 1);
+          let mx = -Infinity;
+          for (let s = 0; s <= t; s++) {
+            let dot = 0;
+            for (let j = 0; j < DH; j++) dot += Q[t * D + h * DH + j] * K[s * D + h * DH + j];
+            const sc = dot * scale;
+            scores[s] = sc;
+            if (sc > mx) mx = sc;
+          }
+          let sum = 0;
+          for (let s = 0; s <= t; s++) { scores[s] = Math.exp(scores[s] - mx); sum += scores[s]; }
+          for (let s = 0; s <= t; s++) {
+            const w = scores[s] / sum;
+            Ah[t * L + s] = w;
+            for (let j = 0; j < DH; j++) ctx[t * D + h * DH + j] += w * Vm[s * D + h * DH + j];
+          }
+        }
+        attn.push(Ah);
+      }
+
+      // Output projection + Residual #1
+      const O = matmul(ctx, p.Wo, L, D, D);
+      const x1 = new Float64Array(L * D);
+      for (let i = 0; i < L * D; i++) x1[i] = x0[i] + O[i];
+
+      // RMSNorm 2
+      const n2 = new Float64Array(L * D), inv2 = new Float64Array(L);
+      for (let t = 0; t < L; t++) {
+        let ss = 0;
+        for (let i = 0; i < D; i++) { const v = x1[t * D + i]; ss += v * v; }
+        const inv = 1 / Math.sqrt(ss / D + 1e-5);
+        inv2[t] = inv;
+        for (let i = 0; i < D; i++) n2[t * D + i] = x1[t * D + i] * inv;
+      }
+
+      // FFN: n2 @ W1 + b1 -> SiLU -> @ W2 + b2
+      const hPre = matmul(n2, p.W1, L, D, DFF);
+      const hAct = new Float64Array(L * DFF);
+      for (let t = 0; t < L; t++) {
+        for (let j = 0; j < DFF; j++) {
+          const z = hPre[t * DFF + j] + p.b1[j];
+          hPre[t * DFF + j] = z;
+          hAct[t * DFF + j] = z / (1 + Math.exp(-z));
+        }
+      }
+      const Fout = matmul(hAct, p.W2, L, DFF, D);
+      const x2 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let i = 0; i < D; i++) {
+          x2[t * D + i] = x1[t * D + i] + Fout[t * D + i] + p.b2[i];
+        }
+      }
+
+      // LM Head -> Logits (L, V)
+      const logits = matmul(x2, p.Wout, L, D, V);
+      const probs = [];
+      for (let t = 0; t < L; t++) {
+        const row = new Float64Array(V);
+        for (let v = 0; v < V; v++) {
+          logits[t * V + v] += p.bout[v];
+          row[v] = logits[t * V + v];
+        }
+        probs.push(softmax(row, 1.0));
+      }
+
+      return { ids, L, x0, n1, inv1, Q, K, Vm, attn, ctx, x1, n2, inv2, hPre, hAct, x2, logits, probs };
+    }
+
+    backward(cache, targets, teacherSentLogits, grads, weight, mode, T, alpha) {
+      const { ids, L, x0, n1, inv1, Q, K, Vm, attn, ctx, x1, n2, inv2, hPre, hAct, x2, logits, probs } = cache;
+      const p = this.p;
+      const dlogits = new Float64Array(L * V);
+      let ceLoss = 0;
+
+      for (let t = 0; t < L; t++) {
+        const yt = targets[t];
+        const pt = probs[t];
+        ceLoss -= Math.log(Math.max(pt[yt], 1e-12)) / L;
+
+        if (mode === 'seq_kd') {
+          for (let v = 0; v < V; v++) {
+            dlogits[t * V + v] = (pt[v] - (v === yt ? 1 : 0)) * (weight / L);
+          }
+        } else {
+          // Fused gradient of: alpha * T^2 * KL(softmax(z_T/T) || softmax(z_S/T)) + (1 - alpha) * CE
+          const zS = logits.subarray(t * V, (t + 1) * V);
+          const pST = softmax(zS, T);
+          const pTT = softmax(teacherSentLogits[t], T);
+          for (let v = 0; v < V; v++) {
+            const gKd = T * (pST[v] - pTT[v]);
+            const gCe = pt[v] - (v === yt ? 1 : 0);
+            dlogits[t * V + v] = (alpha * gKd + (1 - alpha) * gCe) * (weight / L);
+          }
+        }
+      }
+
+      // LM Head backward
+      const dx2 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let v = 0; v < V; v++) {
+          const g = dlogits[t * V + v];
+          grads.bout[v] += g;
+          for (let i = 0; i < D; i++) {
+            grads.Wout[i * V + v] += x2[t * D + i] * g;
+            dx2[t * D + i] += g * p.Wout[i * V + v];
+          }
+        }
+      }
+
+      // Residual #2 + FFN W2, b2 backward
+      const dx1 = new Float64Array(dx2);
+      const dhAct = new Float64Array(L * DFF);
+      for (let t = 0; t < L; t++) {
+        for (let i = 0; i < D; i++) {
+          const g = dx2[t * D + i];
+          grads.b2[i] += g;
+          for (let j = 0; j < DFF; j++) {
+            grads.W2[j * D + i] += hAct[t * DFF + j] * g;
+            dhAct[t * DFF + j] += g * p.W2[j * D + i];
+          }
+        }
+      }
+
+      // SiLU + W1, b1 backward
+      const dn2 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let j = 0; j < DFF; j++) {
+          const z = hPre[t * DFF + j];
+          const sig = 1 / (1 + Math.exp(-z));
+          const g = dhAct[t * DFF + j] * sig * (1 + z * (1 - sig));
+          grads.b1[j] += g;
+          for (let i = 0; i < D; i++) {
+            grads.W1[i * DFF + j] += n2[t * D + i] * g;
+            dn2[t * D + i] += g * p.W1[i * DFF + j];
+          }
+        }
+      }
+
+      // RMSNorm 2 backward -> add into dx1
+      for (let t = 0; t < L; t++) {
+        const inv = inv2[t];
+        let dot = 0;
+        for (let i = 0; i < D; i++) dot += dn2[t * D + i] * x1[t * D + i];
+        const coeff = (inv * inv * inv / D) * dot;
+        for (let i = 0; i < D; i++) dx1[t * D + i] += dn2[t * D + i] * inv - x1[t * D + i] * coeff;
+      }
+
+      // Residual #1 + Wo backward
+      const dx0 = new Float64Array(dx1);
+      const dctx = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let i = 0; i < D; i++) {
+          const g = dx1[t * D + i];
+          for (let j = 0; j < D; j++) {
+            grads.Wo[j * D + i] += ctx[t * D + j] * g;
+            dctx[t * D + j] += g * p.Wo[j * D + i];
+          }
+        }
+      }
+
+      // Causal MHA backward
+      const dQ = new Float64Array(L * D), dK = new Float64Array(L * D), dV = new Float64Array(L * D);
+      const scale = 1 / Math.sqrt(DH);
+      for (let h = 0; h < H; h++) {
+        const Ah = attn[h];
+        for (let t = 0; t < L; t++) {
+          const dA = new Float64Array(t + 1);
+          let dotAA = 0;
+          for (let s = 0; s <= t; s++) {
+            const w = Ah[t * L + s];
+            let g = 0;
+            for (let j = 0; j < DH; j++) {
+              g += dctx[t * D + h * DH + j] * Vm[s * D + h * DH + j];
+              dV[s * D + h * DH + j] += w * dctx[t * D + h * DH + j];
+            }
+            dA[s] = g;
+            dotAA += w * g;
+          }
+          for (let s = 0; s <= t; s++) {
+            const dsc = Ah[t * L + s] * (dA[s] - dotAA) * scale;
+            for (let j = 0; j < DH; j++) {
+              dQ[t * D + h * DH + j] += dsc * K[s * D + h * DH + j];
+              dK[s * D + h * DH + j] += dsc * Q[t * D + h * DH + j];
+            }
+          }
+        }
+      }
+
+      // Inverse RoPE rotation on dQ, dK
+      const dQ0 = new Float64Array(L * D), dK0 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let h = 0; h < H; h++) {
+          const base = t * D + h * DH;
+          for (let k = 0; k < DH / 2; k++) {
+            const c = ROPE_COS[t][k], s = ROPE_SIN[t][k];
+            const gq0 = dQ[base + 2 * k], gq1 = dQ[base + 2 * k + 1];
+            dQ0[base + 2 * k]     =  gq0 * c + gq1 * s;
+            dQ0[base + 2 * k + 1] = -gq0 * s + gq1 * c;
+            const gk0 = dK[base + 2 * k], gk1 = dK[base + 2 * k + 1];
+            dK0[base + 2 * k]     =  gk0 * c + gk1 * s;
+            dK0[base + 2 * k + 1] = -gk0 * s + gk1 * c;
+          }
+        }
+      }
+
+      // Wq, Wk, Wv backward -> dn1
+      const dn1 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let i = 0; i < D; i++) {
+          const x = n1[t * D + i];
+          for (let j = 0; j < D; j++) {
+            const gq = dQ0[t * D + j], gk = dK0[t * D + j], gv = dV[t * D + j];
+            grads.Wq[i * D + j] += x * gq;
+            grads.Wk[i * D + j] += x * gk;
+            grads.Wv[i * D + j] += x * gv;
+            dn1[t * D + i] += gq * p.Wq[i * D + j] + gk * p.Wk[i * D + j] + gv * p.Wv[i * D + j];
+          }
+        }
+      }
+
+      // RMSNorm 1 backward -> add into dx0
+      for (let t = 0; t < L; t++) {
+        const inv = inv1[t];
+        let dot = 0;
+        for (let i = 0; i < D; i++) dot += dn1[t * D + i] * x0[t * D + i];
+        const coeff = (inv * inv * inv / D) * dot;
+        for (let i = 0; i < D; i++) dx0[t * D + i] += dn1[t * D + i] * inv - x0[t * D + i] * coeff;
+      }
+
+      // Embedding backward
+      for (let t = 0; t < L; t++) {
+        const id = ids[t];
+        for (let i = 0; i < D; i++) grads.E[id * D + i] += dx0[t * D + i];
+      }
+      return ceLoss;
+    }
+
+    trainStep(mode, T, alpha, lr = 0.05) {
+      const grads = {};
+      for (const k of Object.keys(this.p)) grads[k] = new Float64Array(this.p[k].length);
+      let totalCe = 0;
+      for (let b = 0; b < 4; b++) {
+        const seq = CORPUS_IDS[b];
+        const cache = this.forward(seq.slice(0, 5));
+        totalCe += this.backward(cache, seq.slice(1, 6), TEACHER_LOGITS[b], grads, 0.25, mode, T, alpha) * 0.25;
+      }
+      this.stepCount++;
+      const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+      const c1 = 1 - Math.pow(b1, this.stepCount), c2 = 1 - Math.pow(b2, this.stepCount);
+      for (const k of Object.keys(this.p)) {
+        const par = this.p[k], g = grads[k], mk = this.m[k], vk = this.v[k];
+        for (let i = 0; i < par.length; i++) {
+          mk[i] = b1 * mk[i] + (1 - b1) * g[i];
+          vk[i] = b2 * vk[i] + (1 - b2) * g[i] * g[i];
+          par[i] -= lr * (mk[i] / c1) / (Math.sqrt(vk[i] / c2) + eps);
+        }
+      }
+      return totalCe;
+    }
+
+    generate(promptWords) {
+      const seq = promptWords.map(w => W2I[w]);
+      while (seq.length < 6) {
+        const cache = this.forward(seq);
+        const lastP = cache.probs[cache.probs.length - 1];
+        let best = 0;
+        for (let v = 1; v < V; v++) if (lastP[v] > lastP[best]) best = v;
+        seq.push(best);
+        if (best === W2I["<EOS>"]) break;
+      }
+      return seq.map(id => VOCAB[id]);
+    }
+  }
+
+  let student = new TinyLM740(2);
+  let kdMode = 'soft_kd'; // 'seq_kd' or 'soft_kd'
+  let kdT = 2.5;
+  let kdAlpha = 0.85;
+  let inspectSent = 0;
+  let animId = null;
+
+  const kdStepsEl = document.getElementById('kdSteps');
+  const kdCeEl = document.getElementById('kdCe');
+  const kdKlEl = document.getElementById('kdKl');
+  const kdMatchEl = document.getElementById('kdMatch');
+  const kdCompareEl = document.getElementById('kdCompare');
+  const kdGenEl = document.getElementById('kdGen');
+  const kdTempSlider = document.getElementById('kdTemp');
+  const kdAlphaSlider = document.getElementById('kdAlpha');
+  const kdTempLbl = document.getElementById('kdTempLbl');
+  const kdAlphaLbl = document.getElementById('kdAlphaLbl');
+  const softControls = document.getElementById('softControls');
+
+  function renderDistillLab() {
+    kdTempLbl.textContent = kdT.toFixed(1);
+    kdAlphaLbl.textContent = kdAlpha.toFixed(2);
+    softControls.style.opacity = kdMode === 'soft_kd' ? '1' : '0.45';
+    softControls.style.pointerEvents = kdMode === 'soft_kd' ? 'auto' : 'none';
+
+    let totalCe = 0, totalKlObj = 0, correctPos3 = 0;
+    const caches = [];
+    for (let b = 0; b < 4; b++) {
+      const seq = CORPUS_IDS[b];
+      const c = student.forward(seq.slice(0, 5));
+      caches.push(c);
+      for (let t = 0; t < 5; t++) {
+        totalCe -= Math.log(Math.max(c.probs[t][seq[t + 1]], 1e-12)) / 20;
+      }
+      const tP = softmax(TEACHER_LOGITS[b][3], 1.0);
+      totalKlObj += klDiv(tP, c.probs[3]) / 4;
+      let best = 0;
+      for (let v = 1; v < V; v++) if (c.probs[3][v] > c.probs[3][best]) best = v;
+      if (best === seq[4]) correctPos3++;
+    }
+
+    kdStepsEl.textContent = String(student.stepCount);
+    kdCeEl.textContent = totalCe.toFixed(4);
+    kdKlEl.textContent = totalKlObj.toFixed(4);
+    kdKlEl.className = 'metric-v ' + (totalKlObj < 0.05 ? 'good' : (totalKlObj > 0.5 ? 'bad' : ''));
+    kdMatchEl.textContent = correctPos3 + '/4';
+    kdMatchEl.className = 'metric-v ' + (correctPos3 === 4 ? 'good' : 'bad');
+
+    // Side-by-side Teacher vs 740-param Student distribution at pos 3 for selected sentence
+    const focusWords = ["鱼", "骨头", "蝴蝶", "飞盘"];
+    const tProb = softmax(TEACHER_LOGITS[inspectSent][3], 1.0);
+    const sProb = caches[inspectSent].probs[3];
+    const promptTxt = CORPUS_WORDS[inspectSent].slice(1, 4).join(' ');
+
+    let cmpHtml = '<div style="font-size:13px;font-weight:750;margin-bottom:8px;color:var(--text);">'
+      + '对照前文：<code>' + promptTxt + ' ___</code>（绿条 = 大老师投影分布，蓝条 = 740 参数 TinyLM 学生分布）</div>';
+    for (const w of focusWords) {
+      const id = W2I[w];
+      const tp = tProb[id] * 100;
+      const sp = sProb[id] * 100;
+      cmpHtml += '<div class="cmp-row">'
+        + '<div class="cmp-w">' + w + '</div>'
+        + '<div class="cmp-bars">'
+        +   '<div class="cmp-line"><span class="cmp-tag t">老师</span><div class="bar-track sm"><div class="bar-fill" style="width:' + Math.max(tp, 0.5).toFixed(1) + '%;background:#059669;"></div></div><span class="cmp-num">' + tp.toFixed(1) + '%</span></div>'
+        +   '<div class="cmp-line"><span class="cmp-tag s">学生</span><div class="bar-track sm"><div class="bar-fill" style="width:' + Math.max(sp, 0.5).toFixed(1) + '%;background:#2563eb;"></div></div><span class="cmp-num">' + sp.toFixed(1) + '%</span></div>'
+        + '</div>'
+        + '</div>';
+    }
+    kdCompareEl.innerHTML = cmpHtml;
+
+    // Autoregressive generation verification across all 4 prompts
+    const prompts = [
+      ["<BOS>", "小猫", "喜欢"],
+      ["<BOS>", "小狗", "喜欢"],
+      ["<BOS>", "小猫", "正在"],
+      ["<BOS>", "小狗", "正在"],
+    ];
+    kdGenEl.innerHTML = prompts.map((pr, idx) => {
+      const gen = student.generate(pr);
+      const target = CORPUS_WORDS[idx].join(' ');
+      const ok = gen.join(' ') === target;
+      return '<div class="gen-item"><code>' + pr.join(' ') + '</code> → <strong>' + gen.join(' ') + '</strong> '
+        + (ok ? '<span class="ok-pill">✓ 学会</span>' : '<span class="err-pill">学习中</span>') + '</div>';
+    }).join('');
+  }
+
+  function stopAnim() {
+    if (animId !== null) { cancelAnimationFrame(animId); animId = null; }
+  }
+
+  document.getElementById('kdModeBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-mode]');
+    if (!b) return;
+    stopAnim();
+    kdMode = b.dataset.mode;
+    document.querySelectorAll('#kdModeBtns .btn').forEach(x => x.classList.toggle('active', x === b));
+    student = new TinyLM740(2);
+    renderDistillLab();
+  });
+
+  document.getElementById('kdSentBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-sent]');
+    if (!b) return;
+    inspectSent = Number(b.dataset.sent);
+    document.querySelectorAll('#kdSentBtns .btn').forEach(x => x.classList.toggle('active', x === b));
+    renderDistillLab();
+  });
+
+  kdTempSlider.addEventListener('input', () => { kdT = parseFloat(kdTempSlider.value); renderDistillLab(); });
+  kdAlphaSlider.addEventListener('input', () => { kdAlpha = parseFloat(kdAlphaSlider.value); renderDistillLab(); });
+
+  document.getElementById('btnKdRun').addEventListener('click', () => {
+    stopAnim();
+    if (student.stepCount >= 140) student = new TinyLM740(2);
+    let rem = 140;
+    const tick = () => {
+      const n = Math.min(4, rem);
+      for (let i = 0; i < n; i++) student.trainStep(kdMode, kdT, kdAlpha, 0.05);
+      rem -= n;
+      renderDistillLab();
+      if (rem > 0) animId = requestAnimationFrame(tick);
+      else animId = null;
+    };
+    animId = requestAnimationFrame(tick);
+  });
+
+  document.getElementById('btnKdStep').addEventListener('click', () => {
+    stopAnim();
+    for (let i = 0; i < 10; i++) student.trainStep(kdMode, kdT, kdAlpha, 0.05);
+    renderDistillLab();
+  });
+
+  document.getElementById('btnKdReset').addEventListener('click', () => {
+    stopAnim();
+    student = new TinyLM740(2);
+    renderDistillLab();
+  });
+
+  renderDistillLab();
+})();
+
+  </script>
+</body>
+</html>

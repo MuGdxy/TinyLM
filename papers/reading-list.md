@@ -40,6 +40,20 @@
 
 ---
 
+## 挂接在 EXTRA 专题（模型蒸馏 / Model Distillation）之后
+
+学完 `extra-distillation`，你已经理解温度 $T$ 与暗知识（Dark Knowledge）、黑盒序列级蒸馏与白盒 Logit 蒸馏的区别、在策略蒸馏（OPD/GKD）以及 128k 词表下的 GPU 显存账本。以下 5 篇论文构成蒸馏方向的完整主干：
+
+| 论文 / 官方资料 | 年份 | 一句话核心问题 | 原文链接 |
+|---|---|---|---|
+| **Distilling the Knowledge in a Neural Network** (Hinton, Vinyals, Dean) | 2015 | 知识蒸馏开山之作：提出温度 $T$、软标签「暗知识」与 $T^2 \cdot D_{\text{KL}}$ 损失 | [arXiv:1503.02531](https://arxiv.org/abs/1503.02531) |
+| **Sequence-Level Knowledge Distillation** (Kim & Rush) | 2016 | 序列级黑盒蒸馏奠基作：只用老师生成的完整序列训练学生，打破跨词表壁垒 | [arXiv:1606.07947](https://arxiv.org/abs/1606.07947) |
+| **On-Policy Distillation of Language Models (GKD)** (Google DeepMind) | 2024 | 提出在策略蒸馏：让学生自己先生成、老师在学生轨迹上逐词纠偏，消除暴露偏差 | [arXiv:2306.13649](https://arxiv.org/abs/2306.13649) |
+| **Gemma 2: Improving Open Language Models** | 2024 | 现代开源小模型白盒 Logit 蒸馏典范：用大老师软分布训出越级表现的 2B / 9B 小模型 | [arXiv:2408.00118](https://arxiv.org/abs/2408.00118) |
+| **DeepSeek-R1**（第 3 章蒸馏实验） | 2025 | 80 万条 671B 思维链序列级蒸馏进 Qwen2.5-32B，AIME 2024 从直跑 RL 的 47.0% 跃升至 72.6% | [arXiv:2501.12948](https://arxiv.org/abs/2501.12948) |
+
+---
+
 ## 从 TinyLM 放大到前沿：DeepSeek 核心演进线
 
 当你问“把 TinyLM 放大 10 亿倍到千亿/万亿参数、百万上下文时会撞上什么物理墙？”——下面这条线就是最干净的现代大模型工程答案：
