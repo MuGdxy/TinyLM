@@ -715,6 +715,21 @@ c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v0 v585 h43z"/></svg></span></span></
       </div>
 
       <div class="callout ok">
+        <div class="callout-title">⚖️ 小语料为何要靠 Regex 限制死 vs 万亿大语料放开整句（＋ 直接加载开源预训练 Tokenizer！）</div>
+        <ul style="margin:6px 0 0;padding-left:20px;">
+          <li style="margin-bottom:6px;">
+            <strong>教学小语料太少 → 只能靠 Regex 划死边界保底：</strong>在只有几句到几十句的微型语料里，统计样本太稀疏——如果不把汉字隔开，BPE 极易把 <code>"吃"</code> 与 <code>"鱼/骨"</code> 碰巧共享的 UTF-8 首字节 <code>0xE9</code> 跨字粘成半截脏 token，或把整半句话粘成死词条；因此在小语料训练时，用单字隔离正则（如 Step 03 默认的 <code>[\u4e00-\u9fff]</code>）能稳稳提高切分效率并杜绝乱码。
+          </li>
+          <li style="margin-bottom:6px;">
+            <strong>真实万亿大语料 → 并不需要按单字隔死，整句交给 BPE 统计最合理：</strong>GPT-4、Llama 3、Qwen 2.5、DeepSeek-V3 等大厂语料足够庞大，每个常用汉字内部 3 字节的共现频次远高于跨字偶发字节，因此它们的正则（如 <code>[^\r\n\p{L}\p{N}]?\p{L}+</code>）直接把连续中文放进同一个切块，让 BPE 自动学出 <code>['小狗', '喜欢吃', '骨头', '蝴蝶', '太阳']</code> 等自然多字词，压缩率远高于单字切分！
+          </li>
+          <li style="margin-bottom:0;">
+            <strong>实战直接复用大厂开源预训练 Tokenizer（一行代码即用）：</strong>真实项目通常不必从零训分词器，直接用 <code>Tokenizer.from_pretrained("Qwen/Qwen2.5-0.5B")</code> 即可下载海量语料训好的 <code>tokenizer.json</code>。本仓库 <strong>Step 03</strong> 已内置一键对比命令：<code>uv run python 03-end-to-end-lm/e2e_tinylm.py demo --pretrained-tokenizer Qwen/Qwen2.5-0.5B</code>，既能直观看到整词切分效果，也能亲眼对比 15 万大词表带来的词表矩阵参数膨胀（<a href="../03-end-to-end-lm/index.html">前往 Step 03 体验 →</a>）！
+          </li>
+        </ul>
+      </div>
+
+      <div class="callout ok">
         <strong>🔗 端到端闭环打通！</strong><br/>
         把本章手写的 <code>ByteLevelBPETokenizer.encode(text)</code>（或工业库 <code>hf_tokenizer_demo.py</code>）接到 <strong>Step 01（TinyLM）</strong> 的 <code>Embedding</code> 入口，再把模型预测出的 Token ID 交给 <code>decode(ids)</code>——你现在已经从头到尾亲手摸透了一台现代大语言模型从<strong>原始字符串 → 字节 → 子词 Token → 向量 → RoPE + 多头注意力 + FFN → 交叉熵训练 → 自回归解码还原文字</strong>的完整闭环！<br/>
         <span style="display:inline-block;margin-top:8px;">
