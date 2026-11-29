@@ -425,6 +425,50 @@
         </div>
       </div>
 
+      <div class="callout concrete">
+        <div class="callout-title">🔍 逐段拆解第 79 行正则：它不是“剔除删除”字符，而是竖起 4 道「防跨界合并围墙」！</div>
+        <p style="margin-bottom:8px;">
+          注意第 80 行的 <code>behavior="isolated"</code>：<strong>这个正则不会删除任何一个字符</strong>（哪怕空格也 100% 无损保留）！它做的是把原文先按类别切成独立小块，<strong>真正“剔除（禁止）”的是 BPE 跨过切块边界乱粘字符</strong>。4 条用 <code>|</code> 分隔的分支分工如下：
+        </p>
+        <div class="table-wrap" style="margin:8px 0;">
+          <table>
+            <thead>
+              <tr><th>正则分支</th><th>匹配什么？</th><th>禁止什么跨界脏合并？</th><th>切块例子</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>[\u4e00-\u9fff]</code></td>
+                <td>单个常用汉字（Unicode CJK 区间）</td>
+                <td>禁止跨汉字合并——允许 BPE 把单字 3 个 UTF-8 字节合成 1 个完整汉字，但<strong>严禁把「吃」和「鱼/骨」的首字节 <code>0xE9</code> 跨字粘成半截乱码 token</strong>！</td>
+                <td><code>"小猫吃鱼"</code> → <code>["小", "猫", "吃", "鱼"]</code></td>
+              </tr>
+              <tr>
+                <td><code> ?[A-Za-z]+</code></td>
+                <td>可选的 1 个前导空格 + 连续英文字母</td>
+                <td>让英文单词吸收前面 1 个空格（GPT-2/4/Llama 标配），同时<strong>把相邻英文词隔开</strong>，防止 <code>"runs on"</code> 跨词粘死或单词粘上末尾标点！</td>
+                <td><code>"TinyLM runs on GPU"</code> → <code>["TinyLM", " runs", " on", " GPU"]</code></td>
+              </tr>
+              <tr>
+                <td><code>\d</code></td>
+                <td>单个阿拉伯数字 <code>0–9</code></td>
+                <td><strong>单数字独立切分</strong>（DeepSeek / Qwen 2.5 算术标配），防止 <code>"2026"</code> 被切成 <code>["202", "6"]</code> 破坏竖式数位对齐！</td>
+                <td><code>"2026"</code> → <code>["2", "0", "2", "6"]</code></td>
+              </tr>
+              <tr>
+                <td><code>[^\s\u4e00-\u9fffA-Za-z\d]+</code></td>
+                <td>非空白、非汉字、非字母、非数字的连续符号（主要是标点与 Emoji）</td>
+                <td><strong>把标点与它前面的词彻底隔离</strong>（复习 Step 02），防止 <code>dog.</code>、<code>dog!</code>、<code>dog?</code> 裂成 3 个重复词条浪费词表！</td>
+                <td><code>"GPU!!"</code> → <code>["GPU", "!!"]</code>；<code>"鱼。"</code> → <code>["鱼", "。"]</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-bottom:0;">
+          <strong>综合一眼看穿：</strong>输入中英数混合句 <code>"TinyLM 2026年跑在GPU上！"</code>，经过这行 <code>Split(..., behavior="isolated")</code> 后立刻变成 12 个干净的隔离房间：<br />
+          <code>["TinyLM", " ", "2", "0", "2", "6", "年", "跑", "在", "GPU", "上", "！"]</code> —— 所有字符一个没丢，随后 BPE 只在每个房间内部合并字节！
+        </p>
+      </div>
+
       <div class="callout warn">
         <div class="callout-title">🔥 真实踩坑实录：如果偷懒删掉第 78–81 行预分词正则，推理会立刻撞上什么 Bug？</div>
         <p style="margin-bottom:8px;">
