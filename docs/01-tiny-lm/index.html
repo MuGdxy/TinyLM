@@ -532,6 +532,7 @@
       <div class="toc-title">从具体到抽象 · 9 步路线</div>
       <ul class="toc-list" id="tocList">
         <li><a href="#sec0">0. 玩具宇宙：只有 12 个词的 TinyLM</a></li>
+        <li><a href="#sec0-story" style="padding-left:14px;font-size:12px;color:var(--text-3);">↳ 7 个问题从零发明大模型</a></li>
         <li><a href="#sec1">1. 词表与分词：文字变整数</a></li>
         <li><a href="#sec2">2. 词嵌入与位置编码</a></li>
         <li><a href="#sec3">3. 单头注意力：Q / K / V 在干嘛？</a></li>
@@ -621,6 +622,48 @@
         <p>
           对于这 12 个词、4 句话的小任务，把每个词表示成 <strong>8 维向量</strong>（2 个头 × 每头 4 维）是在表达余量与优化稳定性之间权衡后的舒适选择，既不会因维度太窄而卡死，又足够小到肉眼可读。先不用在第一课深究具体数字——如果你想看“为什么 4 维就够、2 维开始撞墙、12 维为何要调学习率”的数学细节与实测对照，可随时点开选读笔记：<a class="paper-chip" href="hidden-dim.html">📐 延伸阅读：隐层维度 d 带来的影响与实测 →</a>
         </p>
+      </div>
+
+      <h3 id="sec0-story">🧭 两分钟「从零发明一遍」大模型：7 个问题推导出全部组件</h3>
+      <p>
+        在看任何架构图和公式之前，不妨先忘掉所有专业名词，像第一次发明语言模型的人一样，顺着<strong>7 个自然不过的问题</strong>走一遍——你会发现，Transformer 里的每一个零件都不是天外飞仙，而是<strong>顺理成章、不得不加的</strong>：
+      </p>
+
+      <div style="display:flex;flex-direction:column;gap:10px;margin:14px 0 22px;">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:10px;padding:11px 15px;">
+          <div style="font-weight:800;font-size:14.2px;color:#1e3a8a;margin-bottom:4px;">① 孤立的词怎么用数学表示？ → <a href="#sec2">词向量（Embedding）</a></div>
+          <p style="margin:0;font-size:13.6px;line-height:1.68;color:#334155;">先从一个孤立的词聊起：计算机不认汉字，我们就<strong>假设用 8 个浮点数来编码一个词的含义</strong>。现在我们还完全不知道这 8 个数具体该填什么——没关系，先随机初始化，留给最后靠数据学出来。</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #7c3aed;border-radius:10px;padding:11px 15px;">
+          <div style="font-weight:800;font-size:14.2px;color:#5b21b6;margin-bottom:4px;">② 词不是孤立的，连词成句就有关系，怎么刻画？ → <a href="#sec3">不对称关系空间 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><mi mathvariant="normal">/</mi><mi>K</mi></mrow><annotation encoding="application/x-tex">Q / K</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">Q</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.07153em;">K</span></span></span></span> 与携带信息 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi></mrow><annotation encoding="application/x-tex">V</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.22222em;">V</span></span></span></span></a></div>
+          <p style="margin:0;font-size:13.6px;line-height:1.68;color:#334155;">「猫吃鱼」和「鱼吃猫」显然不是等价关系，语言里词与词的依赖大概率是<strong>单向、不对称</strong>的。于是我们引入 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">Q(x_t)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">Q</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span> 与 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mi>s</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">K(x_s)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.07153em;">K</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span> 构造一个<strong>关系空间</strong>，希望联系越紧密的词内积越大（一种相关性/距离度量）。但光找到最关心的词还不够，还要拿走它携带的信息——这份信息未必完全等于原始词向量，所以再引入一个被查后递出的干货向量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mi>s</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">V(x_s)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.22222em;">V</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>。</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #0ea5e9;border-radius:10px;padding:11px 15px;">
+          <div style="font-weight:800;font-size:14.2px;color:#0369a1;margin-bottom:4px;">③ 怎么用矩阵乘法表达「按行查表把信息挑出来」？ → <a href="#sec3">矩阵查表 Trick（Hardmax → Softmax）</a></div>
+          <p style="margin:0;font-size:13.6px;line-height:1.68;color:#334155;">在表格 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi></mrow><annotation encoding="application/x-tex">V</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.22222em;">V</span></span></span></span> 左边乘上一个独热行向量 <code>[0, 1, 0, …]</code>（<strong>Hardmax</strong>），就能原封不动挑出第 1 行的向量！为了让这个“挑行开关”可求导、也能按比例综合多个词，只需把非 0 即 1 的 Hardmax 软化成每行之和为 1 的 <strong>Softmax</strong>。</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #8b5cf6;border-radius:10px;padding:11px 15px;">
+          <div style="font-weight:800;font-size:14.2px;color:#5b21b6;margin-bottom:4px;">④ 一个词往往要同时关心多个不同维度的词？ → <a href="#sec4">多头注意力（Multi-Head）</a></div>
+          <p style="margin:0;font-size:13.6px;line-height:1.68;color:#334155;">单靠两两配对往往不够——例如「猫吃鱼」里，「吃」（动作维度）和「鱼」（被吃对象维度）都至关重要、缺一不可。解决办法极其直接：<strong>多查几张表就行了</strong>！多准备几组独立的 Hard/Softmax 通道（多头），各查各的关系、各搬各的信息。</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #ea580c;border-radius:10px;padding:11px 15px;">
+          <div style="font-weight:800;font-size:14.2px;color:#9a3412;margin-bottom:4px;">⑤ 挑出信息还不够，信息之间的逻辑关系怎么推理？ → <a href="#sec5">MLP（前馈网络 FFN）</a></div>
+          <p style="margin:0;font-size:13.6px;line-height:1.68;color:#334155;">到此为止，每个词只是把最相关的几个词的信息“搬到了桌面上”，并没有做逻辑判断（例如「主语=猫 <strong>AND</strong> 动词=吃 ⇒ 推出鱼」）。什么网络最擅长拟合<strong>与 / 或 / 非</strong>这类非线性逻辑关系？自然就是 <strong>MLP（多层感知机 / FFN）</strong>——于是顺手接上一层 MLP，专门消化和推理这些信息之间的关系！</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #16a34a;border-radius:10px;padding:11px 15px;">
+          <div style="font-weight:800;font-size:14.2px;color:#166534;margin-bottom:4px;">⑥ 内部全是黑箱数字，怎么解码成人类能懂的语言？ → <a href="#sec6">逐词吐字 + 线性输出头（LM Head）+ 概率</a></div>
+          <p style="margin:0;font-size:13.6px;line-height:1.68;color:#334155;">怎么把理解后的向量输出成文字最简单？就像人类说话一样，<strong>一个词一个词往外吐</strong>！下一个词一定落在词表里，怎么选？给词表上每个词算出一个<strong>概率</strong>，挑概率最高的（或按概率采样）吐出来。把理解向量映射成词表打分用什么函数？最简单先猜<strong>一层线性映射（LM Head）</strong>，再过 Softmax 变概率。</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #e11d48;border-radius:10px;padding:11px 15px;">
+          <div style="font-weight:800;font-size:14.2px;color:#9f1239;margin-bottom:4px;">⑦ 全流程走通了，但参数全是随机数，靠什么打分来学？ → <a href="#sec6">交叉熵（熵减）</a></div>
+          <p style="margin:0;font-size:13.6px;line-height:1.68;color:#334155;">想要学习就必须有打分标准。胡言乱语就像热力学里的<strong>布朗运动</strong>（每个词乱撞一气、混乱度拉满）；而<strong>说有意义的话，本质上就是一种「熵减」</strong>！<strong>交叉熵 Loss</strong> 正是衡量输出混乱度的尺子——拼命压低交叉熵，让吐出的每个词都更有确定性、更有价值，顺着梯度把第 ① 步起所有未知的浮点数一次性全部学会！</p>
+        </div>
       </div>
 
       <h3>先看一眼全局：TinyLM 完整连接流程图</h3>
@@ -1486,7 +1529,7 @@ c100.7 8.3 195.3 44 280 108 55.3 42 101.7 93 139 153l9 14c2.7-4 5.7-8.7 9-14
       <!-- Section 5 -->
       <h2 id="sec5"><span class="sec-no">05</span>残差连接、RMSNorm（均方根归一化）与 FFN：开会同步 vs 闭门加工</h2>
       <p>
-        多头注意力结束后，位置 3 的向量已经同时拿到了「我是吃」「主语是小猫」「前面是喜欢」三股信息。但它还缺最后一步<strong>非线性组合判断</strong>：把「小猫 + 吃」映射到「鱼」，把「小狗 + 吃」映射到「骨头」。这就是 <strong>FFN（前馈神经网络）</strong> 的舞台！
+        多头注意力结束后，位置 3 的向量已经同时拿到了「我是吃」「主语是小猫」「前面是喜欢」三股信息。但光把信息挑出来还不够，它还缺最后一步<strong>非线性逻辑推理</strong>（就像用 MLP 拟合<strong>与 / 或 / 非</strong>逻辑一样：<code>主语=小猫 AND 动词=吃 ⇒ 鱼</code>，<code>主语=小狗 AND 动词=吃 ⇒ 骨头</code>）。这就是 <strong>FFN（前馈神经网络 / MLP）</strong> 的舞台！
       </p>
       <div class="table-wrap">
         <table>
@@ -1738,7 +1781,10 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
         </p>
       </div>
 
-      <h3>6.2 交叉熵 Loss 的直觉从哪来？—— 从「条件概率」出发</h3>
+      <h3>6.2 交叉熵 Loss 的直觉从哪来？—— 说有意义的话本质上是一场「熵减」</h3>
+      <p>
+        胡言乱语就像热力学里的<strong>布朗运动</strong>：词表里每个词乱撞一气、混乱度（熵）拉满，毫无信息价值；而<strong>说出有逻辑、有意义的话，本质上就是不断「熵减」</strong>——让正确答案的概率越来越笃定、分布越来越有序。交叉熵正是这把衡量“距离说人话还有多混乱”的尺子：
+      </p>
       <p>
         很多初学者第一次见到“交叉熵（Cross-Entropy）”都会发怵：好端端的训练，为什么偏要对概率取个负对数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mi>log</mi><mo>⁡</mo><msub><mover accent="true"><mi>p</mi><mo>^</mo></mover><mi>t</mi></msub><mo stretchy="false">(</mo><msub><mi>y</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">-\log \hat{p}_t(y_t)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">−</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.01389em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">p</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.03588em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>？其实它的直觉非常朴素——<strong>一切都从“条件概率”出发</strong>，只需三步就能自然推出来：
       </p>
