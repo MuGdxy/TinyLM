@@ -545,14 +545,19 @@
       </div>
 
       <div class="callout info">
-        <div class="callout-title">📏 补齐另一半：短句补 <code>&lt;PAD&gt;</code>，那过长的句子或万字长文超出上下文窗口怎么办？</div>
+        <div class="callout-title">📏 补齐完整图景：<code>&lt;PAD&gt;</code> 到底在凑什么长度？过长文本怎么办？工业界为何尽量消灭 <code>&lt;PAD&gt;</code>？</div>
         <p style="margin-bottom:8px;">
-          真实训练里每张 GPU 显存都有固定的上下文窗口上限（如 <code>4096</code> 或 <code>8192</code> Token）。遇到比窗口更长的文章时，工业界按场景采用三种策略：
+          <strong>1）<code>&lt;PAD&gt;</code> 不是在凑模型“上下文上限”，而是在补齐「同一个 Batch 内短句与长句的长度差」：</strong><br />
+          我们的 RoPE <code>TinyLM</code> 架构本身没有写死上下文长度上限（只受内存与训练过的相对距离限制）。这里的 <code>enable_padding()</code> 做的是<strong>动态填充（Dynamic Padding）</strong>——只因为当前批里第 0 句长 9、第 8 句长 17，为了拼成 GPU 能并行计算的规整矩形张量 <code>(9, 17)</code>，才把短句右侧补 <code>&lt;PAD&gt;</code> 对齐到本批最长句。
+        </p>
+        <p style="margin-bottom:8px;">
+          <strong>2）工业大模型训练时，其实极力减少甚至完全不需要 <code>&lt;PAD&gt;</code>！</strong><br />
+          <code>&lt;PAD&gt;</code> 槽位虽被 <code>ignore_index</code> 屏蔽了 Loss，但前向矩阵乘依然在白烧 GPU 算力！如果你手里本身就是超长文本（例如一整篇论文或 TB 级预训练语料），根本不必按单句补 <code>&lt;PAD&gt;</code>，只需直接切成等长矩形块即可；遇到超出显存窗口上限（如 <code>4096 / 8192</code> Token）的长文，工业界按场景采用三种策略：
         </p>
         <ol style="margin-bottom:0;">
-          <li><strong>直接截断（Truncation，常用于 SFT 监督微调 / 分类）</strong>：在 HuggingFace <code>tokenizers</code> 中加一行 <code>tok.enable_truncation(max_length=4096)</code>，超出上限的尾部直接切掉。简单省事，但预训练用它会白白扔掉长文档的后半截知识。</li>
-          <li><strong>滑动窗口切块（Chunking / Sliding Window）</strong>：把一篇 10,000 Token 的长文按窗口切成 <code>[0:4096]</code>、<code>[4096:8192]</code>、<code>[8192:10000]</code>（可带少量重叠 <code>stride</code> 保留边界上下文），全文一字不丢。</li>
-          <li><strong>真实预训练的绝对主流 —— 序列拼接打包（Sequence Packing，连 <code>&lt;PAD&gt;</code> 也一并消灭！）</strong>：GPT / Llama 3 / DeepSeek 预训练时几乎不靠大量 <code>&lt;PAD&gt;</code> 凑矩形（因为 <code>&lt;PAD&gt;</code> 会白烧 GPU 算力！），而是把全语料文档用 <code>&lt;EOS&gt;</code> 首尾相接拼成一条超长 Token 流 <code>[文档1 &lt;EOS&gt; 文档2 &lt;EOS&gt; 文档3 ...]</code>，再按固定窗口（如 4096）等长“切香肠”——这样<strong>有效 Token 利用率接近 100%</strong>，长文档也自然跨越相邻窗口不丢内容；配合<strong>块对角文档掩码（Document Masking）</strong>在 <code>&lt;EOS&gt;</code> 处截断跨文档注意力，就能彻底防止文档 2 偷看文档 1！</li>
+          <li><strong>直接截断（Truncation，常用于 SFT 监督微调 / 分类）</strong>：加一行 <code>tok.enable_truncation(max_length=4096)</code> 切掉超出部分。简单省事，但预训练用它会白白扔掉长文档的后半截知识。</li>
+          <li><strong>滑动窗口切块（Chunking / Sliding Window）</strong>：把 10,000 Token 的长文按窗口切成 <code>[0:4096]</code>、<code>[4096:8192]</code>、<code>[8192:10000]</code>（可带少量重叠 <code>stride</code> 保留边界上下文），全文一字不丢。</li>
+          <li><strong>预训练绝对主流 —— 序列拼接打包（Sequence Packing，近乎 0 <code>&lt;PAD&gt;</code>！）</strong>：GPT / Llama 3 / DeepSeek 预训练时把全语料文档用 <code>&lt;EOS&gt;</code> 首尾相接拼成一条超长 Token 流 <code>[文档1 &lt;EOS&gt; 文档2 &lt;EOS&gt; ...]</code>，再按固定窗口（如 4096）等长“切香肠”成规整矩形——<strong>几乎不需要任何 <code>&lt;PAD&gt;</code>，GPU 利用率直逼 100%</strong>，长文也自然跨越相邻窗口不丢内容；再配合<strong>块对角文档掩码（Document Masking）</strong>在 <code>&lt;EOS&gt;</code> 处截断跨文档注意力，即可防止文档 2 偷看文档 1！（而高并发 Batch 推理则靠 vLLM 的 Continuous Batching 进一步减少 <code>&lt;PAD&gt;</code>。）</li>
         </ol>
       </div>
 
