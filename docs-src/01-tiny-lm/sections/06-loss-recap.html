@@ -169,9 +169,9 @@
 
         <!-- Q2: Nonlinear / Pairwise Value -->
         <div id="sec6-deepdive-wv" style="background:#ffffff;border:1px solid #cbd5e1;border-top:3px solid #0284c7;border-radius:12px;padding:13px 16px;">
-          <div style="font-weight:800;font-size:14.4px;color:#0369a1;margin-bottom:6px;">追问 ②（来自第 ③ 步）：线性算子 $v_s = x_s W_V$ 是最优的吗？偏导能否随 $x_s$ 或双方 $(x_t, x_s)$ 动态变化？</div>
+          <div style="font-weight:800;font-size:14.4px;color:#0369a1;margin-bottom:6px;">追问 ②（来自第 ③ 步）：把两两交互显式拆成 $Q, K, V$ 与线性 $v_s = x_s W_V$ 是最优的吗？偏导能否随输入动态变化？</div>
           <p style="margin:0 0 7px;font-size:13.5px;line-height:1.7;color:#334155;">
-            <strong>本质剖析：</strong>标准注意力做了两重线性简化——既把 $x_t$ 从 $V(x_t, x_s)$ 中剥离出去，又让 $\frac{\partial v}{\partial x_s}=W_V$ 成为与输入无关的常数矩阵（导致 $W_V W_O$ 仍是纯线性低秩映射）。这绝非理论最优，只是为 $O(L)$ 缓存做出的权衡；现代研究沿两条路线打破它——最巧妙的莫过于利用<strong>分配律</strong>，在不破坏 KV Cache 的前提下把 $x_t$ 的非线性调制塞回每一项 Value：
+            <strong>本质剖析：</strong>把抽象二元交互 $F(x_t, x_s)$ 显式拆成 $\alpha(q_t, k_s)\,(x_s W_V)$ 只是一套兼顾速度与缓存的<strong>函数族假设</strong>：它既把 $x_t$ 从 $V(x_t, x_s)$ 中剥离出去，又让 $\frac{\partial v}{\partial x_s}=W_V$ 成为与输入无关的常数矩阵（导致 $W_V W_O$ 仍是纯线性低秩映射）。这绝非理论最优；现代研究沿不同路线放松这套假设——最巧妙的莫过于利用<strong>分配律</strong>，在不破坏 $O(L)$ KV Cache 的前提下把 $x_t$ 的非线性调制塞回每一项 Value：
           </p>
           <div class="math-block" style="margin:6px 0 8px;padding:8px 12px;">$$\sigma(x_t W_\theta) \odot \sum_s a_{t,s}\, v_s = \sum_s a_{t,s}\,\bigl[\sigma(x_t W_\theta) \odot (x_s W_V)\bigr]$$</div>
           <p style="margin:0;font-size:13.2px;line-height:1.68;color:#475569;">
