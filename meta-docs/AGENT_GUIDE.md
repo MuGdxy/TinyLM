@@ -35,6 +35,7 @@
 
 - **统一 0-based 索引**：序列位置 `t ∈ {0, 1, ..., L-1}`、词表编号 `0..V-1`，全站文章、SVG 图表与代码保持 100% 一致。
 - **首现缩写必须中英全称展开**：如大语言模型（Large Language Model, LLM）、前馈网络（Feed-Forward Network, FFN）、多头注意力（Multi-Head Attention, MHA）、旋转位置编码（Rotary Position Embedding, RoPE）、键值缓存（Key-Value Cache, KV Cache）、未登录词（Out-Of-Vocabulary, OOV）等。
+- **每页必备「符号速查卡（Symbol Legend）」**：每个 Step 与 Extra 教程页开头（§01 之前）都应配一张紧凑的**本页字母符号速查卡**，用 1 句话 + 本页具体数值简短交代 `B / L / V / D / H / d_h / d_ff / N / C` 等高频字母含义，帮助读者跨章反复强化记忆；若同一页同时涉及架构张量与 Scaling Law 等双语境（例如 `D` 既可指 `d_model` 也可指训练 Token 数，`L` 既可指序列长度也可指 Loss / 层数），必须显式注明防混。
 - **符号零歧义、零撞车**：
   - 位置下标：`t` 表示当前查询位置（target），`s` 表示被关注的历史位置（source，`s ≤ t`）；
   - 残差阶段：用上标区分阶段（`x_t` → `x_t^(1)` → `h_t = x_t^(2)`），绝不与位置下标混用；

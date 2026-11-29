@@ -246,6 +246,28 @@
       padding: 3px 9px; border-radius: 7px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
     }
 
+    .sym-card {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 14px;
+      padding: 14px 16px; margin: 16px 0 22px;
+    }
+    .sym-title { font-size: 13.8px; font-weight: 800; color: var(--text); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .sym-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 780px) { .sym-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { .sym-grid { grid-template-columns: 1fr; } }
+    .sym-item {
+      background: #fff; border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px;
+      font-size: 12.5px; line-height: 1.5; color: var(--text-2);
+    }
+    .sym-item b {
+      display: inline-block; font-family: var(--mono); font-size: 12.6px; font-weight: 850;
+      color: #6d28d9; background: #f5f3ff; border: 1px solid #ddd6fe;
+      padding: 0 6px; border-radius: 5px; margin-right: 5px;
+    }
+    .sym-warn {
+      margin-top: 9px; font-size: 12.4px; color: #92400e; background: #fffbeb;
+      border: 1px solid #fde68a; border-radius: 8px; padding: 7px 10px; line-height: 1.55;
+    }
+
     .paper-chip {
       display: inline-block; font-size: 12.8px; font-weight: 650;
       padding: 5px 12px; border-radius: 999px; margin: 4px 5px 4px 0;
@@ -335,6 +357,27 @@
           <div class="k-label">同架构 3× 数据解锁 (L → L+)</div>
           <div class="k-val">-0.34</div>
           <div class="k-sub">Val Loss 2.51 → <strong>2.17</strong>（PPL → <strong>8.74</strong>）</div>
+        </div>
+      </div>
+
+      <div class="sym-card">
+        <div class="sym-title">
+          <span>🔤 本页符号速查卡（随时扫一眼，强化大模型字母直觉）</span>
+          <span style="font-size:11.6px;font-weight:650;color:var(--text-3);">形状习惯：<code>(B, L, D)</code> · <code>(B, H, L, d_h)</code></span>
+        </div>
+        <div class="sym-grid">
+          <div class="sym-item"><b>B</b><strong>Batch Size（批大小）</strong><br />单步并行喂给 GPU 的样本条数（本页 <code>64</code>）</div>
+          <div class="sym-item"><b>L</b><strong>Seq Len（序列长度）</strong><br />单条训练窗口的 Token 数（本页 <code>256</code>）</div>
+          <div class="sym-item"><b>V</b><strong>Vocab Size（词表大小）</strong><br />BPE 总词元编号数（本页 <code>8,192</code>）</div>
+          <div class="sym-item"><b>D / d_model</b><strong>隐层维度</strong><br />每个 Token 的向量宽度（<code>64 → 512</code>）</div>
+          <div class="sym-item"><b>H / d_h</b><strong>注意力头数与单头维</strong><br /><code>H</code> 个头并行，每头宽度 <code>d_h = D / H</code></div>
+          <div class="sym-item"><b>d_ff</b><strong>FFN 中间层宽度</strong><br />前馈网络先升维再降维（约 <code>2.7×D</code>）</div>
+          <div class="sym-item"><b>n_layers</b><strong>Transformer 层数</strong><br />堆叠的 Block 深度（<code>1 / 4 / 6 / 10</code> 层）</div>
+          <div class="sym-item"><b>N</b><strong>总参数量（Scaling Law）</strong><br />网络全部可训练浮点数（<code>0.56M → 29.1M</code>）</div>
+          <div class="sym-item"><b>C</b><strong>训练算力（FLOPs）</strong><br />前向+反向总乘加次数，近似 <code>6 × N × D_data</code></div>
+        </div>
+        <div class="sym-warn">
+          <strong>⚡ 论文阅读防混提醒（高频字母双义）：</strong>看代码张量时，<code>D</code> 常指隐层宽度 <code>d_model</code>、<code>L</code> 指序列长度（表中也常用 <code>10L</code> 简写“10 层”）；而看 Scaling Law 论文公式 <code>L(N, D)</code> 时，习惯用 <code>D</code> 指 <strong>Dataset/训练 Token 总量</strong>、<code>L</code> 指 <strong>Loss（交叉熵损失）</strong>——结合上下文一眼就能分清！
         </div>
       </div>
 

@@ -236,6 +236,24 @@
     .term-dim { color: #94a3b8; }
     .term-hi { color: #38bdf8; }
 
+    .sym-card {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 14px;
+      padding: 14px 16px; margin: 16px 0 22px;
+    }
+    .sym-title { font-size: 13.8px; font-weight: 800; color: var(--text); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .sym-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 820px) { .sym-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { .sym-grid { grid-template-columns: 1fr; } }
+    .sym-item {
+      background: #fff; border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px;
+      font-size: 12.4px; line-height: 1.5; color: var(--text-2);
+    }
+    .sym-item b {
+      display: inline-block; font-family: var(--mono); font-size: 12.5px; font-weight: 850;
+      color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0;
+      padding: 0 6px; border-radius: 5px; margin-right: 5px;
+    }
+
     .footer-nav {
       margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--border);
       display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: 13.8px; font-weight: 700;
@@ -286,6 +304,23 @@
       <p>
         本章直接把它们接成一份只有 <strong>380 行</strong>、彻底解耦 <strong><code>train</code>（训练落盘）</strong> 与 <strong><code>infer</code>（加载权重流式推理）</strong> 的工业缩微闭环脚本 <a href="https://github.com/MuGdxy/TinyLM/blob/main/03-end-to-end-lm/e2e_tinylm.py" target="_blank" rel="noopener noreferrer"><code>03-end-to-end-lm/e2e_tinylm.py</code></a>。下面按代码从上到下的真实顺序，<strong>左侧贴源码、右侧列公式与张量形状</strong>，顺带把 Step 01 和 Step 02 的核心知识串起来彻底复习一遍！
       </p>
+
+      <div class="sym-card">
+        <div class="sym-title">
+          <span>🔤 本页符号速查卡（一边看代码形状，一边随时核对）</span>
+          <span style="font-size:11.6px;font-weight:650;color:var(--text-3);">核心张量：<code>(B, L, D)</code> · <code>(B, H, L, d_h)</code> · <code>(B, L, V)</code></span>
+        </div>
+        <div class="sym-grid">
+          <div class="sym-item"><b>B</b><strong>Batch Size（批大小）</strong><br />同时塞进 GPU 的句子数（本页 <code>9</code>）</div>
+          <div class="sym-item"><b>L</b><strong>Seq Len（序列长度）</strong><br />对齐后的单句 Token 数（本页 <code>16</code>）</div>
+          <div class="sym-item"><b>V</b><strong>Vocab Size（词表大小）</strong><br />BPE 词表总编号数（本页 <code>310</code>）</div>
+          <div class="sym-item"><b>D</b><strong>d_model（隐层维度）</strong><br />每个 Token 的向量宽度（本页 <code>32</code>）</div>
+          <div class="sym-item"><b>H</b><strong>n_heads（注意力头数）</strong><br />并行关注的视角个数（本页 <code>4</code>）</div>
+          <div class="sym-item"><b>d_h</b><strong>单头维度（D / H）</strong><br />每个注意力头的向量宽（本页 <code>8</code>）</div>
+          <div class="sym-item"><b>d_ff</b><strong>FFN 中间层宽度</strong><br />前馈网络先升维再降维（本页 <code>64</code>）</div>
+          <div class="sym-item"><b>t / s</b><strong>位置索引（0-based）</strong><br /><code>t</code> 当前查询位，<code>s ≤ t</code> 历史被看位</div>
+        </div>
+      </div>
 
       <!-- ======================== SECTION 01 ======================== -->
       <h2 id="sec1"><span class="sec-no">01</span> 端到端闭环全景图（<code>train</code> 落盘 ↔ <code>infer</code> 流式推理）</h2>
