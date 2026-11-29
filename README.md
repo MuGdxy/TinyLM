@@ -22,11 +22,11 @@
 | 步骤 | 主题 | 解决的核心困惑 | 交互式网页 | 代码目录 | 状态 |
 |---|---|---|---|---|---|
 | **Step 01** | **手造微型语言模型（TinyLM）** | 什么是词表、分词、Embedding、位置编码、Q/K/V、多头注意力分工、Causal Mask、FFN、交叉熵香农熵下界、Prefill/Decode 与 KV Cache？ | [在线交互教程](https://mugdxy.github.io/TinyLM/01-tiny-lm/)（[`docs/01-tiny-lm/index.html`](docs/01-tiny-lm/index.html)） | [`01-tiny-lm/`](01-tiny-lm/) | ✅ 已上线 |
+| **EXTRA · 接续 01** | **模型蒸馏（Model Distillation）** | 为什么 Google 在推模型蒸馏服务？直接复用 Step 01 的 **740 参数 TinyLM** 把任意大模型蒸进来！暗知识、温度 $T$、黑盒/白盒/OPD 与 GPU 显存账本 | [在线交互教程](https://mugdxy.github.io/TinyLM/extra-distillation/)（[`docs/extra-distillation/index.html`](docs/extra-distillation/index.html)） | [`extra-distillation/`](extra-distillation/) | ✅ 已上线 |
 | **Step 02** | **手造 Byte-Level BPE 分词器** | 为什么不能按词或按字节切？UTF-8 256 字节如何零 OOV 迭代合并成子词？预分词正则、Merge Rank 编码与流式乱码 `` 怎么来的？ | [在线交互教程](https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/)（[`docs/02-bpe-tokenizer/index.html`](docs/02-bpe-tokenizer/index.html)） | [`02-bpe-tokenizer/`](02-bpe-tokenizer/) | ✅ 已上线 |
 | **Step 03** | **端到端完整闭环（HF BPE + TinyLM 代码×公式精讲）** | 如何把 Rust BPE 与 Step 01 `TinyLM` 真正接成解耦的 `train`（三件套落盘）+ `infer`（Prefill/KV Cache 流式解码）？逐行对照源码、公式与张量形状总复习 Step 01/02！ | [在线代码精讲](https://mugdxy.github.io/TinyLM/03-end-to-end-lm/)（[`docs/03-end-to-end-lm/index.html`](docs/03-end-to-end-lm/index.html)） | [`03-end-to-end-lm/`](03-end-to-end-lm/) | ✅ 已上线 |
+| **EXTRA · 接续 03** | **Scaling Law 实战（RTX 5090 中文故事涌现）** | 不改 Step 01–03 核心架构，只做 4 处扩展并在 35 万篇中文童话上验证 Chinchilla 3× 数据定律，看 0.56M → 29.1M 模型如何涌现讲故事能力！ | [在线交互教程](https://mugdxy.github.io/TinyLM/extra-scaling-law/)（[`docs/extra-scaling-law/index.html`](docs/extra-scaling-law/index.html)） | [`extra-scaling-law/`](extra-scaling-law/) | ✅ 已上线 |
 | **Step 04** | **专题学习路线图（轻量总览）** | 明确“一切专题必须从 Step 01–03 的代码/张量出发”的延展原则，划出 5 条前沿主线（注意力/架构/训练/推理/后训练） | [在线路线总览](https://mugdxy.github.io/TinyLM/04-roadmap/)（[`docs/04-roadmap/index.html`](docs/04-roadmap/index.html)） | [`04-roadmap/`](04-roadmap/) | ✅ 已上线 |
-| **EXTRA #1（未编号专题）** | **模型蒸馏（Model Distillation）** | 为什么 Google 在推模型蒸馏服务？如何把任意大模型蒸馏进 Step 01 的 **740 参数 TinyLM**？暗知识、温度 $T$、黑盒/白盒/OPD 与 GPU 显存账本？ | [在线交互教程](https://mugdxy.github.io/TinyLM/extra-distillation/)（[`docs/extra-distillation/index.html`](docs/extra-distillation/index.html)） | [`extra-distillation/`](extra-distillation/) | ✅ 已上线 |
-| **EXTRA #2（未编号专题）** | **Scaling Law 实战（RTX 5090 中文故事涌现）** | 不改 Step 01–03 核心架构，只放大层数与宽度并验证 Chinchilla 3× 数据定律，看 0.56M → 29.1M 模型在 35 万篇中文童话上如何涌现讲故事能力！ | [在线交互教程](https://mugdxy.github.io/TinyLM/extra-scaling-law/)（[`docs/extra-scaling-law/index.html`](docs/extra-scaling-law/index.html)） | [`extra-scaling-law/`](extra-scaling-law/) | ✅ 已上线 |
 | **Step 05** | **MHA → GQA → MLA 与注意力显存墙** | 从 Step 01/03 的 `kv_cache` 出发，改写注意力层对比 MHA / GQA / DeepSeek MLA（低秩压缩与矩阵吸收） | — | — | 🔥 下一站 |
 
 > 欢迎直接提 Issue / 修改笔记，把“哪里突然变抽象了”“哪个概念还需要更具体的例子”记录下来，持续打磨这条路径。
@@ -40,11 +40,11 @@
 直接在线访问 **GitHub Pages**：
 - 🌐 学习总入口：[https://mugdxy.github.io/TinyLM/](https://mugdxy.github.io/TinyLM/)
 - 🧪 Step 01 手造 TinyLM 交互教程：[https://mugdxy.github.io/TinyLM/01-tiny-lm/](https://mugdxy.github.io/TinyLM/01-tiny-lm/)
+- ✨ EXTRA · 接续 01 · 模型蒸馏：[https://mugdxy.github.io/TinyLM/extra-distillation/](https://mugdxy.github.io/TinyLM/extra-distillation/)
 - 🧩 Step 02 手造 Byte-Level BPE 分词器：[https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/](https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/)
 - 📘 Step 03 代码×公式精讲（HF BPE + TinyLM 端到端闭环）：[https://mugdxy.github.io/TinyLM/03-end-to-end-lm/](https://mugdxy.github.io/TinyLM/03-end-to-end-lm/)
+- 📈 EXTRA · 接续 03 · Scaling Law 中文故事实战：[https://mugdxy.github.io/TinyLM/extra-scaling-law/](https://mugdxy.github.io/TinyLM/extra-scaling-law/)
 - 🗺️ Step 04 专题学习路线图（轻量总览）：[https://mugdxy.github.io/TinyLM/04-roadmap/](https://mugdxy.github.io/TinyLM/04-roadmap/)
-- ✨ EXTRA #1 · 模型蒸馏：[https://mugdxy.github.io/TinyLM/extra-distillation/](https://mugdxy.github.io/TinyLM/extra-distillation/)
-- 📈 EXTRA #2 · Scaling Law 中文故事实战：[https://mugdxy.github.io/TinyLM/extra-scaling-law/](https://mugdxy.github.io/TinyLM/extra-scaling-law/)
 
 也可以用 Python 启动本地静态服务离线阅读：
 
