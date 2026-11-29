@@ -480,7 +480,8 @@
           <li>于是推理输入 <code>"小猫喜欢吃"</code> 时，Prompt 在 <code>"吃"</code> 字末尾截断，撞上业界著名的 <strong>Prompt Boundary Mismatch（Token Healing 问题）</strong>，模型把缺了 <code>0xE9</code> 的后两字节 <code>[0xB1, 0xBC]</code> 吐出来，终端当场出现 <code>小猫喜欢吃&#xFFFD;。</code> 乱码！</li>
         </ul>
         <p style="margin-bottom:0;">
-          <strong>修复效果：</strong>加上第 78–81 行 Step 02 学过的预分词正则隔离后，不仅 <strong>6 条测试句 100% 零乱码</strong>，整个 Batch 的序列最大长度还从 <code>L=31</code> 压缩到 <strong><code>L=16</code>（直接提速近 2 倍）</strong>！这就是为什么 GPT-4、Llama 3、DeepSeek 分词器里都有复杂的预分词正则。
+          <strong>修复效果与大语料对照：</strong>在我们这份只有 9 句话的<strong>教学小语料</strong>里，加上第 78–81 行预分词正则（含单汉字隔离 <code>[\u4e00-\u9fff]</code>）后，不仅 <strong>6 条测试句 100% 零乱码</strong>，整个 Batch 的最大长度还从 <code>L=31</code> 压缩到 <strong><code>L=16</code></strong>。<br />
+          ⚠️ <strong>注意区分小语料权宜之计 vs 真实工业正则：</strong>GPT-4、Llama 3、Qwen 2.5、DeepSeek-V3 的预分词正则确实同样负责把<strong>英文词、数字、标点、空白</strong>隔离开；但它们<strong>不会把中文按单字隔死</strong>——因为在万亿 Token 的真实大语料里，单字内部 3 字节频次远超跨字偶发字节，放开连续中文（<code>\p{L}+</code>）反而能让 BPE 自动学出 <code>['小狗', '喜欢吃', '骨头', '蝴蝶']</code> 等整词（用本脚本的 <code>--pretrained-tokenizer Qwen/Qwen2.5-0.5B</code> 实测，Batch 长度会从 <code>L=16</code> 进一步压到 <strong><code>L=11</code></strong>！）。
         </p>
       </div>
 
