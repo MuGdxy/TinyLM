@@ -657,13 +657,13 @@
       </p>
 
       <!-- Pair A: RMSNorm & apply_rope -->
-      <div class="code-formula">
+      <div class="cf-grid">
         <div class="code-card">
           <div class="code-head">
-            <span>🐍 01-tiny-lm/tinylm_torch.py · RMSNorm &amp; apply_rope</span>
-            <span>L45–L69</span>
+            <span>01-tiny-lm/tinylm_torch.py · L45–L69</span>
+            <a href="https://github.com/MuGdxy/TinyLM/blob/main/01-tiny-lm/tinylm_torch.py#L45-L69" target="_blank" rel="noopener noreferrer">↗ GitHub 源码</a>
           </div>
-          <pre class="code-pre"><span class="ln"> 45</span><span class="kw">class</span> <span class="fn">RMSNorm</span>(nn.Module):
+          <pre class="code-body"><span class="ln"> 45</span><span class="kw">class</span> <span class="fn">RMSNorm</span>(nn.Module):
 <span class="ln"> 46</span>    <span class="kw">def</span> <span class="fn">__init__</span>(self, eps: float = <span class="nm">1e-5</span>) -&gt; <span class="kw">None</span>:
 <span class="ln"> 47</span>        super().__init__()
 <span class="ln"> 48</span>        self.eps = eps
@@ -704,13 +704,13 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
       </div>
 
       <!-- Pair B: CausalSelfAttention -->
-      <div class="code-formula">
+      <div class="cf-grid">
         <div class="code-card">
           <div class="code-head">
-            <span>🐍 01-tiny-lm/tinylm_torch.py · CausalSelfAttention</span>
-            <span>L72–L123</span>
+            <span>01-tiny-lm/tinylm_torch.py · L72–L123</span>
+            <a href="https://github.com/MuGdxy/TinyLM/blob/main/01-tiny-lm/tinylm_torch.py#L72-L123" target="_blank" rel="noopener noreferrer">↗ GitHub 源码</a>
           </div>
-          <pre class="code-pre"><span class="ln"> 72</span><span class="kw">class</span> <span class="fn">CausalSelfAttention</span>(nn.Module):
+          <pre class="code-body"><span class="ln"> 72</span><span class="kw">class</span> <span class="fn">CausalSelfAttention</span>(nn.Module):
 <span class="ln"> 73</span>    <span class="kw">def</span> <span class="fn">__init__</span>(self, d_model: int, n_heads: int) -&gt; <span class="kw">None</span>:
 <span class="ln"> 76</span>        self.n_heads, self.d_head = n_heads, d_model // n_heads
 <span class="ln"> 78</span>        self.wq = nn.Linear(d_model, d_model, bias=<span class="kw">False</span>)
@@ -769,13 +769,13 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
       </div>
 
       <!-- Pair C: TinyLM.forward -->
-      <div class="code-formula">
+      <div class="cf-grid">
         <div class="code-card">
           <div class="code-head">
-            <span>🐍 01-tiny-lm/tinylm_torch.py · TinyLM 整体组装</span>
-            <span>L126–L163</span>
+            <span>01-tiny-lm/tinylm_torch.py · L126–L163</span>
+            <a href="https://github.com/MuGdxy/TinyLM/blob/main/01-tiny-lm/tinylm_torch.py#L126-L163" target="_blank" rel="noopener noreferrer">↗ GitHub 源码</a>
           </div>
-          <pre class="code-pre"><span class="ln">126</span><span class="kw">class</span> <span class="fn">TinyLM</span>(nn.Module):
+          <pre class="code-body"><span class="ln">126</span><span class="kw">class</span> <span class="fn">TinyLM</span>(nn.Module):
 <span class="ln">134</span>        self.tok_emb = nn.Embedding(vocab_size, d_model) <span class="cm"># (310, 32)</span>
 <span class="ln">135</span>        self.norm1   = RMSNorm()
 <span class="ln">136</span>        self.attn    = CausalSelfAttention(d_model, n_heads)
