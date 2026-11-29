@@ -703,6 +703,20 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
         </div>
       </div>
 
+      <div class="callout info" style="margin:14px 0 18px;">
+        <strong>💡 PyTorch 矩阵乘速通：<code>nn.Linear</code> 与高维 <code>@</code> 到底乘的是哪一维？</strong>
+        <ul style="margin:6px 0 0;padding-left:18px;font-size:13.4px;line-height:1.7;">
+          <li><strong><code>nn.Linear(D_in, D_out)</code> 只改最后一维，前面所有维度原封不动保留：</strong>底层存的权重形状是 <code>(D_out, D_in)</code>，前向计算 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">y</mi><mo>=</mo><mi mathvariant="bold">x</mi><msup><mi mathvariant="bold">W</mi><mi mathvariant="normal">⊤</mi></msup><mo>+</mo><mi mathvariant="bold">b</mi></mrow><annotation encoding="application/x-tex">\mathbf{y} = \mathbf{x}\mathbf{W}^\top + \mathbf{b}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6389em;vertical-align:-0.1944em;"></span><span class="mord mathbf" style="margin-right:0.01597em;">y</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.9324em;vertical-align:-0.0833em;"></span><span class="mord mathbf">x</span><span class="mord"><span class="mord mathbf" style="margin-right:0.01597em;">W</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">⊤</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathbf">b</span></span></span></span>（把前面所有维当成一摞独立的行向量，每个词向量各自过一遍线性变换，词与词此时还<strong>互不交互</strong>）：
+            <div style="margin:5px 0 2px;font-family:var(--mono);font-size:12.3px;line-height:1.7;background:rgba(255,255,255,0.72);padding:7px 10px;border-radius:8px;border:1px solid #bfdbfe;">
+              self.wq(x)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; : (9, 16, <b>32</b>) @ (<b>32</b>, 32)&nbsp; → (9, 16, 32)<br/>
+              self.w1(x)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; : (9, 16, <b>32</b>) @ (<b>32</b>, 64)&nbsp; → (9, 16, 64)<br/>
+              self.lm_head(x) : (9, 16, <b>32</b>) @ (<b>32</b>, 310) → (9, 16, 310)
+            </div>
+          </li>
+          <li><strong>高维 <code>@</code>（<code>torch.matmul</code>）永远只拿最后两维做矩阵乘法，前面所有维当作并行批量维：</strong>例如下面 <code>L109</code> 的 <code>q @ k.transpose(-2, -1)</code>，形状是 <code>(9, 4, <b>16, 8</b>) @ (9, 4, <b>8, 16</b>)</code> → 前两维 <code>(9, 4)</code> 照抄，最后两维 <code>(16, 8) @ (8, 16)</code> 得出 <code>(9, 4, 16, 16)</code>——词与词之间的信息交互正是从这一步开始发生的！</li>
+        </ul>
+      </div>
+
       <!-- Pair B: CausalSelfAttention -->
       <div class="cf-grid">
         <div class="code-card">
