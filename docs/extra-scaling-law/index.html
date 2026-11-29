@@ -283,6 +283,7 @@
         <li><a href="#s1">01 · 接续 Step 03：网络流程图 &amp; 4 处增量代码</a></li>
         <li><a href="#s2">02 · 为什么要同步放大数据？Scaling Law</a></li>
         <li><a href="#s3">03 · RTX 5090 实测账本 &amp; 交互曲线</a></li>
+        <li><a href="#s3-metrics" style="padding-left:14px;font-size:12.2px;color:var(--text-3);">↳ 指标翻译官：直通前沿大模型报告</a></li>
         <li><a href="#s4">04 · 交互对比：同 Prompt 五档编故事</a></li>
         <li><a href="#s5">05 · 为何会“一本正经胡说八道”？</a></li>
         <li><a href="#s6">06 · 本地一键复现与自由续写</a></li>
@@ -677,6 +678,76 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
           <div class="legend-row" id="chartLegend"></div>
           <div class="chart-caption" id="chartCaption"></div>
         </div>
+      </div>
+
+      <h3 id="s3-metrics">🧭 指标翻译官：看懂本页这 7 个指标，就能直接读懂前沿大模型技术报告</h3>
+      <p>
+        别小看上面那张 5 行实验表——它用到的<strong>全部 7 个核心指标，与 Meta LLaMA 3、DeepSeek-V3、Google Chinchilla 等顶级技术报告里完全是同一套语言</strong>！唯一的区别只是把后面的单位从 <code>M（百万）</code> 换成了 <code>B（十亿）</code> 或 <code>T（万亿）</code>。下表帮你直接把本页 <code>L+ (29.1M)</code> 翻译到工业级千亿大模型：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>指标</th>
+              <th>直觉含义（说人话）</th>
+              <th>本页 <code>L+</code> 实测值</th>
+              <th>真实前沿大模型对照（行业怎么看）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. 总参数量 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.10903em;">N</span></span></span></span> 与主体占比</strong></td>
+              <td>模型的“脑容量”——权重张量里共有多少个可训练浮点数。去掉词表 <code>tok_emb</code> 后叫 <strong>Non-Embedding Params（非词表主体参数）</strong>，才真正决定推理思考能力。</td>
+              <td><code>29.11M</code><div class="sub-note">Transformer 主体占 85.6%（XS 档仅占 6.9%！）</div></td>
+              <td><strong>LLaMA 3 8B / 405B</strong>；<strong>DeepSeek-V3 671B 总参 / 37B 激活参</strong>（MoE 架构下更看重每个 Token 实际激活参数）。</td>
+            </tr>
+            <tr>
+              <td><strong>2. 训练词元数 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi></mrow><annotation encoding="application/x-tex">D</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.02778em;">D</span></span></span></span></strong></td>
+              <td>模型一共“读过多少书”——整个预训练过程中累计喂给模型的 Token 总量。</td>
+              <td><code>120M tokens</code><div class="sub-note">（约 2.6 遍 35 万篇中文故事）</div></td>
+              <td><strong>Chinchilla</strong>：<code>1.4T</code>；<strong>LLaMA 3</strong>：<code>15T</code>；<strong>DeepSeek-V3</strong>：<code>14.8T</code>（比我们大 ~12 万倍，但统计规律完全一样！）。</td>
+            </tr>
+            <tr>
+              <td><strong>3. 数据/参数比 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi><mi mathvariant="normal">/</mi><mi>N</mi></mrow><annotation encoding="application/x-tex">D / N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.02778em;">D</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.10903em;">N</span></span></span></span></strong></td>
+              <td>模型“吃得饱不饱”——平均每个参数分摊到多少训练 Token。Chinchilla 算力最省钱的甜点区在 <code>~20×</code>。</td>
+              <td><code>L: 1.37×</code>（严重欠训练）<br /><code>L+: 4.12×</code>（补粮立刻跳水）</td>
+              <td><strong>Chinchilla 70B</strong> 严守 <code>20×</code>；而 <strong>LLaMA 3 8B</strong> 故意超训到 <strong><code>1,875×</code></strong>（15T / 8B）——因为小模型上线后要被推理千亿次，宁可训练多花钱也要压榨推理性价比！</td>
+            </tr>
+            <tr>
+              <td><strong>4. 训练算力 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mo>≈</mo><mn>6</mn><mi>N</mi><mi>D</mi></mrow><annotation encoding="application/x-tex">C \approx 6 N D</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.07153em;">C</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord">6</span><span class="mord mathnormal" style="margin-right:0.10903em;">N</span><span class="mord mathnormal" style="margin-right:0.02778em;">D</span></span></span></span></strong></td>
+              <td>总共做了多少次乘加运算（FLOPs），直接对应电费和 GPU 卡时预算，也是横跨不同尺寸模型公平比拼的“通用货币”。</td>
+              <td><code>2.10 × 10<sup>16</sup> FLOPs</code><div class="sub-note">（单卡 RTX 5090 仅需 5.5 分钟）</div></td>
+              <td><strong>LLaMA 3 405B</strong>：<code>3.8 × 10<sup>25</sup> FLOPs</code>（约 16,384 张 H100 跑数月）；<strong>DeepSeek-V3</strong> 靠 FP8 + MoE 把预算压到 <code>278.8 万 H800 卡时</code>。</td>
+            </tr>
+            <tr>
+              <td><strong>5. Train Loss vs. Val Loss</strong></td>
+              <td><strong>Train Loss</strong> 像“刷题库得分”，可能靠死记硬背变低；<strong>Val Loss（验证集损失）</strong> 像“没见过的期末闭卷考”，才是真实泛化能力的黄金准绳！</td>
+              <td>Train <code>2.02</code> / Val <code>2.17</code><div class="sub-note">（两者贴得很紧，几乎无过拟合）</div></td>
+              <td>大模型预训练通常只读 1–4 遍海量数据，一旦 Val Loss 出现尖峰（<strong>Loss Spike</strong>）或与 Train Loss 明显劈叉，工程团队就会立刻排查脏数据或学习率爆炸。</td>
+            </tr>
+            <tr>
+              <td><strong>6. PPL（Perplexity，困惑度）</strong></td>
+              <td><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>PPL</mtext><mo>=</mo><msup><mi>e</mi><mtext>Val Loss</mtext></msup></mrow><annotation encoding="application/x-tex">\text{PPL} = e^{\text{Val Loss}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord">PPL</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">Val Loss</span></span></span></span></span></span></span></span></span></span></span></span></span>：预测下一个词时，模型平均在多少个等概率候选中犹豫。越接近 1 越笃定（随机盲猜 = 词表大小 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi></mrow><annotation encoding="application/x-tex">V</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.22222em;">V</span></span></span></span>）。</td>
+              <td><code>8,200+ → 8.74</code><div class="sub-note">（从 8192 选 1 进化到 ~9 选 1）</div></td>
+              <td>论文里常作为预训练基座的语言流畅度快检，后续进入对话/推理阶段则主要改看 <strong>MMLU / GSM8K / HumanEval / LiveCodeBench</strong> 等下游基准。</td>
+            </tr>
+            <tr>
+              <td><strong>7. 吞吐（tok/s）与峰值显存（VRAM）</strong></td>
+              <td><strong>训练吞吐（Tokens/s）</strong>决定一张卡每秒能消化多少语料（除以显卡理论算力就是大厂最关心的 <strong>MFU，Model FLOPs Utilization，模型算力利用率</strong>）；<strong>Peak VRAM</strong> 决定会不会 OOM 爆显存。</td>
+              <td><code>366k tok/s</code> · <code>5.35 GB</code><div class="sub-note">（权重+优化器仅 ~0.5 GB，其余 ~4.8 GB 全是前向激活值！）</div></td>
+              <td>大厂千卡集群的核心 KPI 就是把 MFU 从 30% 抠到 50%+，并用 <strong>Activation Checkpointing（激活重计算）</strong>、<strong>ZeRO / FSDP</strong> 与 <strong>FP8</strong> 把激活值与优化器显存压下来。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ 读大模型论文必防的两个“指标陷阱”</div>
+        <ol style="margin-bottom:0;">
+          <li><strong>千万别拿不同分词器的 PPL 跨模型硬比！</strong> 本页 5 档模型全部共用同一份 <code>V=8,192</code> 中文 BPE，所以 PPL 可以严格比较；但如果换一个 <code>V=151,668</code> 的词表（如 Qwen2.5），单个 Token 包含更多汉字、单步更难猜，即便模型一样聪明，Token 级 PPL 也会偏高——跨词表对比必须换算成 <strong>BPB（Bits Per Byte，每字节比特数）</strong>：<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>BPB</mtext><mo>=</mo><mfrac><mrow><mtext>Loss</mtext><mo>×</mo><msub><mi>N</mi><mtext>tokens</mtext></msub></mrow><mrow><msub><mi>N</mi><mtext>bytes</mtext></msub><mo>×</mo><mi>ln</mi><mo>⁡</mo><mn>2</mn></mrow></mfrac></mrow><annotation encoding="application/x-tex">\text{BPB} = \frac{\text{Loss} \times N_{\text{tokens}}}{N_{\text{bytes}} \times \ln 2}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord">BPB</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.4423em;vertical-align:-0.5481em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8942em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.10903em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:-0.109em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">bytes</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2901em;"><span></span></span></span></span></span></span><span class="mbin mtight">×</span><span class="mop mtight"><span class="mtight">l</span><span class="mtight">n</span></span><span class="mspace mtight" style="margin-right:0.1952em;"></span><span class="mord mtight">2</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.4159em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">Loss</span></span><span class="mbin mtight">×</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.10903em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:-0.109em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">tokens</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.5481em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span>。</li>
+          <li><strong>为什么 29M 参数只占 ~0.5 GB，峰值显存却高达 5.35 GB？</strong> 这是初学者最容易惊掉下巴的现象：在 <code>AdamW</code> 混合精度训练里，权重 + 梯度 + FP32 主权重与一/二阶动量大约占 <code>16–18 字节/参数</code>（29.1M ≈ 0.5 GB），真正吃掉剩下 <strong>4.8 GB</strong> 的是 <code>Batch=64, L=256</code> 下 10 层保留下来准备做反向传播的<strong>前向激活值（Activations）</strong>和巨大的 <code>(64, 256, 8192)</code> Logits 张量！这正是后续主线 C（训练显存账本）与 Step 05（注意力显存墙）要解决的头号大敌。</li>
+        </ol>
       </div>
 
       <!-- §04 -->
