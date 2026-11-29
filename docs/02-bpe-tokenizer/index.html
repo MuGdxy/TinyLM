@@ -273,11 +273,22 @@
         <li><a href="#sec5">5. 🧪 互动 Byte-Level BPE 实验室</a></li>
         <li><a href="#sec6">6. 放大到千亿模型与论文地图</a></li>
       </ol>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;gap:9px;">
+        <img src="../assets/gemini-hakimi-study.jpg" alt="哈基米学伴" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #c4b5fd;flex-shrink:0;" />
+        <div style="font-size:11.6px;line-height:1.45;color:#4c1d95;"><strong>哈基米放大镜</strong><br/>一起把汉字拆成 UTF-8 字节再贪心粘回来！</div>
+      </div>
     </aside>
 
     <article>
       <div class="hero-pill">Step 02 · 补齐 Step 01 缺失的第一环 · 纯 JS/Python 手写</div>
       <h1>补上缺失的第一环：从零手造 Byte-Level BPE 分词器</h1>
+      <div style="display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#faf5ff,#ecfdf5);border:1px solid #ddd6fe;border-radius:14px;padding:11px 15px;margin:0 0 16px;">
+        <img src="../assets/gemini-hakimi-study.jpg" alt="Gemini 娘（哈基米学伴）" style="width:62px;height:62px;border-radius:50%;object-fit:cover;border:2px solid #c4b5fd;flex-shrink:0;" />
+        <div style="font-size:13.6px;line-height:1.6;color:#334155;">
+          <strong style="color:#5b21b6;">🔍 哈基米小贴士：</strong>
+          「为什么『小猫』在 UTF-8 里占 6 个字节，Emoji <code>🐟</code> 占 4 个字节？滑到下面的实验室点几下『单步合并』，就能亲眼看见 BPE 怎么像拼乐高一样压缩整段话啦！」
+        </div>
+      </div>
       <p>
         在 <strong>Step 01（TinyLM）</strong> 里，我们为了先把 Transformer 内部算清，故意“偷了一个懒”：手工写死了一张只有 12 个词的词表，把切好词的列表 <code>["&lt;BOS&gt;", "小猫", "喜欢", "吃", "鱼", "&lt;EOS&gt;"]</code> 直接喂给模型。
       </p>

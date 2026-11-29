@@ -30,12 +30,46 @@
     a:hover { text-decoration: underline; }
     .wrap { max-width: 920px; margin: 0 auto; padding: 38px 20px 80px; }
     .hero {
-      background: linear-gradient(135deg, #0f172a, #1e293b);
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 58%, #312e81 100%);
       color: #fff;
       border-radius: 20px;
-      padding: 36px 34px;
+      padding: 32px 34px;
       margin-bottom: 28px;
-      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 210px;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 720px) {
+      .hero { grid-template-columns: 1fr; text-align: left; }
+      .hero-mascot { margin: 0 auto; }
+    }
+    .hero-mascot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+    }
+    .hero-mascot img {
+      width: 192px;
+      height: 192px;
+      object-fit: cover;
+      border-radius: 22px;
+      border: 2.5px solid rgba(196, 181, 253, 0.72);
+      box-shadow: 0 10px 28px rgba(124, 58, 237, 0.36);
+      background: #1e1b4b;
+    }
+    .mascot-bubble {
+      font-size: 11.8px;
+      font-weight: 700;
+      color: #ede9fe;
+      background: rgba(139, 92, 246, 0.28);
+      border: 1px solid rgba(196, 181, 253, 0.42);
+      border-radius: 999px;
+      padding: 4px 11px;
+      text-align: center;
+      white-space: nowrap;
     }
     .pill {
       display: inline-block;
@@ -130,14 +164,20 @@
 <body>
   <div class="wrap">
     <header class="hero">
-      <div class="pill">具体 → 抽象 · 最小直觉入门路径</div>
-      <h1>TinyLM：手造小模型，看透大模型</h1>
-      <p>
-        不求大而全，只找一条最容易感知的入门路径：每一步都配<strong>浏览器内可交互实验 + 极简 PyTorch / GPU 视角代码（uv 管理）+ 高杠杆论文原链</strong>，随学习者的真实反馈持续迭代打磨。
-      </p>
-      <div class="hero-actions">
-        <a class="btn primary" href="01-tiny-lm/index.html">🚀 进入 Step 01：手造 740 参数 TinyLM</a>
-        <a class="btn ghost" href="https://github.com/MuGdxy/TinyLM" target="_blank" rel="noopener noreferrer">↗ GitHub 仓库</a>
+      <div>
+        <div class="pill">具体 → 抽象 · 最小直觉入门路径</div>
+        <h1>TinyLM：手造小模型，看透大模型</h1>
+        <p>
+          不求大而全，只找一条最容易感知的入门路径：每一步都配<strong>浏览器内可交互实验 + 极简 PyTorch / GPU 视角代码（uv 管理）+ 高杠杆论文原链</strong>，随学习者的真实反馈持续迭代打磨。
+        </p>
+        <div class="hero-actions">
+          <a class="btn primary" href="01-tiny-lm/index.html">🚀 进入 Step 01：手造 740 参数 TinyLM</a>
+          <a class="btn ghost" href="https://github.com/MuGdxy/TinyLM" target="_blank" rel="noopener noreferrer">↗ GitHub 仓库</a>
+        </div>
+      </div>
+      <div class="hero-mascot">
+        <img src="assets/gemini-hakimi-hero.jpg" alt="Gemini 娘（哈基米猫娘）TinyLM 学习陪伴形象" loading="eager" />
+        <span class="mascot-bubble">✨ 哈基米陪你造小猫吃鱼模型喵~</span>
       </div>
     </header>
 
@@ -200,7 +240,7 @@
     </article>
 
     <footer>
-      <span>TinyLM · Learner-driven LLM intuition path</span>
+      <span>TinyLM · Learner-driven LLM intuition path · 陪伴形象灵感致敬中文社区 Gemini 娘 / 哈基米猫娘（ZipZipPipe 设，非商用教学展示）</span>
       <span>本地运行：<code>uv run python -m http.server 8000 --directory docs</code></span>
     </footer>
   </div>
