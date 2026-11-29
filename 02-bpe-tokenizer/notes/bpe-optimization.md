@@ -20,6 +20,9 @@ $$\min_{\mathbf{M} \in \Omega} \; J(\mathbf{M}) := \sum_{s \in \mathcal{D}} \big
 
 哪怕 $K = 61$，可行域规模 $|\Omega| = \prod_{k=1}^{61}(255 + k)^2 > 256^{122} \approx 10^{293}$，且离散跨行耦合不可导、求全局最优是 NP-hard，因此 BPE 采用**逐行固定、单行精确求解（Greedy Sequential Optimization）**：固定前 $k-1$ 行得到中间语料 $\mathcal{D}^{(k-1)}$，取 $(a_k^*, b_k^*) = \arg\max_{(a,b)} f^{(k-1)}(a,b)$ 使单步长度降幅最大（$\Delta J = -f^{(k-1)}(a,b)$）。
 
+### 2.1 形式语言与自动机视角：BPE = 基于文法的压缩（Grammar-Based Compression）
+把 256 个原始字节看作终结符 $\Sigma$、新造 Token ID $c_k = 255 + k$ 看作非终结符 $N$，则矩阵 $\mathbf{M}$ 的第 $k$ 行对应一条无环的乔姆斯基范式（CNF）上下文无关文法产生式 $c_k \to a_k\,b_k$。编码新句子时，按 **Merge Rank 优先级消歧表**不断执行**自底向上规约** $a_k\,b_k \Rightarrow c_k$，保证规约出唯一确定的语法树。最小化 $J(\mathbf{M})$ 正对应理论计算机科学中著名的**基于文法的压缩（Kieffer & Yang 2000）**与**最小文法问题（Smallest Grammar Problem，Charikar et al. 2005，已证明 NP-hard）**。
+
 ## 3. 能否改造成连续参数优化？—— Unigram LM（SentencePiece）完整拆解
 
 Google 提出的 **Unigram LM**（[`arXiv:1804.10959`](https://arxiv.org/abs/1804.10959)）将离散合并矩阵换成了候选词池上的**连续概率向量** $\mathbf{p} \in \Delta^{|\mathcal{V}_{\text{seed}}|-1}$，按「建超大候选池 → EM 连续校准概率 → 自顶向下剪枝」三阶段把词表收敛至目标大小 $V$：
