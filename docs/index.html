@@ -229,6 +229,20 @@
       </div>
     </article>
 
+    <article class="step-card">
+      <div class="step-num">STEP 04</div>
+      <div class="step-body">
+        <h2>专题学习路线图：从 Step 01–03 生长出去的 5 条主线</h2>
+        <p>
+          承上启下的轻量路线总览：明确所有前沿专题都必须<strong>从 Step 01–03 的具体代码、张量与公式出发</strong>，划出注意力与显存墙、容量扩展、训练系统、推理工程、后训练对齐 5 条主线，并确定首个落地专题为 <strong>Step 05：MHA → GQA → MLA</strong>。
+        </p>
+        <div class="step-links">
+          <a class="chip hot" href="04-roadmap/index.html">🗺️ 打开 Step 04 专题路线总览</a>
+          <a class="chip" href="https://github.com/MuGdxy/TinyLM/blob/main/04-roadmap/README.md" target="_blank" rel="noopener noreferrer">📘 本步说明</a>
+        </div>
+      </div>
+    </article>
+
     <article class="step-card extra">
       <div class="step-num">EXTRA · 专题</div>
       <div class="step-body">
@@ -245,11 +259,11 @@
     </article>
 
     <article class="step-card future">
-      <div class="step-num">STEP 04+</div>
+      <div class="step-num">STEP 05</div>
       <div class="step-body">
-        <h2>下一步路线（随学习反馈共创中）</h2>
+        <h2>下一站（首个正式专题）：MHA → GQA → MLA 与注意力显存墙</h2>
         <p>
-          继续按真实学习反馈逐个拆解细节：例如 <strong>RoPE 旋转位置编码深挖</strong>、<strong>MHA → GQA → MLA（DeepSeek-V2）</strong>、<strong>MoE 稀疏专家</strong> 或 <strong>GRPO 强化学习</strong>。
+          从 Step 01/03 的 <code>kv_cache</code> 出发，亲手改写 <code>TinyLM</code> 的注意力层：对比 <strong>MHA（多头注意力）</strong>、<strong>GQA（分组查询注意力）</strong> 与 DeepSeek 的 <strong>MLA（多头潜在注意力 + 矩阵吸收）</strong>，算清 128K 上下文下的显存账本！
         </p>
       </div>
     </article>

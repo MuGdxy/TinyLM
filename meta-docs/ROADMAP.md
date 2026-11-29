@@ -12,8 +12,9 @@
 | **Step 01** | `01-tiny-lm/` · `docs/01-tiny-lm/` | 用 740 参数微型 Transformer 打通端到端全局直觉（Embedding → RoPE → MHA → Residual/RMSNorm/FFN → LM Head → 交叉熵训练 → KV Cache） | ✅ **已收敛（v1 完结）** |
 | **Step 02** | `02-bpe-tokenizer/` · `docs/02-bpe-tokenizer/` | 补齐 Step 01 缺失的第一环：从 256 UTF-8 字节手造 Byte-Level BPE 分词器，并打通 CPU 分词 → GPU `torch.long` 张量 | 🚧 **初版已上线，进入反馈打磨阶段** |
 | **Step 03** | `03-end-to-end-lm/` · `docs/03-end-to-end-lm/` | 端到端完整闭环（HF Rust BPE + Step 01 `TinyLM` 的解耦 `train`/`infer` 工程）与逐行代码×公式精讲总复习 | ✅ **已上线** |
+| **Step 04** | `04-roadmap/` · `docs/04-roadmap/` | 专题学习轻量路线总览：明确“一切专题从 Step 01–03 具体代码/张量出发”的延展思路，划出 5 条专题主线 | ✅ **已上线** |
+| **Step 05** | `05-mha-gqa-mla/`（筹备中） | 首个正式专题：从 Step 01/03 的 `kv_cache` 出发，拆解 **MHA → GQA → MLA（DeepSeek 矩阵吸收）** 与注意力显存墙 | 🔥 **下一站** |
 | **EXTRA（未编号专题）** | `extra-distillation/` · `docs/extra-distillation/` | 热点概念插播：直接复用 Step 01 的 **740 参数 TinyLM** 演示把任意大模型蒸馏进微型学生（暗知识、温度 $T$、黑盒/白盒/OPD、Google 云蒸馏服务与 GPU 显存账本） | ✅ **已上线** |
-| **Step 04+** | 规划中 | 按“组件深挖 → GPU 硬件与显存墙 → 前沿扩展”逐章拆解（见下方候选池） | 🔜 **待与学习者确认下一跳** |
 
 ---
 

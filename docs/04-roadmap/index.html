@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Step 04：专题学习路线图 · 从 Step 01–03 生长出去的 LLM 地图 · TinyLM</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-3: #64748b;
+      --accent: #059669;
+      --accent-2: #2563eb;
+      --opt: #6d28d9;
+      --warn: #d97706;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: var(--font); background: var(--bg); color: var(--text);
+      line-height: 1.76; -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: var(--mono); font-size: 0.87em;
+      background: #f1f5f9; padding: 1.5px 5px; border-radius: 5px; color: #0f172a;
+    }
+
+    /* Topbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1040px; margin: 0 auto; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14.5px; }
+    .brand-tag {
+      font-family: var(--mono); font-size: 11.5px; font-weight: 800;
+      padding: 3px 8px; border-radius: 6px; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe;
+    }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      font-size: 12.6px; font-weight: 650; padding: 5px 11px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--text-2);
+    }
+    .nav-btn:hover { border-color: var(--accent-2); color: var(--accent-2); text-decoration: none; }
+
+    .wrap { max-width: 1040px; margin: 26px auto 80px; padding: 0 20px; }
+    article {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 34px 38px 44px; box-shadow: 0 4px 20px rgba(15,23,42,0.045);
+    }
+    @media (max-width: 680px) { article { padding: 22px 18px 32px; } }
+
+    .hero-row {
+      display: grid; grid-template-columns: minmax(0, 1fr) 156px; gap: 22px; align-items: center;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 720px) { .hero-row { grid-template-columns: 1fr; } }
+    .mascot-card {
+      display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+    }
+    .mascot-card img {
+      width: 136px; height: 136px; object-fit: cover; border-radius: 18px;
+      border: 2px solid #ddd6fe; box-shadow: 0 8px 18px rgba(109,40,217,0.14);
+    }
+    .mascot-card span { font-size: 11.6px; font-weight: 700; color: #5b21b6; line-height: 1.4; }
+
+    .hero-pill {
+      display: inline-block; font-size: 12px; font-weight: 750; padding: 4px 11px;
+      border-radius: 999px; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 12px; font-size: clamp(23px, 3vw, 31px); line-height: 1.26; letter-spacing: -0.02em; }
+    h2 {
+      margin: 30px 0 12px; font-size: 19.5px; padding-bottom: 7px;
+      border-bottom: 2px solid var(--surface-2); display: flex; align-items: center; gap: 10px;
+    }
+    .sec-no {
+      font-family: var(--mono); font-size: 12.2px; font-weight: 800;
+      padding: 2px 8px; border-radius: 7px; background: #0f172a; color: #fff;
+    }
+    p { margin: 0 0 13px; color: var(--text-2); font-size: 15px; }
+
+    .principle-box {
+      background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%);
+      border: 1.5px solid #c7d2fe; border-radius: 14px; padding: 16px 20px; margin: 16px 0 22px;
+    }
+    .principle-box strong { color: #1e1b4b; }
+
+    .svg-box {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; margin: 16px 0 24px; overflow-x: auto;
+    }
+
+    /* Track cards */
+    .tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+    @media (max-width: 780px) { .tracks { grid-template-columns: 1fr; } }
+
+    .track {
+      border: 1px solid var(--border); border-radius: 14px; padding: 18px 19px;
+      background: #fff; display: flex; flex-direction: column; gap: 9px;
+    }
+    .track.spotlight {
+      grid-column: 1 / -1;
+      border: 2px solid #2563eb;
+      background: linear-gradient(180deg, #eff6ff 0%, #ffffff 42%);
+      box-shadow: 0 6px 20px rgba(37,99,235,0.08);
+    }
+    .track-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .track-id {
+      font-family: var(--mono); font-size: 11.8px; font-weight: 800; padding: 3px 9px; border-radius: 7px;
+      background: #0f172a; color: #fff;
+    }
+    .track.spotlight .track-id { background: #2563eb; }
+    .status-pill {
+      font-size: 11.6px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+    }
+    .status-pill.next { background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; }
+    .status-pill.live { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .status-pill.plan { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+
+    .track h3 { margin: 0; font-size: 16.5px; color: var(--text); }
+    .anchor {
+      font-size: 13.2px; background: #f8fafc; border-left: 3px solid #059669;
+      padding: 7px 11px; border-radius: 7px; color: var(--text-2);
+    }
+    .track ul { margin: 2px 0 0; padding-left: 19px; font-size: 13.8px; color: var(--text-2); }
+    .track li { margin-bottom: 5px; }
+    .track-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+    .chip {
+      font-size: 12.2px; font-weight: 700; padding: 4px 10px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #f8fafc; color: var(--text);
+    }
+    .chip:hover { border-color: var(--accent-2); color: var(--accent-2); text-decoration: none; }
+    .chip.hot { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+    .footer-nav {
+      margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: 13.8px; font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-tag">STEP 04</span>
+        <span>专题学习路线图（轻量总览）</span>
+      </div>
+      <nav class="nav-links">
+        <a class="nav-btn" href="../index.html">🏠 首页</a>
+        <a class="nav-btn" href="../01-tiny-lm/index.html">Step 01</a>
+        <a class="nav-btn" href="../02-bpe-tokenizer/index.html">Step 02</a>
+        <a class="nav-btn" href="../03-end-to-end-lm/index.html">Step 03</a>
+        <a class="nav-btn" href="../extra-distillation/index.html">EXTRA 蒸馏</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <article>
+      <div class="hero-row">
+        <div>
+          <div class="hero-pill">STEP 04 · 承上启下 · 专题延展总览</div>
+          <h1>从 Step 01–03 生长出去：大模型专题学习路线图</h1>
+          <p style="margin-bottom:0;">
+            学完 <strong>Step 01–03</strong>，我们已经亲手打通了最小但完整的闭环：<strong>原始字符串 → Rust Byte-Level BPE → PyTorch TinyLM 训练落盘 → Prefill &amp; KV Cache 流式推理</strong>。从现在开始，我们不再从零另起炉灶，而是把 Step 01–03 当作“主干”，按专题一枝一叶往前沿大语言模型（LLM）延伸。
+          </p>
+        </div>
+        <div class="mascot-card">
+          <img src="../assets/gemini-hakimi-study.jpg" alt="哈基米猫娘陪你规划 Step 04 专题路线" />
+          <span>每棵新树枝都长在 01–03 的代码上喵~</span>
+        </div>
+      </div>
+
+      <div class="principle-box">
+        <strong>🌱 本仓库唯一的延展铁律：永远从 Step 01–03 的具体代码点出发</strong><br />
+        前沿论文里看起来眼花缭乱的名词（GQA、MLA、FlashAttention、MoE、FP8、PagedAttention、SFT、GRPO……），其实全都是为了解决 <strong>Step 01–03 代码里某几行在“放大 10,000 倍后撞上的真实瓶颈”</strong>。因此每个专题都会先指明：<em>“它对应 Step 01–03 的哪一行代码 / 哪个张量？”</em>，再做最小增量实验，绝不凭空堆术语。
+      </div>
+
+      <h2><span class="sec-no">01</span> 一图看懂：5 条专题主线如何从 Step 01–03 长出来</h2>
+      <div class="svg-box">
+        <svg viewBox="0 0 880 280" width="100%" style="display:block;min-width:660px;" role="img" aria-label="Step 01-03 生长出 5 条专题主线的地图">
+          <defs>
+            <marker id="a1" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+            </marker>
+            <marker id="a2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+            </marker>
+          </defs>
+          <!-- Trunk -->
+          <rect x="14" y="54" width="218" height="172" rx="14" fill="#0f172a" />
+          <text x="123" y="84" text-anchor="middle" font-size="13" font-weight="800" fill="#6ee7b7" font-family="ui-monospace, monospace">主干：STEP 01 — 03</text>
+          <text x="123" y="108" text-anchor="middle" font-size="12" fill="#e2e8f0">01 · TinyLM（RoPE/MHA/FFN/KV）</text>
+          <text x="123" y="132" text-anchor="middle" font-size="12" fill="#e2e8f0">02 · Byte-Level BPE 分词器</text>
+          <text x="123" y="156" text-anchor="middle" font-size="12" fill="#e2e8f0">03 · train + infer 完整闭环</text>
+          <line x1="34" y1="176" x2="212" y2="176" stroke="#334155" stroke-width="1" />
+          <text x="123" y="200" text-anchor="middle" font-size="11" fill="#94a3b8">所有专题必须锚定此处代码</text>
+
+          <!-- Connectors -->
+          <path d="M 232 82 C 285 82, 285 36, 338 36" fill="none" stroke="#2563eb" stroke-width="2.4" marker-end="url(#a1)" />
+          <path d="M 232 112 C 285 112, 285 90, 338 90" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#a2)" />
+          <path d="M 232 140 L 338 140" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#a2)" />
+          <path d="M 232 168 C 285 168, 285 192, 338 192" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#a2)" />
+          <path d="M 232 198 C 285 198, 285 244, 338 244" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#a2)" />
+
+          <!-- Branch A (Next!) -->
+          <rect x="344" y="12" width="522" height="44" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2" />
+          <text x="360" y="31" font-size="12.5" font-weight="800" fill="#1d4ed8">A. 注意力与显存墙  ←  锚点：kv_cache / n_heads / scores / RoPE</text>
+          <text x="360" y="47" font-size="11.2" fill="#1e3a8a">🔥 Step 05 首个专题：MHA → GQA → MLA（DeepSeek 矩阵吸收）· 后续 FlashAttention / 长上下文</text>
+
+          <!-- Branch B -->
+          <rect x="344" y="66" width="522" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3" />
+          <text x="360" y="85" font-size="12.5" font-weight="800" fill="#0f172a">B. 容量扩展与架构进化  ←  锚点：密集 FFN / 残差 / 70.9% 词表矩阵</text>
+          <text x="360" y="101" font-size="11.2" fill="#475569">SwiGLU → MoE 稀疏专家 · Weight Tying（权重绑定）· Scaling Laws</text>
+
+          <!-- Branch C -->
+          <rect x="344" y="120" width="522" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3" />
+          <text x="360" y="139" font-size="12.5" font-weight="800" fill="#0f172a">C. 训练系统与数值精度  ←  锚点：FP32 AdamW / loss.backward() / Batch</text>
+          <text x="360" y="155" font-size="11.2" fill="#475569">训练显存账本 · BF16 / FP8 混合精度 · 分布式并行（DP / TP / PP / EP）</text>
+
+          <!-- Branch D -->
+          <rect x="344" y="172" width="522" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3" />
+          <text x="360" y="191" font-size="12.5" font-weight="800" fill="#0f172a">D. 推理系统与解码工程  ←  锚点：Prefill → Decode 两幕戏 / 采样策略</text>
+          <text x="360" y="207" font-size="11.2" fill="#475569">GPU Roofline（算力墙 vs 带宽墙）· vLLM PagedAttention · 投机解码与量化</text>
+
+          <!-- Branch E -->
+          <rect x="344" y="224" width="522" height="44" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.4" />
+          <text x="360" y="243" font-size="12.5" font-weight="800" fill="#047857">E. 后训练与能力对齐  ←  锚点：续写基座 + ignore_index 掩码 Loss</text>
+          <text x="360" y="259" font-size="11.2" fill="#14532d">✅ 模型蒸馏（EXTRA 已上线）· SFT 监督微调 · DPO → GRPO（DeepSeek-R1）</text>
+        </svg>
+      </div>
+
+      <h2><span class="sec-no">02</span> 5 条专题主线卡片（按需逐步填满，不贪大求全）</h2>
+      <div class="tracks">
+        <!-- Track A Spotlight -->
+        <section class="track spotlight">
+          <div class="track-head">
+            <span class="track-id">主线 A · 首个落地专题</span>
+            <span class="status-pill next">🚀 下一站：Step 05</span>
+          </div>
+          <h3>注意力机制演进与显存墙：<code>MHA → GQA → MLA</code></h3>
+          <div class="anchor">
+            <strong>锚定 Step 01 &amp; 03：</strong><code>tinylm_torch.py</code> 中的 <code>n_heads</code> 多头切分、<code>kv_cache</code> 缓存张量 <code>(B, H, L, d_h)</code>、注意力得分矩阵 <code>(B, H, L, L)</code> 与 RoPE（Rotary Position Embedding，旋转位置编码）的 <code>start_pos</code>。
+          </div>
+          <ul>
+            <li><strong>Step 05（马上开讲）：MHA（Multi-Head Attention，多头注意力）→ GQA（Grouped-Query Attention，分组查询注意力）→ MLA（Multi-head Latent Attention，多头潜在注意力）</strong>——直接改写 Step 01 的注意力层，算清 70B/128K 上下文下的 KV Cache 显存爆炸，并用代码跑通 DeepSeek 的低秩潜向量压缩与矩阵吸收！</li>
+            <li><strong>后续待扩展：</strong>FlashAttention（利用 GPU 片上 SRAM 绕开 HBM 显存墙）、RoPE 长上下文外推（NTK / YaRN）。</li>
+          </ul>
+          <div class="track-links">
+            <a class="chip" href="../01-tiny-lm/index.html">回看 Step 01：MHA 与 KV Cache</a>
+            <a class="chip" href="../03-end-to-end-lm/index.html">回看 Step 03：Prefill / Decode 代码</a>
+          </div>
+        </section>
+
+        <!-- Track B -->
+        <section class="track">
+          <div class="track-head">
+            <span class="track-id">主线 B</span>
+            <span class="status-pill plan">🔜 待展开</span>
+          </div>
+          <h3>容量扩展与架构进化</h3>
+          <div class="anchor">
+            <strong>锚定 Step 01 &amp; 03：</strong>2 层密集 FFN（Feed-Forward Network，前馈网络）、残差加法、以及 Step 03 实测占 70.9% 参数的 <code>tok_emb / lm_head</code>。
+          </div>
+          <ul>
+            <li><strong>SwiGLU → MoE（Mixture of Experts，混合专家）</strong>：把 1 个 FFN 拆成多专家 + Router 门控路由（DeepSeekMoE）。</li>
+            <li><strong>Weight Tying（权重绑定）</strong>与 <strong>Scaling Laws（缩放定律）</strong>。</li>
+          </ul>
+        </section>
+
+        <!-- Track C -->
+        <section class="track">
+          <div class="track-head">
+            <span class="track-id">主线 C</span>
+            <span class="status-pill plan">🔜 待展开</span>
+          </div>
+          <h3>训练系统与数值精度</h3>
+          <div class="anchor">
+            <strong>锚定 Step 03：</strong><code>e2e_tinylm.py</code> 里的 FP32 <code>AdamW</code> 优化器、<code>loss.backward()</code> 与单卡小 Batch。
+          </div>
+          <ul>
+            <li><strong>训练显存账本</strong>：权重、梯度、AdamW 一/二阶动量与激活值重计算。</li>
+            <li><strong>BF16 / FP8 混合精度</strong>与分布式并行（DP 数据 / TP 张量 / PP 流水线 / EP 专家并行）。</li>
+          </ul>
+        </section>
+
+        <!-- Track D -->
+        <section class="track">
+          <div class="track-head">
+            <span class="track-id">主线 D</span>
+            <span class="status-pill plan">🔜 待展开</span>
+          </div>
+          <h3>推理系统与解码工程</h3>
+          <div class="anchor">
+            <strong>锚定 Step 03：</strong><code>infer_e2e()</code> 的 Prefill / Decode 两幕戏与 <code>sample_next_token()</code>。
+          </div>
+          <ul>
+            <li><strong>GPU Roofline（屋顶线模型）</strong>：为何 Prefill 卡算力、Decode 卡显存带宽。</li>
+            <li><strong>vLLM PagedAttention（分页注意力）</strong>、投机解码（Speculative Decoding）与权重量化。</li>
+          </ul>
+        </section>
+
+        <!-- Track E -->
+        <section class="track">
+          <div class="track-head">
+            <span class="track-id">主线 E</span>
+            <span class="status-pill live">✅ 已有 1 篇上线</span>
+          </div>
+          <h3>后训练与能力对齐</h3>
+          <div class="anchor">
+            <strong>锚定 Step 03：</strong>只会续写的基座模型 + <code>F.cross_entropy(..., ignore_index=pad_id)</code> 掩码损失。
+          </div>
+          <ul>
+            <li><strong>SFT（Supervised Fine-Tuning，监督微调）</strong>：只对回复段算 Loss，把续写基座变成对话助手。</li>
+            <li><strong>DPO（Direct Preference Optimization，直接偏好优化）→ GRPO（Group Relative Policy Optimization，组相对策略优化）</strong>（DeepSeek-R1 推理强化学习）。</li>
+            <li><strong>模型蒸馏（Model Distillation）</strong>：已作为 EXTRA 专题抢先上线！</li>
+          </ul>
+          <div class="track-links">
+            <a class="chip hot" href="../extra-distillation/index.html">✨ 进入已上线专题：模型蒸馏</a>
+          </div>
+        </section>
+      </div>
+
+      <div class="footer-nav">
+        <a href="../03-end-to-end-lm/index.html">← 上一步：Step 03 端到端代码 × 公式精讲</a>
+        <a href="../index.html">🏠 返回 TinyLM 总目录</a>
+      </div>
+    </article>
+  </div>
+</body>
+</html>
