@@ -208,6 +208,37 @@
     .term-box .ok { color: #6ee7b7; }
     .term-box .hi { color: #fde68a; }
 
+    .svg-box {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 14px 12px; margin: 16px 0 20px; overflow-x: auto;
+    }
+    .svg-caption { font-size: 12.8px; color: var(--text-3); text-align: center; margin-top: 8px; }
+
+    .diff-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0 22px;
+    }
+    @media (max-width: 820px) { .diff-grid { grid-template-columns: 1fr; } }
+    .diff-card {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 15px 16px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .diff-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .diff-tag {
+      font-family: var(--mono); font-size: 11.4px; font-weight: 800; padding: 2px 8px;
+      border-radius: 6px; background: #ede9fe; color: #6d28d9;
+    }
+    .diff-loc { font-family: var(--mono); font-size: 11.4px; color: var(--text-3); }
+    .diff-card h3 { margin: 2px 0 0; font-size: 15px; color: var(--text); }
+    .diff-card p { margin: 0; font-size: 13.5px; color: var(--text-2); line-height: 1.65; }
+    .diff-pre {
+      margin: 2px 0 0; background: #0f172a; color: #e2e8f0; border-radius: 9px;
+      padding: 10px 12px; font-family: var(--mono); font-size: 11.8px; line-height: 1.55;
+      overflow-x: auto; white-space: pre;
+    }
+    .diff-pre .add { color: #6ee7b7; }
+    .diff-pre .cm { color: #94a3b8; }
+    .diff-pre .hi { color: #fde68a; }
+
     .token-strip { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
     .tok-chip {
       font-family: var(--mono); font-size: 12.5px; font-weight: 700;
@@ -248,7 +279,7 @@
     <aside class="toc">
       <div class="toc-title">本页目录</div>
       <ol>
-        <li><a href="#s1">01 · 核心架构零改动：只加层数与宽度</a></li>
+        <li><a href="#s1">01 · 接续 Step 03：网络流程图 &amp; 4 处增量代码</a></li>
         <li><a href="#s2">02 · 为什么要同步放大数据？Scaling Law</a></li>
         <li><a href="#s3">03 · RTX 5090 实测账本 &amp; 交互曲线</a></li>
         <li><a href="#s4">04 · 交互对比：同 Prompt 五档编故事</a></li>
@@ -261,17 +292,25 @@
     <article>
       <div class="hero-row">
         <div>
-          <div class="hero-pill">EXTRA #2 · 承接 Step 03 · 实跑数据驱动</div>
+          <div class="hero-pill">EXTRA #2 · 紧接 Step 03 推荐阅读 · 本地 GPU 实跑驱动</div>
           <h1>Scaling Law 实战：不改核心架构，纯靠规模让中文故事智能涌现</h1>
           <p style="margin-bottom:0;">
-            学完 <strong>Step 01–03</strong>，很多同学会有同一个灵魂发问：<em>“我们写的单层 TinyLM 只会背 4 句‘小猫喜欢吃鱼’，离真正的语言模型是不是还差什么极其神秘的黑科技？”</em><br />
-            今天我们在本地 <strong>NVIDIA GeForce RTX 5090</strong> 上做一次硬核实证：<strong>一行不改 Step 01–03 的核心 Transformer 数学原理</strong>（完全相同的 <code>RMSNorm + RoPE + Causal MHA + SiLU FFN</code>），仅把层数从 <code>1 → 10</code>、隐层维度从 <code>64 → 512</code>，喂进 35 万篇真实中文童话故事，亲眼看它如何从复读机进化成“一本正经编完整中文童话”的故事大王！
+            学完 <strong>Step 01–03</strong> 并看懂 <code>e2e_tinylm.py</code> 后，很多同学会有同一个灵魂发问：<em>“我们写的单层 TinyLM 只会背 4 句‘小猫喜欢吃鱼’，离真正会写故事的语言模型还差什么神秘黑科技？”</em><br />
+            本页紧接 Step 03，<strong>一行不改核心 Transformer 数学原理</strong>，只带你定位代码里的 <strong>4 处规模化扩展</strong>，在本地 <strong>NVIDIA GeForce RTX 5090</strong> 上把层数堆到 10 层、喂进 35 万篇真实中文童话，亲眼看语言智能如何凭规模涌现！
           </p>
         </div>
         <div class="mascot-card">
           <img src="../assets/gemini-hakimi-study.jpg" alt="哈基米猫娘在 RTX 5090 上炼中文故事模型" />
-          <span>不换配方只加火候，小猫真会编故事了喵~</span>
+          <span>看懂 01–03 代码，只改 4 处就能炼故事大王喵~</span>
         </div>
+      </div>
+
+      <div class="callout info" style="margin-top:4px;">
+        <div class="callout-title">🧭 阅读定位与说明（建议先完成 Step 01–03 再读本页）</div>
+        <ul style="margin-bottom:0;">
+          <li><strong>与 Step 03 零重复分工</strong>：如果你还没复习 Step 01–03 的逐行源码与公式，建议先回到 <a href="../03-end-to-end-lm/index.html"><strong>Step 03 端到端代码×公式精讲</strong></a>。本页不再复述 <code>RMSNorm</code>、<code>RoPE</code>、<code>Q/K/V</code> 与 <code>SiLU FFN</code> 的基础实现，而是只讲清：<strong>“在 <code>e2e_tinylm.py</code> 之上，到底扩展了哪 4 处？”</strong></li>
+          <li><strong>为什么本页没有“网页端一键训练按钮”？</strong>：Step 01 只有 740 个参数，浏览器 JS 1 秒就能算完；而本页最强的 <code>L+</code> 档达到 <strong>2,911 万参数 × 1.2 亿 Token（约 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.1</mn><mo>×</mo><mn>1</mn><msup><mn>0</mn><mn>16</mn></msup></mrow><annotation encoding="application/x-tex">2.1 \times 10^{16}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2.1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">16</span></span></span></span></span></span></span></span></span></span></span></span> 次浮点运算）</strong>，远超浏览器算力上限。因此本页直接呈现我们在本地 <strong>NVIDIA GeForce RTX 5090</strong> 上实跑采集的真实训练日志、交互曲线与五档故事原件，并把完整复现命令放在 <a href="#s6">§06</a>，欢迎你拉下代码在本地亲手跑一遍！</li>
+        </ul>
       </div>
 
       <div class="kpi-strip">
@@ -298,63 +337,207 @@
       </div>
 
       <!-- §01 -->
-      <h2 id="s1"><span class="sec-no">01</span> 从 Step 03 到 Scaling Law：核心架构零改动，只补 3 个工程标配</h2>
+      <h2 id="s1"><span class="sec-no">01</span> 接续 Step 03：网络流程图 &amp; 代码究竟扩展了哪 4 处？</h2>
       <p>
-        打开本专题的代码 <a href="https://github.com/MuGdxy/TinyLM/blob/main/extra-scaling-law/scaling_tinylm.py" target="_blank" rel="noopener noreferrer"><code>extra-scaling-law/scaling_tinylm.py</code></a>，你会发现核心的 <code>TransformerBlock</code> 几乎就是把 Step 01/03 里的那 1 层放进了 <code>nn.ModuleList([TransformerBlock(...) for _ in range(n_layers)])</code>。我们没有换掉注意力机制，没有换掉激活函数，也没有引入任何外部预训练权重——<strong>完全从随机初始化开始从零预训练（Pre-training from Scratch）</strong>。
-      </p>
-      <p>
-        唯一补齐的，是 Step 03 结尾就已经提前预告过的 <strong>3 个工业级“零算力浪费”工程标配</strong>：
+        如果你刚走查完 Step 03 的 <a href="../03-end-to-end-lm/index.html"><code>03-end-to-end-lm/e2e_tinylm.py</code></a>，打开本页的 <a href="https://github.com/MuGdxy/TinyLM/blob/main/extra-scaling-law/scaling_tinylm.py" target="_blank" rel="noopener noreferrer"><code>extra-scaling-law/scaling_tinylm.py</code></a> 会觉得无比眼熟：<strong>90% 的数学计算与 Step 03 一模一样</strong>（完全相同的 <code>RMSNorm</code>、<code>RoPE</code>、<code>QKV</code>、<code>SiLU FFN</code> 与自回归 <code>CrossEntropy</code>，零预训练权重、纯从随机初始化开始）。我们只做了下面图中 <strong>紫色标注的 4 处规模化扩展</strong>：
       </p>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>维度</th>
-              <th>Step 03 端到端教学版（<code>e2e_tinylm.py</code>）</th>
-              <th>EXTRA #2 实战版（<code>scaling_tinylm.py</code>）</th>
-              <th>为什么放大后必须改？</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>核心 Transformer 原理</strong></td>
-              <td><code>Pre-RMSNorm + RoPE + Causal MHA + SiLU FFN</code>（1 层）</td>
-              <td><strong>100% 相同</strong>，仅堆叠 <code>n_layers = 1 / 4 / 6 / 10</code>、拉宽 <code>d_model = 64 → 512</code></td>
-              <td>严格控制变量，证明涌现来自 <strong>Scale（规模）</strong>而非换算法</td>
-            </tr>
-            <tr>
-              <td><strong>词表矩阵（Embedding / Head）</strong></td>
-              <td><code>tok_emb</code> 与 <code>lm_head</code> 两份独立参数（占总参数 70.9%）</td>
-              <td><strong>Weight Tying（权重绑定）</strong>：<code>lm_head.weight = tok_emb.weight</code></td>
-              <td>在 <code>V=8,192</code> 下直接省掉一半词表参数，让小档位模型把宝贵参数留给 Transformer 主体</td>
-            </tr>
-            <tr>
-              <td><strong>数据批处理方式</strong></td>
-              <td>Dynamic Padding（短句补 <code>&lt;PAD&gt;</code>，算 Loss 时掩掉）</td>
-              <td><strong>Sequence Packing（序列拼接）</strong>：故事间用 <code>&lt;EOS&gt;</code> 拼接成 4,592 万连续 Token 流，按 <code>L=256</code> 无缝切窗</td>
-              <td><strong>0% <code>&lt;PAD&gt;</code> 算力浪费</strong>，GPU 每个计算单元都在算真实中文故事</td>
-            </tr>
-            <tr>
-              <td><strong>GPU 精度与注意力内核</strong></td>
-              <td>FP32 手写 <code>q @ k.T / sqrt(d_h)</code> + 显式下三角 Mask</td>
-              <td><strong>BF16（Brain Floating Point 16）</strong> + PyTorch <strong>SDPA（Scaled Dot-Product Attention，缩放点积注意力）</strong>（自动调用 FlashAttention）</td>
-              <td>RTX 5090 Tensor Core 满血狂飙，XS 档冲到 <strong>259 万 Token/秒</strong>，整套实验 5 分钟跑完！</td>
-            </tr>
-            <tr>
-              <td><strong>中文分词器</strong></td>
-              <td>4 句小语料 + 严格防跨字正则（<code>V=310</code>）</td>
-              <td>8 万篇真实故事 + 工业级大语料正则 <code>p{L}+</code> 训练的 Rust Byte-Level BPE（<code>V=8,192</code>）</td>
-              <td>把高频中文词/短语自然压成单 Token，256 Token 窗口足以装下整篇完整短故事</td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="svg-box">
+        <svg viewBox="0 0 860 390" width="100%" style="display:block;min-width:650px;" role="img" aria-label="从 Step 03 单层 TinyLM 扩展到 EXTRA #2 多层 ScaledTinyLM 的网络与数据流程图">
+          <defs>
+            <marker id="arr-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+            </marker>
+            <marker id="arr-purp" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed" />
+            </marker>
+            <marker id="arr-purp-rev" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 10 1 L 0 5 L 10 9 z" fill="#7c3aed" />
+            </marker>
+          </defs>
+
+          <!-- Background Frame for BF16 + Cosine LR -->
+          <rect x="218" y="10" width="630" height="368" rx="16" fill="#faf5ff" stroke="#ddd6fe" stroke-width="1.6" stroke-dasharray="6,4" />
+          <text x="234" y="30" font-size="11.5" font-weight="800" fill="#6d28d9" font-family="ui-monospace,monospace">ScaledTinyLM（EXTRA #2 · 全程 torch.amp.autocast(bfloat16) + Cosine Warmup LR）</text>
+
+          <!-- Left Column: Step 03 Anchor -->
+          <rect x="12" y="42" width="186" height="304" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="105" y="64" text-anchor="middle" font-size="12" font-weight="800" fill="#334155">Step 03 已有骨架</text>
+          <text x="105" y="80" text-anchor="middle" font-size="10.5" fill="#64748b">e2e_tinylm.py（不再复述）</text>
+          <rect x="26" y="94" width="158" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="105" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">Dynamic Padding</text>
+          <text x="105" y="124" text-anchor="middle" font-size="10" fill="#64748b">补 &lt;PAD&gt; + ignore_index</text>
+          <rect x="26" y="142" width="158" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="105" y="158" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">独立 tok_emb / lm_head</text>
+          <text x="105" y="172" text-anchor="middle" font-size="10" fill="#64748b">两份词表矩阵（占 70.9%）</text>
+          <rect x="26" y="190" width="158" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="105" y="208" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">单层平铺 Block (L=1)</text>
+          <text x="105" y="224" text-anchor="middle" font-size="10" fill="#64748b">手写 q@k.T + 下三角 Mask</text>
+          <rect x="26" y="246" width="158" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="105" y="262" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">单个 kv_cache</text>
+          <text x="105" y="276" text-anchor="middle" font-size="10" fill="#64748b">FP32 · 4 句小语料</text>
+          <text x="105" y="312" text-anchor="middle" font-size="11" font-weight="800" fill="#059669">核心数学 100% 保留 →</text>
+          <text x="105" y="328" text-anchor="middle" font-size="10" fill="#64748b">RMSNorm / RoPE / SiLU FFN</text>
+
+          <!-- Connector Left -> Right -->
+          <line x1="198" y1="194" x2="230" y2="194" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#arr-purp)" />
+
+          <!-- EXT ④: Sequence Packing (Top Row inside right box) -->
+          <rect x="236" y="44" width="594" height="54" rx="11" fill="#ffffff" stroke="#7c3aed" stroke-width="2" />
+          <rect x="244" y="51" width="58" height="20" rx="5" fill="#7c3aed" />
+          <text x="273" y="65" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff">扩展 ④</text>
+          <text x="312" y="65" font-size="12" font-weight="800" fill="#0f172a">Sequence Packing（0 &lt;PAD&gt; 连续张量流 · 35 万篇中文故事 → 4,592 万 uint16 Token）</text>
+          <text x="246" y="86" font-size="11" fill="#475569" font-family="ui-monospace,monospace">[故事1]&lt;EOS&gt;[故事2]&lt;EOS&gt;[故事3]...  ──►  O(1) 随机切片 x_ids (B=64, L=256), y_ids (B=64, L=256)</text>
+
+          <!-- Arrow Packing -> tok_emb -->
+          <line x1="330" y1="98" x2="330" y2="124" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)" />
+
+          <!-- tok_emb box -->
+          <rect x="236" y="128" width="188" height="48" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.5" />
+          <text x="330" y="148" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">tok_emb (V=8192, D)</text>
+          <text x="330" y="165" text-anchor="middle" font-size="10.5" fill="#64748b" font-family="ui-monospace,monospace">输出 h: (B, L, D)</text>
+
+          <!-- Arrow tok_emb -> Block Stack -->
+          <line x1="424" y1="152" x2="454" y2="152" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)" />
+
+          <!-- EXT ①: N-Layer Stack Box -->
+          <rect x="458" y="114" width="248" height="172" rx="13" fill="#ffffff" stroke="#7c3aed" stroke-width="2.2" />
+          <rect x="468" y="122" width="58" height="20" rx="5" fill="#7c3aed" />
+          <text x="497" y="136" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff">扩展 ①</text>
+          <text x="534" y="136" font-size="11.8" font-weight="800" fill="#0f172a">nn.ModuleList × N 层</text>
+          <text x="582" y="154" text-anchor="middle" font-size="10.5" fill="#6d28d9" font-family="ui-monospace,monospace">N = 1(XS) / 4(S) / 6(M) / 10(L)</text>
+
+          <!-- Inside Block: RMSNorm -> QKV+RoPE -> EXT ③ SDPA -> FFN -->
+          <rect x="472" y="164" width="220" height="32" rx="7" fill="#f8fafc" stroke="#cbd5e1" />
+          <text x="582" y="184" text-anchor="middle" font-size="10.8" font-weight="700" fill="#334155">Pre-RMSNorm → Q/K/V + RoPE</text>
+
+          <rect x="472" y="203" width="220" height="38" rx="7" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" />
+          <text x="582" y="219" text-anchor="middle" font-size="10.8" font-weight="800" fill="#5b21b6">扩展 ③ F.scaled_dot_product_attention</text>
+          <text x="582" y="233" text-anchor="middle" font-size="9.8" fill="#6d28d9" font-family="ui-monospace,monospace">FlashAttention 融合内核 · 省 L×L 显存</text>
+
+          <rect x="472" y="248" width="220" height="28" rx="7" fill="#f8fafc" stroke="#cbd5e1" />
+          <text x="582" y="266" text-anchor="middle" font-size="10.8" font-weight="700" fill="#334155">残差+ → Pre-RMSNorm → SiLU FFN → 残差+</text>
+
+          <!-- KV Cache List (Right side of Block Stack) -->
+          <rect x="724" y="128" width="106" height="142" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+          <text x="777" y="148" text-anchor="middle" font-size="11" font-weight="800" fill="#1d4ed8">逐层 KV Cache</text>
+          <rect x="734" y="158" width="86" height="22" rx="5" fill="#ffffff" stroke="#bfdbfe" />
+          <text x="777" y="173" text-anchor="middle" font-size="10" fill="#1e3a8a" font-family="ui-monospace,monospace">kv_caches[0]</text>
+          <rect x="734" y="186" width="86" height="22" rx="5" fill="#ffffff" stroke="#bfdbfe" />
+          <text x="777" y="201" text-anchor="middle" font-size="10" fill="#1e3a8a" font-family="ui-monospace,monospace">kv_caches[1]</text>
+          <text x="777" y="223" text-anchor="middle" font-size="11" fill="#64748b">⋮</text>
+          <rect x="734" y="232" width="86" height="22" rx="5" fill="#ffffff" stroke="#bfdbfe" />
+          <text x="777" y="247" text-anchor="middle" font-size="10" fill="#1e3a8a" font-family="ui-monospace,monospace">kv_caches[N-1]</text>
+          <line x1="706" y1="220" x2="722" y2="220" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="3,2" />
+
+          <!-- Arrow Block Stack -> Final Norm + LM Head (Bottom Row) -->
+          <path d="M 582 286 L 582 308 L 538 308" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)" />
+
+          <!-- Final Norm + lm_head -->
+          <rect x="316" y="302" width="218" height="58" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.5" />
+          <text x="425" y="323" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">RMSNorm → lm_head (D → V)</text>
+          <text x="425" y="341" text-anchor="middle" font-size="10.5" fill="#64748b" font-family="ui-monospace,monospace">logits: (B, L, 8192) → CrossEntropy</text>
+
+          <!-- Output Loss / Story box -->
+          <line x1="534" y1="331" x2="574" y2="331" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)" />
+          <rect x="578" y="306" width="252" height="50" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.6" />
+          <text x="704" y="326" text-anchor="middle" font-size="11.6" font-weight="800" fill="#047857">训练：0 &lt;PAD&gt; 全位置算 Loss</text>
+          <text x="704" y="344" text-anchor="middle" font-size="10.8" fill="#14532d">推理：Prefill + 逐层 KV Decode 续写</text>
+
+          <!-- EXT ②: Weight Tying Fly-Wire between tok_emb and lm_head -->
+          <path d="M 278 178 L 278 331 L 312 331" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-dasharray="5,3" marker-start="url(#arr-purp-rev)" marker-end="url(#arr-purp)" />
+          <rect x="234" y="222" width="160" height="54" rx="9" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" />
+          <text x="314" y="240" text-anchor="middle" font-size="10.8" font-weight="800" fill="#5b21b6">扩展 ② Weight Tying</text>
+          <text x="314" y="255" text-anchor="middle" font-size="9.8" fill="#6d28d9" font-family="ui-monospace,monospace">lm_head.weight =</text>
+          <text x="314" y="268" text-anchor="middle" font-size="9.8" fill="#6d28d9" font-family="ui-monospace,monospace">tok_emb.weight (省 4.19M)</text>
+        </svg>
+        <div class="svg-caption">图 1：从 Step 03 单层 <code>TinyLM</code> 到本页 <code>ScaledTinyLM</code> 的增量扩展全景——灰色部分沿用 Step 03，只需聚焦 4 处紫色扩展模块</div>
+      </div>
+
+      <h3>只看真正新增/改动的那 4 处源码（与 Step 03 零重合）</h3>
+      <div class="diff-grid">
+        <div class="diff-card">
+          <div class="diff-head">
+            <span class="diff-tag">扩展 ① · 堆叠 N 层 + 残差初始化缩放</span>
+            <span class="diff-loc">scaling_tinylm.py · L169–L206</span>
+          </div>
+          <h3>把单层平铺改成 <code>nn.ModuleList</code> 循环 + 逐层 <code>kv_caches[idx]</code></h3>
+          <p>把 Step 03 里的单层注意力 + FFN 打包成 <code>TransformerBlock</code>，按档位堆叠 1 / 4 / 6 / 10 层；同时按 GPT-2 经典经验将残差出口权重按 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi mathvariant="normal">/</mi><msqrt><mrow><mn>2</mn><mi>N</mi></mrow></msqrt></mrow><annotation encoding="application/x-tex">1/\sqrt{2N}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.1767em;vertical-align:-0.25em;"></span><span class="mord">1/</span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9267em;"><span class="svg-align" style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord" style="padding-left:0.833em;"><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.10903em;">N</span></span></span><span style="top:-2.8867em;"><span class="pstrut" style="height:3em;"></span><span class="hide-tail" style="min-width:0.853em;height:1.08em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.08em" viewBox="0 0 400000 1080" preserveAspectRatio="xMinYMin slice"><path d="M95,702
+c-2.7,0,-7.17,-2.7,-13.5,-8c-5.8,-5.3,-9.5,-10,-9.5,-14
+c0,-2,0.3,-3.3,1,-4c1.3,-2.7,23.83,-20.7,67.5,-54
+c44.2,-33.3,65.8,-50.3,66.5,-51c1.3,-1.3,3,-2,5,-2c4.7,0,8.7,3.3,12,10
+s173,378,173,378c0.7,0,35.3,-71,104,-213c68.7,-142,137.5,-285,206.5,-429
+c69,-144,104.5,-217.7,106.5,-221
+l0 -0
+c5.3,-9.3,12,-14,20,-14
+H400000v40H845.2724
+s-225.272,467,-225.272,467s-235,486,-235,486c-2.7,4.7,-9,7,-19,7
+c-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z
+M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1133em;"><span></span></span></span></span></span></span></span></span> 缩放，防止 10 层残差连加后方差爆炸。</p>
+          <pre class="diff-pre"><span class="add">+ self.blocks = nn.ModuleList([</span>
+<span class="add">+     TransformerBlock(d_model, n_heads, d_ff) for _ in range(n_layers)</span>
+<span class="add">+ ])</span>
+<span class="cm"># 深层残差出口缩放初始化（稳住深层梯度）</span>
+<span class="add">+ scale = 0.02 / math.sqrt(2.0 * n_layers)</span>
+<span class="cm"># 前向逐层传递并各自维护 kv_caches[idx]</span>
+<span class="add">+ for idx, blk in enumerate(self.blocks):</span>
+<span class="add">+     past = kv_caches[idx] if kv_caches is not None else None</span>
+<span class="add">+     h, cache = blk(h, cos, sin, kv_cache=past)</span>
+<span class="add">+     new_caches.append(cache)</span></pre>
+        </div>
+
+        <div class="diff-card">
+          <div class="diff-head">
+            <span class="diff-tag">扩展 ② · Weight Tying（权重绑定）</span>
+            <span class="diff-loc">scaling_tinylm.py · L172–L174</span>
+          </div>
+          <h3>仅需 1 行，直接砍掉 Step 03 痛点里一半的词表参数</h3>
+          <p>Step 03 实测发现 <code>tok_emb</code> 与 <code>lm_head</code> 吃掉了 70.9% 的总参数。在 <code>V=8192, D=512</code> 下，绑定二者共享同一块显存指针，立刻省下 <strong>419 万参数</strong>，且输入与输出词向量空间天然对齐。</p>
+          <pre class="diff-pre">  self.tok_emb = nn.Embedding(vocab_size, d_model)
+  self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
+<span class="cm"># 仅此 1 行：让输出投影与输入词表共用同一块 (V, D) 权重！</span>
+<span class="add">+ self.lm_head.weight = self.tok_emb.weight</span>
+<span class="cm"># 参数量变化（L 档 D=512, V=8192）：</span>
+<span class="hi"># 独立词表：33.30M  ──►  Weight Tying：29.11M（立省 4.19M）</span></pre>
+        </div>
+
+        <div class="diff-card">
+          <div class="diff-head">
+            <span class="diff-tag">扩展 ③ · SDPA FlashAttention + BF16</span>
+            <span class="diff-loc">scaling_tinylm.py · L150 &amp; L451</span>
+          </div>
+          <h3>用 1 行融合内核替代手写 <code>q @ k.T</code> 掩码矩阵</h3>
+          <p>Step 03 为了教学手写了 <code>(B, H, L, L)</code> 注意力矩阵；放大后改调 PyTorch 原生 <strong>SDPA（Scaled Dot-Product Attention，缩放点积注意力）</strong> 配合 <strong>BF16（Brain Floating Point 16）</strong> 自动混合精度，自动路由到 GPU FlashAttention，RTX 5090 吞吐狂飙到 <strong>259 万 tok/s</strong>。</p>
+          <pre class="diff-pre"><span class="cm"># 替代 Step 03 的 scores = q @ k.T / sqrt(d_h) + causal_mask + softmax</span>
+<span class="add">+ attn_out = F.scaled_dot_product_attention(</span>
+<span class="add">+     q, k, v, is_causal=(L &gt; 1 and kv_cache is None)</span>
+<span class="add">+ )</span>
+<span class="cm"># 训练前向与 Loss 自动跑在 BF16 Tensor Core 上</span>
+<span class="add">+ with torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16):</span>
+<span class="add">+     logits, _ = model(x)</span>
+<span class="add">+     loss = F.cross_entropy(logits.reshape(-1, V), y.reshape(-1))</span></pre>
+        </div>
+
+        <div class="diff-card">
+          <div class="diff-head">
+            <span class="diff-tag">扩展 ④ · Sequence Packing（0 &lt;PAD&gt;）</span>
+            <span class="diff-loc">scaling_tinylm.py · L260–L280 &amp; L445</span>
+          </div>
+          <h3>告别 <code>&lt;PAD&gt;</code> 与 <code>ignore_index</code>，把 35 万篇故事串成连续张量流</h3>
+          <p>Step 03 短句补 <code>&lt;PAD&gt;</code> 会白白浪费 GPU 算力。现在我们用 <code>&lt;EOS&gt;</code> 把全部故事首尾拼成一条 4,592 万长的 <code>uint16</code> 一维传送带，每步随机切 64 段 <code>L=256</code> 窗口，<strong>有效 Token 利用率 100%</strong>，顺带配 5% Warmup + Cosine 学习率衰减。</p>
+          <pre class="diff-pre"><span class="cm"># 预处理：所有故事用 &lt;EOS&gt; 拼接为 1D uint16 张量 (45,915,649,)</span>
+<span class="cm"># 训练每步 O(1) 随机切片，无需 pad、无需 ignore_index！</span>
+<span class="add">+ starts = torch.randint(0, max_start, (batch_size,), generator=rng)</span>
+<span class="add">+ idx = starts[:, None] + torch.arange(seq_len + 1)[None, :]</span>
+<span class="add">+ chunk = train_tokens[idx].to(device="cuda", dtype=torch.long)</span>
+<span class="add">+ x, y = chunk[:, :-1], chunk[:, 1:]  # (64, 256) 全是真实中文！</span></pre>
+        </div>
       </div>
 
       <div class="callout concrete">
-        <div class="callout-title">🔍 实测中文 BPE（V = 8,192）切分抽检</div>
+        <div class="callout-title">🔍 中文大语料 BPE（V = 8,192）切分抽检</div>
         <p style="margin-bottom:6px;">
-          在 <code>RobinChen2001/TinyStories-Zh-2M</code> 的 80,000 篇中文故事上训练 5 秒钟后，我们的 Rust BPE 把 Step 01 经典开头切成了 <strong>9 个高质量中文词元</strong>（不再按单字拆散，而是自动学会了 <code>从前</code>、<code>有一只小猫</code>、<code>喜欢吃</code> 等高频故事短语！）：
+          顺带印证 Step 02 延伸笔记的结论：小语料需要严格单汉字正则，而面对 <code>RobinChen2001/TinyStories-Zh-2M</code> 的 80,000 篇真实故事，放开大语料正则 <code>p{L}+</code> 后，Rust BPE 只用 5 秒就自然学会了 <code>从前</code>、<code>有一只小猫</code>、<code>喜欢吃</code> 等高频中文短语，256 Token 窗口足以装下整篇完整短故事：
         </p>
         <div class="token-strip">
           <span class="tok-chip">从前</span><span class="tok-chip">，</span><span class="tok-chip">有一只小猫</span><span class="tok-chip">，</span><span class="tok-chip">它</span><span class="tok-chip">特别</span><span class="tok-chip">喜欢吃</span><span class="tok-chip">鱼</span><span class="tok-chip">。</span>
