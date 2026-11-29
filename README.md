@@ -59,8 +59,9 @@ uv sync
 # Step 01：极简 PyTorch / GPU 版 TinyLM（完整张量形状注释 + 显式 KV Cache 的 Prefill/Decode 演示）
 uv run python 01-tiny-lm/tinylm_torch.py
 
-# Step 02：Byte-Level BPE 分词器 + CPU 分词到 PyTorch/GPU Embedding 闭环演示
+# Step 02：Byte-Level BPE 分词器（手写原理版 + HuggingFace tokenizers Rust 工业实战版）
 uv run python 02-bpe-tokenizer/bpe_tokenizer.py
+uv run python 02-bpe-tokenizer/hf_tokenizer_demo.py
 
 # EXTRA 专题：复用 Step 01 的 740 参数 TinyLM 做模型蒸馏（配置 TEACHER_API_KEY 可实时连任意真实大模型）
 uv run python extra-distillation/distill_torch.py
@@ -99,7 +100,8 @@ TinyLM/
 │   └── tinylm_torch.py       # 极简 PyTorch 实现 + 显式 KV Cache 推理
 ├── 02-bpe-tokenizer/         # Step 02 分词器与 PyTorch 衔接实现
 │   ├── README.md             # 本步导读与运行说明
-│   └── bpe_tokenizer.py      # Byte-Level BPE 训练、编解码与 PyTorch Embedding 衔接
+│   ├── bpe_tokenizer.py      # 手写原理版 Byte-Level BPE + PyTorch Embedding 衔接
+│   └── hf_tokenizer_demo.py  # 工业库版：HuggingFace tokenizers (Rust) 实战脚本
 ├── extra-distillation/       # EXTRA 未编号专题：复用 Step 01 的 740 参数 TinyLM 跑模型蒸馏
 │   ├── README.md             # 专题导读与对接真实大模型 API 说明
 │   └── distill_torch.py      # 序列级黑盒 KD + 软标签 Logit KD + 128k 词表 GPU 显存账本

@@ -17,14 +17,21 @@
 | 文件 | 角色 | 说明 |
 |---|---|---|
 | [`../docs/02-bpe-tokenizer/index.html`](../docs/02-bpe-tokenizer/index.html) | 交互式中文教程 + 浏览器内实验室 | 内置 **UTF-8 字节透视器** + **可单步慢放的 Byte-Level BPE 训练与编解码实验室** |
-| [`bpe_tokenizer.py`](bpe_tokenizer.py) | Byte-Level BPE + PyTorch/GPU 衔接实现 | 完整实现 `train / encode / decode`、预分词对比、零 OOV 无损校验，以及 CPU 分词打包成 `torch.long` 张量送入 GPU `nn.Embedding` 的闭环演示 |
+| [`bpe_tokenizer.py`](bpe_tokenizer.py) | 手写原理版 Byte-Level BPE | 完整实现 `train / encode / decode`、预分词对比、零 OOV 无损校验，以及 CPU 分词打包成 `torch.long` 张量送入 GPU `nn.Embedding` 的闭环演示 |
+| [`hf_tokenizer_demo.py`](hf_tokenizer_demo.py) | 工业库实战版（HuggingFace `tokenizers`） | 直接调用 Rust 后端的 `huggingface/tokenizers` 训练 Byte-Level BPE、导出/加载标准 `tokenizer.json`，以及批量并发编码 + 自动 Padding 送入 PyTorch `nn.Embedding` |
 
 ## 运行方式（`uv`）
 
 ```bash
-# 运行纯 Python Byte-Level BPE 演示（训练 Step 01 中文语料 + 零 OOV 测试 + 预分词对比）
+# 同步依赖（含 torch 与 HuggingFace tokenizers）
+uv sync
+
+# 1. 手写教学版 Byte-Level BPE（看透底层每一步）
 uv run python 02-bpe-tokenizer/bpe_tokenizer.py
 
-# 启动交互式网页（访问 http://127.0.0.1:8000/02-bpe-tokenizer/）
+# 2. 工业库实战版 HuggingFace tokenizers（Rust 后端训练、tokenizer.json 与批量编码）
+uv run python 02-bpe-tokenizer/hf_tokenizer_demo.py
+
+# 3. 启动交互式网页（访问 http://127.0.0.1:8000/02-bpe-tokenizer/）
 uv run python -m http.server 8000 --directory docs
 ```

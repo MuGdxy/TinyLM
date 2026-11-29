@@ -531,16 +531,72 @@
         BPE 涉及<strong>变长字符串正则匹配、串行贪心循环与哈希表查找</strong>，天然存在大量分支跳转，完全违背 GPU（SIMT/Tensor Core）最擅长的规整密集矩阵计算。因此真实大模型训练与推理流水线的分工非常清晰：
         <ul style="margin:6px 0 0 0;padding-left:20px;">
           <li style="margin-bottom:4px;"><strong>CPU 侧（Rust 多线程异步预处理）</strong>：工业界用 Rust 实现的 <code>tiktoken</code> / HuggingFace <code>tokenizers</code> 在 CPU DataLoader 后台把文本高速转成定长/打包好的 <code>torch.long</code>（<code>int64</code>）张量（形状 <code>(B, L)</code>）；</li>
-          <li style="margin-bottom:0;"><strong>PCIe 异步搬运 → GPU 显存</strong>：通过 <code>pin_memory=True</code> + <code>.to("cuda", non_blocking=True)</code> 与 GPU 计算流水线重叠搬运；一旦进入 GPU 显存，<code>nn.Embedding</code> 查表、RoPE、FlashAttention、FFN 和 <code>LM Head</code> 就全程停留在 GPU 显存里高速并行奔跑（见 <code>02-bpe-tokenizer/bpe_tokenizer.py</code> 实验 4 的 PyTorch 衔接示例）！</li>
+          <li style="margin-bottom:0;"><strong>PCIe 异步搬运 → GPU 显存</strong>：通过 <code>pin_memory=True</code> + <code>.to("cuda", non_blocking=True)</code> 与 GPU 计算流水线重叠搬运；一旦进入 GPU 显存，<code>nn.Embedding</code> 查表、RoPE、FlashAttention、FFN 和 <code>LM Head</code> 就全程停留在 GPU 显存里高速并行奔跑（见手写版 <a href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/bpe_tokenizer.py" target="_blank" rel="noopener noreferrer"><code>bpe_tokenizer.py</code> ↗</a> 与工业库实战版 <a href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/hf_tokenizer_demo.py" target="_blank" rel="noopener noreferrer"><code>hf_tokenizer_demo.py</code> ↗</a>）！</li>
         </ul>
+      </div>
+
+      <h3>🧰 工业界成熟开源分词器库速查表（真实项目直接用！）</h3>
+      <p>
+        手写 <code>bpe_tokenizer.py</code> 是为了把算法原理摸透；真实项目里绝不会自己用纯 Python 写合并循环，而是直接调用下面这些 Rust / C++ 编写的成熟开源库（仓库已内建 <code>tokenizers</code> 依赖，可直接跑 <a href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/hf_tokenizer_demo.py" target="_blank" rel="noopener noreferrer"><code>02-bpe-tokenizer/hf_tokenizer_demo.py</code> ↗</a> 体验）：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>开源库</th>
+              <th>底层语言</th>
+              <th>支持算法</th>
+              <th>定位与代表模型</th>
+              <th>仓库链接</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="hl">
+              <td><strong>HuggingFace <code>tokenizers</code></strong></td>
+              <td>Rust + Python/Node</td>
+              <td>Byte-Level BPE / WordPiece / Unigram</td>
+              <td><strong>开源大模型通用标准</strong>：DeepSeek-V3/R1、Qwen、Llama 3 等 <code>transformers</code> 生态底座，支持高速训练与 <code>tokenizer.json</code> 导出</td>
+              <td><a href="https://github.com/huggingface/tokenizers" target="_blank" rel="noopener noreferrer">huggingface/tokenizers ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>OpenAI <code>tiktoken</code></strong></td>
+              <td>Rust + Python</td>
+              <td>Byte-Level BPE</td>
+              <td><strong>OpenAI 官方极速编解码器</strong>：内置 <code>cl100k_base</code> (GPT-4)、<code>o200k_base</code> (GPT-4o/o1/o3)，推理吞吐极高</td>
+              <td><a href="https://github.com/openai/tiktoken" target="_blank" rel="noopener noreferrer">openai/tiktoken ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>Google <code>sentencepiece</code></strong></td>
+              <td>C++ + Python</td>
+              <td>BPE / Unigram LM</td>
+              <td><strong>语言无关经典库</strong>：把空格编码为 <code>▁</code> 实现无损反分词，Gemma、T5、Llama 1/2 采用</td>
+              <td><a href="https://github.com/google/sentencepiece" target="_blank" rel="noopener noreferrer">google/sentencepiece ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>Karpathy <code>minbpe</code></strong></td>
+              <td>纯 Python</td>
+              <td>Byte-Level BPE</td>
+              <td><strong>最著名教学参考实现</strong>：Andrej Karpathy 编写的极简版，适合与本仓库 <code>bpe_tokenizer.py</code> 对照学习</td>
+              <td><a href="https://github.com/karpathy/minbpe" target="_blank" rel="noopener noreferrer">karpathy/minbpe ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong><code>subword-nmt</code></strong></td>
+              <td>Python</td>
+              <td>经典 BPE</td>
+              <td>Sennrich 等人 2016 年首次把 BPE 引入 NLP 的原始论文配套代码库</td>
+              <td><a href="https://github.com/rsennrich/subword-nmt" target="_blank" rel="noopener noreferrer">rsennrich/subword-nmt ↗</a></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <div class="callout ok">
         <strong>🔗 端到端闭环打通！</strong><br/>
-        把本章手写的 <code>ByteLevelBPETokenizer.encode(text)</code> 接到 <strong>Step 01（TinyLM）</strong> 的 <code>Embedding</code> 入口，再把模型预测出的 Token ID 交给 <code>decode(ids)</code>——你现在已经从头到尾亲手摸透了一台现代大语言模型从<strong>原始字符串 → 字节 → 子词 Token → 向量 → RoPE + 多头注意力 + FFN → 交叉熵训练 → 自回归解码还原文字</strong>的完整闭环！<br/>
+        把本章手写的 <code>ByteLevelBPETokenizer.encode(text)</code>（或工业库 <code>hf_tokenizer_demo.py</code>）接到 <strong>Step 01（TinyLM）</strong> 的 <code>Embedding</code> 入口，再把模型预测出的 Token ID 交给 <code>decode(ids)</code>——你现在已经从头到尾亲手摸透了一台现代大语言模型从<strong>原始字符串 → 字节 → 子词 Token → 向量 → RoPE + 多头注意力 + FFN → 交叉熵训练 → 自回归解码还原文字</strong>的完整闭环！<br/>
         <span style="display:inline-block;margin-top:8px;">
           <a class="paper-chip" href="../01-tiny-lm/index.html">← 回看 Step 01：740 参数 TinyLM</a>
-          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/bpe_tokenizer.py" target="_blank" rel="noopener noreferrer">🐍 Step 02 代码：bpe_tokenizer.py ↗</a>
+          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/bpe_tokenizer.py" target="_blank" rel="noopener noreferrer">🐍 手写版：bpe_tokenizer.py ↗</a>
+          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/hf_tokenizer_demo.py" target="_blank" rel="noopener noreferrer">🦀 工业库版：hf_tokenizer_demo.py ↗</a>
           <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/tree/main/02-bpe-tokenizer" target="_blank" rel="noopener noreferrer">📘 Step 02 代码目录与导读 ↗</a>
           <a class="paper-chip" href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener noreferrer">📄 Sennrich BPE (arXiv:1508.07909) ↗</a>
           <a class="paper-chip" href="https://arxiv.org/abs/1804.10959" target="_blank" rel="noopener noreferrer">📄 Unigram LM (arXiv:1804.10959) ↗</a>
