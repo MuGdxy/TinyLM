@@ -878,7 +878,7 @@
         定义好了孤立的词，我们马上面临下一个根本问题：<strong>只有孤立的词还不够，连词成句才能表达意思、表达逻辑。</strong>在一句话里，词与词之间是有关系的。让我们从最简单的结构开始研究——<strong>两个词之间的两两关系</strong>。
       </p>
 
-      <h3>3.1 两个词之间的紧密程度与不对称性：为什么引入 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Q</mi></mrow><annotation encoding="application/x-tex">Q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">Q</span></span></span></span> 与 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>K</mi></mrow><annotation encoding="application/x-tex">K</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.07153em;">K</span></span></span></span>？</h3>
+      <h3>3.1 两个词之间的紧密程度与不对称性：如何刻画有向关系？</h3>
       <p>
         先建立一个最直观的概念——<strong>什么叫两个词之间「关系密切」？</strong>比如句子<strong>「猫吃鱼和老鼠」</strong>里，「猫」和「鱼」的关系密切，「猫」和「老鼠」的关系也很密切；但「鱼」和「老鼠」之间的关系就不那么密切——它们在这个句子里只是同为被吃对象的并列关系。放到我们的玩具句子 <code>&lt;BOS&gt; 小猫 喜欢 吃 ___</code> 里，位置 3 的「吃」和位置 1 的「小猫」之间也存在着这种密切的施动联系。
       </p>
@@ -936,7 +936,7 @@ c-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z
 M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1078em;"><span></span></span></span></span></span></span></span></span> 把分数拉回量级 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo stretchy="false">(</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">O(1)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.02778em;">O</span><span class="mopen">(</span><span class="mord">1</span><span class="mclose">)</span></span></span></span>，避免后面做归一化时数值过大导致梯度饱和。</em>
       </p>
 
-      <h3 id="sec3-rope">3.2 所有「猫–睡觉」都同样重要吗？语境、相对位置与 RoPE</h3>
+      <h3 id="sec3-rope">3.2 所有「猫–睡觉」都同样重要吗？如何在关系里刻画语境远近？</h3>
       <p>
         紧接着追问一个自然的问题：<strong>是不是所有地方出现的「猫」和「睡觉」，它们的关系都同样重要？</strong>
       </p>
