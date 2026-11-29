@@ -229,6 +229,7 @@
       <div class="nav-links">
         <a class="nav-btn" href="../01-tiny-lm/index.html">← Step 01：TinyLM</a>
         <a class="nav-btn" href="../02-bpe-tokenizer/index.html">Step 02：分词器</a>
+        <a class="nav-btn" href="https://github.com/MuGdxy/TinyLM/tree/main/extra-distillation" target="_blank" rel="noopener noreferrer">🔥 PyTorch 蒸馏代码 ↗</a>
         <a class="nav-btn" href="../index.html">学习路线首页</a>
       </div>
     </div>
@@ -712,8 +713,10 @@ loss_kd = F.kl_div(log_p_s.reshape(-1, K), p_t.reshape(-1, K), reduction="batchm
       </div>
 
       <div class="callout ok">
-        <strong>📚 本专题核验论文与官方资料直链：</strong><br/>
+        <strong>📚 本专题代码与核验论文直链：</strong><br/>
         <span style="display:inline-block;margin-top:6px;">
+          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/blob/main/extra-distillation/distill_torch.py" target="_blank" rel="noopener noreferrer">🔥 PyTorch 蒸馏实战：distill_torch.py ↗</a>
+          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/blob/main/extra-distillation/fetch_teacher_data.py" target="_blank" rel="noopener noreferrer">📡 大老师抓数脚本：fetch_teacher_data.py ↗</a>
           <a class="paper-chip" href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener noreferrer">📄 Hinton et al. 2015: Knowledge Distillation (arXiv:1503.02531) ↗</a>
           <a class="paper-chip" href="https://arxiv.org/abs/1606.07947" target="_blank" rel="noopener noreferrer">📄 Kim &amp; Rush 2016: Sequence-Level KD (arXiv:1606.07947) ↗</a>
           <a class="paper-chip" href="https://arxiv.org/abs/2306.13649" target="_blank" rel="noopener noreferrer">📄 Google DeepMind GKD: On-Policy Distillation (arXiv:2306.13649) ↗</a>

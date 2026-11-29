@@ -256,6 +256,7 @@
       </div>
       <div class="nav-links">
         <a class="nav-btn" href="../01-tiny-lm/index.html">← 回看 Step 01：TinyLM</a>
+        <a class="nav-btn" href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/bpe_tokenizer.py" target="_blank" rel="noopener noreferrer">🐍 Python / PyTorch 代码 ↗</a>
         <a class="nav-btn" href="../index.html">学习路线首页</a>
       </div>
     </div>
@@ -452,7 +453,7 @@
       <!-- Section 5: Interactive Lab 2 -->
       <h2 id="sec5"><span class="sec-no">05</span>🧪 交互式 Byte-Level BPE 实验室（亲手单步慢放合并！）</h2>
       <p>
-        下面运行的是与 <code>02-bpe-tokenizer/bpe_tokenizer.py</code> <strong>算法 100% 同步的纯前端 Byte-Level BPE 引擎</strong>。强烈建议你按这个顺序体验：
+        下面运行的是与 <a href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/bpe_tokenizer.py" target="_blank" rel="noopener noreferrer"><code>02-bpe-tokenizer/bpe_tokenizer.py</code> ↗</a> <strong>算法 100% 同步的纯前端 Byte-Level BPE 引擎</strong>。强烈建议你按这个顺序体验：
       </p>
       <ol>
         <li>先停在默认的 <strong>Step 01 小猫小狗语料</strong>，连续点 <strong>「▶ 合并 1 步」</strong> 5 次——肉眼观察 <code>小</code> 的 3 个字节如何一步步拼成完整汉字，再吞进 <code>0xe7</code>，第 5 步直接合出完整的 <code>小猫</code>！</li>
@@ -539,6 +540,8 @@
         把本章手写的 <code>ByteLevelBPETokenizer.encode(text)</code> 接到 <strong>Step 01（TinyLM）</strong> 的 <code>Embedding</code> 入口，再把模型预测出的 Token ID 交给 <code>decode(ids)</code>——你现在已经从头到尾亲手摸透了一台现代大语言模型从<strong>原始字符串 → 字节 → 子词 Token → 向量 → RoPE + 多头注意力 + FFN → 交叉熵训练 → 自回归解码还原文字</strong>的完整闭环！<br/>
         <span style="display:inline-block;margin-top:8px;">
           <a class="paper-chip" href="../01-tiny-lm/index.html">← 回看 Step 01：740 参数 TinyLM</a>
+          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/bpe_tokenizer.py" target="_blank" rel="noopener noreferrer">🐍 Step 02 代码：bpe_tokenizer.py ↗</a>
+          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/tree/main/02-bpe-tokenizer" target="_blank" rel="noopener noreferrer">📘 Step 02 代码目录与导读 ↗</a>
           <a class="paper-chip" href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener noreferrer">📄 Sennrich BPE (arXiv:1508.07909) ↗</a>
           <a class="paper-chip" href="https://arxiv.org/abs/1804.10959" target="_blank" rel="noopener noreferrer">📄 Unigram LM (arXiv:1804.10959) ↗</a>
           <a class="paper-chip" href="https://arxiv.org/abs/1808.06226" target="_blank" rel="noopener noreferrer">📄 SentencePiece (arXiv:1808.06226) ↗</a>
