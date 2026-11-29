@@ -843,8 +843,11 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
 
       <div class="callout concrete">
         <div class="callout-title">⚡ 在你自己电脑上亲手跑真 PyTorch + Rust BPE（3 条命令）</div>
-        <pre style="margin:8px 0 0;background:#0f172a;color:#e2e8f0;padding:12px 14px;border-radius:10px;font-family:var(--mono);font-size:12.4px;overflow-x:auto;"># 1. 一键跑完训练 + 6 句 KV Cache 流式推理验证（CPU ~1秒，有 NVIDIA GPU 自动用 CUDA）
+        <pre style="margin:8px 0 0;background:#0f172a;color:#e2e8f0;padding:12px 14px;border-radius:10px;font-family:var(--mono);font-size:12.4px;overflow-x:auto;"># 1. 一键跑完训练 + 6 句 KV Cache 流式推理验证（本地自训 BPE，V=310，CPU ~1秒）
 uv run python 03-end-to-end-lm/e2e_tinylm.py demo
+
+# 1b. 一键切换大厂预训练分词器（Qwen2.5, V=151,668），亲眼对比整词切分（如 '蝴蝶'/'骨头'）与 99.9% 词表参数占比！
+uv run python 03-end-to-end-lm/e2e_tinylm.py demo --pretrained-tokenizer Qwen/Qwen2.5-0.5B
 
 # 2. 用你自己的任意文本语料训练（每行一句）并保存三件套
 uv run python 03-end-to-end-lm/e2e_tinylm.py train --steps 220

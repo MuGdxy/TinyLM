@@ -94,6 +94,18 @@ def build_and_train_tokenizer(corpus: list[str], vocab_size: int = 310) -> Token
     return tok
 
 
+def load_pretrained_tokenizer(repo_id: str) -> Tokenizer:
+    """
+    直接从 HuggingFace 下载大厂在海量语料上预训练好的 tokenizer.json（如 Qwen/Qwen2.5-0.5B）。
+    不改动原有合并规则，只在词表末尾补齐教学闭环所需的 <PAD>/<BOS>/<EOS> 三个特殊标记（若原本不存在）。
+    """
+    tok = Tokenizer.from_pretrained(repo_id)
+    missing = [t for t in SPECIAL_TOKENS if tok.token_to_id(t) is None]
+    if missing:
+        tok.add_special_tokens(missing)
+    return tok
+
+
 # ===========================================================================
 # 模块 2（衔接 Step 02 -> Step 01）：变长右填充 + 错位切片构成 (x_ids, y_ids)
 # ===========================================================================
@@ -132,16 +144,21 @@ def train_e2e(
     steps: int = 220,
     lr: float = 0.02,
     seed: int = 42,
+    pretrained_tokenizer: str | None = None,
 ) -> Path:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.manual_seed(seed)
 
     print("=" * 76)
-    print(f"Step 03 [TRAIN]：HuggingFace BPE + Step 01 TinyLM 端到端训练（设备: {device}）")
+    tok_src = f"预训练 {pretrained_tokenizer}" if pretrained_tokenizer else f"本地自训 BPE (V={vocab_size})"
+    print(f"Step 03 [TRAIN]：{tok_src} + Step 01 TinyLM 端到端训练（设备: {device}）")
     print("=" * 76)
 
-    # 1) 训练并确定真实词表大小 V
-    tok = build_and_train_tokenizer(corpus, vocab_size=vocab_size)
+    # 1) 训练本地 BPE，或直接加载大厂预训练分词器
+    if pretrained_tokenizer:
+        tok = load_pretrained_tokenizer(pretrained_tokenizer)
+    else:
+        tok = build_and_train_tokenizer(corpus, vocab_size=vocab_size)
     actual_vocab = tok.get_vocab_size()
     bos_id = tok.token_to_id("<BOS>")
     eos_id = tok.token_to_id("<EOS>")
@@ -190,7 +207,7 @@ def train_e2e(
         loss.backward()
         opt.step()
 
-        if step in (1, 20, 60, 120, steps):
+        if step in (1, 10, 20, 60, 120, steps):
             ppl = math.exp(min(loss.item(), 20.0))
             print(f"  Step {step:3d}/{steps} | Loss = {loss.item():.4f} | 困惑度 PPL = {ppl:6.2f}")
 
@@ -329,6 +346,7 @@ def main() -> None:
     p_train.add_argument("--corpus", type=Path, default=None, help="可选自定义文本文件（每行一句）")
     p_train.add_argument("--out-dir", type=Path, default=DEFAULT_CKPT_DIR)
     p_train.add_argument("--vocab-size", type=int, default=310)
+    p_train.add_argument("--pretrained-tokenizer", type=str, default=None, help="直接加载 HuggingFace 预训练分词器，例如 'Qwen/Qwen2.5-0.5B'")
     p_train.add_argument("--steps", type=int, default=220)
     p_train.add_argument("--lr", type=float, default=0.02)
 
@@ -340,7 +358,10 @@ def main() -> None:
     p_infer.add_argument("--top-k", type=int, default=0)
     p_infer.add_argument("--verify-kv-cache", action="store_true")
 
-    sub.add_parser("demo", help="一键执行 train + 多句 infer 完整闭环演示")
+    p_demo = sub.add_parser("demo", help="一键执行 train + 多句 infer 完整闭环演示")
+    p_demo.add_argument("--pretrained-tokenizer", type=str, default=None, help="可选：改用大厂预训练分词器对比切词与参数占比，例如 'Qwen/Qwen2.5-0.5B'")
+    p_demo.add_argument("--steps", type=int, default=None, help="训练步数（默认本地 BPE=220，预训练大词表建议 30~50）")
+    p_demo.add_argument("--lr", type=float, default=None)
 
     args = parser.parse_args()
     cmd = args.cmd or "demo"
@@ -350,7 +371,14 @@ def main() -> None:
             corpus = [ln.strip() for ln in args.corpus.read_text(encoding="utf-8").splitlines() if ln.strip()]
         else:
             corpus = DEFAULT_RAW_CORPUS
-        train_e2e(corpus, out_dir=args.out_dir, vocab_size=args.vocab_size, steps=args.steps, lr=args.lr)
+        train_e2e(
+            corpus,
+            out_dir=args.out_dir,
+            vocab_size=args.vocab_size,
+            steps=args.steps,
+            lr=args.lr,
+            pretrained_tokenizer=args.pretrained_tokenizer,
+        )
 
     elif cmd == "infer":
         res = infer_e2e(
@@ -369,7 +397,16 @@ def main() -> None:
             print(f"KV Cache校验: 最大误差 = {res['max_kv_diff']:.2e} ✓")
 
     else:  # demo
-        ckpt = train_e2e(DEFAULT_RAW_CORPUS, out_dir=DEFAULT_CKPT_DIR)
+        pt_tok = getattr(args, "pretrained_tokenizer", None)
+        demo_steps = getattr(args, "steps", None) or (40 if pt_tok else 220)
+        demo_lr = getattr(args, "lr", None) or (0.05 if pt_tok else 0.02)
+        ckpt = train_e2e(
+            DEFAULT_RAW_CORPUS,
+            out_dir=DEFAULT_CKPT_DIR,
+            steps=demo_steps,
+            lr=demo_lr,
+            pretrained_tokenizer=pt_tok,
+        )
         print("\n" + "=" * 76)
         print("Step 03 [INFER]：独立加载三件套产物 -> Prefill + KV Cache 逐拍流式续写")
         print("=" * 76)

@@ -12,11 +12,16 @@
 ## 运行方式（`uv`）
 
 ```powershell
-# 1. 一键跑完 train + 多句 infer + KV Cache 零误差校验
+# 1. 一键跑完 train + 多句 infer + KV Cache 零误差校验（本地自训 BPE，V=310，~1 秒）
 uv run python 03-end-to-end-lm/e2e_tinylm.py demo
 
+#    也可以直接拉取大厂预训练分词器（如 Qwen2.5，V=151,668），直观对比整词切分质量 vs 词表参数占比（99.9%！）：
+uv run python 03-end-to-end-lm/e2e_tinylm.py demo --pretrained-tokenizer Qwen/Qwen2.5-0.5B
+
 # 2. 独立执行 train：训练 Rust BPE + TinyLM 并落盘三件套产物 (tokenizer.json + config.json + model.pt)
-uv run python 03-end-to-end-lm/e2e_tinylm.py train --steps 200
+uv run python 03-end-to-end-lm/e2e_tinylm.py train --steps 220
+#    或指定预训练分词器：
+#    uv run python 03-end-to-end-lm/e2e_tinylm.py train --pretrained-tokenizer Qwen/Qwen2.5-0.5B --steps 40 --lr 0.05
 
 #    也可以用你自己的任意文本文件训练（每行一句）：
 #    uv run python 03-end-to-end-lm/e2e_tinylm.py train --corpus my_text.txt --steps 300
