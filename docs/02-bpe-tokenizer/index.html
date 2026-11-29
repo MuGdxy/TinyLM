@@ -533,10 +533,16 @@ c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v0 v585 h43z"/></svg></span></span></
       <!-- Section 4 -->
       <h2 id="sec4"><span class="sec-no">04</span>编码（Encode）与解码（Decode）：两个最容易踩的坑</h2>
       <div class="callout concrete">
-        <div class="callout-title">🔎 坑 1：编码新句子时，千万别按“当前句子的频次”合并！</div>
-        <p style="margin-bottom:0;">
-          训练阶段记下来的 <strong>Merge Table 是有严格先后顺序（Merge Rank）的</strong>——第 1 步学到的规则优先级最高（rank = 0），第 2 步次之……编码新句子时，必须不断扫描当前序列里<strong>所有出现在 Merge Table 中的相邻对，挑出 rank 最小（最先学到）的那一对</strong>优先合并，直到再无规则可触发！只有这样，相同前缀才能保证复现训练时的合并路径。
+        <div class="callout-title">🔎 坑 1：编码（Encode）新输入的句子时，千万别再数频次——必须严格按训练好的 Merge Rank 优先级合并！</div>
+        <p style="margin-bottom:8px;">
+          初学者手写 <code>encode(text)</code> 时，最容易犯的一个错误是：把训练时的“数相邻对频次、挑出现次数最多的合并”直接照搬到推理编码里。这里的<strong>「当前句子」</strong>指的就是你现在正在送进 <code>encode(text)</code> 的那一条用户输入文本。看一个 5 秒就能秒懂的反例：
         </p>
+        <ul style="margin-bottom:8px;">
+          <li>假设大语料训练好的 <strong>Merge Table（按先后顺序编号）</strong>为：<code>rank 0: ('a','b') → 'ab'</code>（最先学到、优先级最高），<code>rank 1: ('b','c') → 'bc'</code>（次之）。</li>
+          <li>现在用户输入一条新句子 <code>"abcbc"</code>（初始序列 <code>['a', 'b', 'c', 'b', 'c']</code>）：</li>
+          <li>❌ <strong>如果按「当前句子 <code>"abcbc"</code> 里的频次」选</strong>：<code>('b','c')</code> 出现了 <strong>2 次</strong>，比 <code>('a','b')</code> 的 <strong>1 次</strong> 多，于是先合 <code>('b','c')</code>，得到 <code>['a', 'bc', 'bc']</code>。结果前缀 <code>"abc"</code> 仅仅因为后面多跟了两个字，就从训练时的 <code>['ab', 'c']</code> 突变成了 <code>['a', 'bc']</code>，喂进大模型会直接分布错位！</li>
+          <li>✅ <strong>正确做法（完全不看当前句子里的频次，只看 Merge Rank）</strong>：扫描当前序列里所有出现在 Merge Table 中的相邻对——<code>('a','b')</code> 是 <strong>rank 0</strong>，<code>('b','c')</code> 是 <strong>rank 1</strong>。不管 <code>('b','c')</code> 在这句话里出现几次，<strong>永远先合并 rank 最小（最先学到）的那一对</strong>！所以第 1 步先合 <code>('a','b')</code> 得 <code>['ab', 'c', 'b', 'c']</code>，第 2 步再合 <code>('b','c')</code> 得 <code>['ab', 'c', 'bc']</code>，保证前缀 <code>"abc"</code> 始终稳定复现训练时的切分路径！</li>
+        </ul>
       </div>
       <div class="callout concrete">
         <div class="callout-title">🔎 坑 2：跨字 UTF-8 碎片与流式输出的 <code></code>（U+FFFD）</div>
