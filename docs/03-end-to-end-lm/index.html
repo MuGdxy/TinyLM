@@ -789,7 +789,8 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
             <b>③ kv_cache concat</b>&nbsp;&nbsp;&nbsp;&nbsp; (B, 4, L_total, 8) <span style="color:#64748b;"># Decode: (1,4,L_past+1,8)</span><br/>
             <b>④ q @ k.T / √8</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; (B,4,<b>16,8</b>) @ (B,4,<b>8,16</b>) → <b>(B, 4, 16, 16)</b><br/>
             &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#64748b;"># 4B 个独立 16×16 矩阵（绝非 (B×16)×(B×16)！）</span><br/>
-            <b>⑤ mask + softmax</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; (B, 4, 16, 16) <span style="color:#64748b;"># 每头每行独立归一和为 1</span><br/>
+            <b>⑤ masked_fill(mask)</b>&nbsp;&nbsp; (B, 4, <b>16, 16</b>) <span style="color:#64748b;"># 作用在最后两维 (Query行, Key列)，上三角→-∞</span><br/>
+            &nbsp;&nbsp;<b>F.softmax(dim=-1)</b>&nbsp;&nbsp; (B, 4, 16, <b>16</b>) <span style="color:#64748b;"># 沿最后一维 dim=-1（Key列）归一：每行和=1</span><br/>
             <b>⑥ attn @ v</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; (B,4,<b>16,16</b>) @ (B,4,<b>16,8</b>) → (B, 4, 16, 8)<br/>
             &nbsp;&nbsp;<b>.transpose.contig</b>&nbsp;&nbsp; (B, 16, 4, 8) → <b>.view</b> → (B, 16, 32)<br/>
             &nbsp;&nbsp;<b>self.wo(ctx)</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; (B, 16, 32) <span style="color:#64748b;"># 跨头融合，回到残差流</span>
@@ -797,8 +798,8 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
           <p style="margin:6px 0 2px;"><strong>读懂这 4 个高频 PyTorch 工程细节，才算真正看懂代码：</strong></p>
           <ul style="margin:0;padding-left:18px;font-size:13.1px;">
             <li style="margin-bottom:5px;"><strong>① 为什么是 <code>view → transpose(1,2)</code>？</strong>把 <code>(B, L, D)</code> 拆成 <code>(B, L, H, d_h)</code> 后交换 1、2 维变成 <code>(B, H, L, d_h)</code>，这样 PyTorch 的 <code>@</code> 会自动把前两维 <code>(B, H)</code> 当成批量维，<strong>让 GPU 一次 Batched GEMM 并行算完 <code>B</code> 句话 × 4 个头 = <code>4B</code> 组注意力</strong>！</li>
-            <li style="margin-bottom:5px;"><strong>② 关键呼应 Step 01：<code>L119</code> 分头独立 <code>Softmax</code>！</strong><code>scores</code> 形状是 <code>(B, 4, L_new, L_total)</code>，在 <code>dim=-1</code> 做 <code>Softmax</code> 时，<strong>4 个头各自拥有一套独立的归一化权重分布</strong>——这正是多头机制区别于单头的真正灵魂。</li>
-            <li style="margin-bottom:5px;"><strong>③ 为什么 <code>L112</code> 当 <code>L_new == 1</code> 可以跳过掩码？</strong>单步 Decode 只输入最新那 1 个词，它本来就排在 <code>L_total - 1</code> 的最末尾，有权看见前面所有历史 KV Cache，不存在需要遮挡的“未来词”。</li>
+            <li style="margin-bottom:5px;"><strong>② <code>Mask</code>（<code>L114–L116</code>）作用在最后两维 <code>(dim=-2, dim=-1) = (Query行, Key列)</code>：</strong><code>scores</code> 四个维度的含义分别是 <code>(B句, 4头, Query提问词, Key候选词)</code>。代码里 <code>q_pos (16, 1)</code> 是行号、<code>k_pos (1, 16)</code> 是列号，<code>k_pos &gt; q_pos</code> 拼出一张 <code>(16, 16)</code> 的布尔上三角掩码，通过广播套用到前面全部 <code>(B, 4)</code> 组矩阵的<strong>最后两维</strong>，把“列号 &gt; 行号”的未来词全填成 <code>-∞</code>。（单步 Decode 时 <code>L_new == 1</code>，新词本来就在最末尾，没有未来词可遮，所以直接跳过！）</li>
+            <li style="margin-bottom:5px;"><strong>③ <code>F.softmax(scores, dim=-1)</code>（<code>L119</code>）只沿最后一维 <code>dim=-1</code>（Key 列维）做归一化：</strong>固定前 3 维 <code>(某句话, 某个头, 某个 Query 词)</code>，把这一行里的 16 个 Key 打分做 Softmax，让<strong>每一行权重之和严格等于 1</strong>（上三角的 <code>-∞</code> 经 <code>exp(-∞)=0</code> 彻底清零）。这也直接呼应 Step 01 §04：<strong>4 个头各自独立做 Softmax</strong>，互不干扰，才让多头机制真正区别于单头！</li>
             <li style="margin-bottom:0;"><strong>④ 为什么 <code>L122</code> 要多写一个 <code>.contiguous()</code>？</strong><code>transpose(1, 2)</code> 只改张量的内存步长（Stride）不搬物理数据，底层内存不再连续；必须先 <code>.contiguous()</code> 重排，<code>.view(B, L_new, D)</code> 才能把 4 个头拼平回 32 维再送进 <code>self.wo</code> 融合！</li>
           </ul>
         </div>
