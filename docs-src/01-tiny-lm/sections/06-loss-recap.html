@@ -118,13 +118,13 @@
         </div>
 
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #7c3aed;border-radius:10px;padding:10px 14px;">
-          <div style="font-weight:800;font-size:14px;color:#5b21b6;margin-bottom:3px;">② 连词成句：两个词的不对称关系与语境远近 → <a href="#sec3">关系空间 $Q, K$</a> + <a href="#sec3-rope">RoPE 相对位置</a></div>
-          <p style="margin:0;font-size:13.4px;line-height:1.66;color:#334155;">「猫吃鱼」≠「鱼吃猫」，先用独立投影 $Q, K$ 刻画两词间有方向、不对称的紧密程度；再因长文里距离近的「猫–睡觉」才真正处于同一语境，在 $Q/K$ 空间里旋转向量（RoPE），用夹角自然度量相对距离 $t - s$。</p>
+          <div style="font-weight:800;font-size:14px;color:#5b21b6;margin-bottom:3px;">② 连词成句（前半段：界定「两两关系」）：不对称关系与语境远近 → <a href="#sec3">关系空间 $Q, K$</a> + <a href="#sec3-rope">RoPE 相对位置</a></div>
+          <p style="margin:0;font-size:13.4px;line-height:1.66;color:#334155;">自注意力的第一性原理是建立<strong>「两两关系 → 两两关系所承载的含义」</strong>的映射。先解前半段：「猫吃鱼」≠「鱼吃猫」，用独立投影 $Q, K$ 刻画有方向、不对称的紧密程度；再因距离近的「猫–睡觉」才处于同一语境，在 $Q/K$ 空间里旋转向量（RoPE），用夹角自然度量相对距离 $t - s$。</p>
         </div>
 
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #0ea5e9;border-radius:10px;padding:10px 14px;">
-          <div style="font-weight:800;font-size:14px;color:#0369a1;margin-bottom:3px;">③ 配对之后怎么真正「获取信息」？ → <a href="#sec3">关系含义投影 $W_V$ + 查表矩阵（Hardmax → Softmax）</a></div>
-          <p style="margin:0;font-size:13.4px;line-height:1.66;color:#334155;">关系分数只是指标、没有带来新信息；且<strong>「词本身含义 $x_s$」</strong>与<strong>「两两关系带来的含义 $v_s = x_s W_V$」</strong>不同（「猫–吃」与「狗–吃」下「吃」的含义截然不同）；先由 $W_V$ 抽出对外传递的语义表 $V$，再用因果掩码 + Softmax 算出的查表矩阵 $A$ 按行搬运（$A V$）。</p>
+          <div style="font-weight:800;font-size:14px;color:#0369a1;margin-bottom:3px;">③ 连词成句（后半段：落成「两两关系所承载的含义」）：真正获取信息 → <a href="#sec3">关系含义投影 $W_V$ + 查表矩阵（Hardmax → Softmax）</a></div>
+          <p style="margin:0;font-size:13.4px;line-height:1.66;color:#334155;">再解后半段：关系分数只是指标、没有带来新信息；且<strong>「词本身含义 $x_s$」</strong>与<strong>「两两关系带来的含义 $v_s = x_s W_V$」</strong>不同（「猫–吃」与「狗–吃」下「吃」的含义截然不同）；先由 $W_V$ 抽出对外传递的语义表 $V$，再用因果掩码 + Softmax 算出的查表矩阵 $A$ 按行搬运（$A V$）。</p>
         </div>
 
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #8b5cf6;border-radius:10px;padding:10px 14px;">
