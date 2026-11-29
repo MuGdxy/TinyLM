@@ -70,7 +70,7 @@ def apply_rope(x: torch.Tensor, start_pos: int = 0) -> torch.Tensor:
 
 
 class CausalSelfAttention(nn.Module):
-    def __init__(self, d_model: int, n_heads: int) -> None:
+    def __init__(self, d_model: int, n_heads: int, max_seq_len: int = 512) -> None:
         super().__init__()
         assert d_model % n_heads == 0
         self.n_heads = n_heads
@@ -79,6 +79,10 @@ class CausalSelfAttention(nn.Module):
         self.wk = nn.Linear(d_model, d_model, bias=False)
         self.wv = nn.Linear(d_model, d_model, bias=False)
         self.wo = nn.Linear(d_model, d_model, bias=False)
+        # 预分配大上三角因果掩码（True=未来词需遮挡），前向直接切片零拷贝，避免每步动态申请内存
+        # persistent=False: 不写入 state_dict（保持权重精简），但仍随 model.to(device) 自动迁移到 GPU
+        causal_mask = torch.triu(torch.ones(max_seq_len, max_seq_len, dtype=torch.bool), diagonal=1)
+        self.register_buffer("causal_mask", causal_mask, persistent=False)
 
     def forward(
         self,
@@ -108,12 +112,10 @@ class CausalSelfAttention(nn.Module):
         # 4. 缩放点积打分: (B, n_heads, L_new, L_total)
         scores = (q @ k.transpose(-2, -1)) / math.sqrt(self.d_head)
 
-        # 5. 因果掩码（仅当 L_new > 1 时需要屏蔽上三角；单步 Decode 新词本来就是最后一个词）
+        # 5. 因果掩码：直接从大上三角切片出最底下 L_new 行（单步 Decode 时全为 False，直接跳过）
         if L_new > 1:
             past_len = L_total - L_new
-            q_pos = torch.arange(past_len, L_total, device=x.device)[:, None]
-            k_pos = torch.arange(L_total, device=x.device)[None, :]
-            mask = k_pos > q_pos
+            mask = self.causal_mask[past_len:L_total, :L_total]  # (L_new, L_total)
             scores = scores.masked_fill(mask, float("-inf"))
 
         attn = F.softmax(scores, dim=-1)  # (B, n_heads, L_new, L_total)
@@ -130,11 +132,12 @@ class TinyLM(nn.Module):
         d_model: int = 8,
         n_heads: int = 2,
         d_ff: int = 16,
+        max_seq_len: int = 512,
     ) -> None:
         super().__init__()
         self.tok_emb = nn.Embedding(vocab_size, d_model)
         self.norm1 = RMSNorm()
-        self.attn = CausalSelfAttention(d_model, n_heads)
+        self.attn = CausalSelfAttention(d_model, n_heads, max_seq_len=max_seq_len)
         self.norm2 = RMSNorm()
         self.w1 = nn.Linear(d_model, d_ff)
         self.w2 = nn.Linear(d_ff, d_model)
