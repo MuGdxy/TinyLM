@@ -19,6 +19,7 @@
 | [`../docs/02-bpe-tokenizer/index.html`](../docs/02-bpe-tokenizer/index.html) | 交互式中文教程 + 浏览器内实验室 | 内置 **UTF-8 字节透视器** + **可单步慢放的 Byte-Level BPE 训练与编解码实验室** |
 | [`bpe_tokenizer.py`](bpe_tokenizer.py) | 手写原理版 Byte-Level BPE | 完整实现 `train / encode / decode`、预分词对比、零 OOV 无损校验，以及 CPU 分词打包成 `torch.long` 张量送入 GPU `nn.Embedding` 的闭环演示 |
 | [`hf_tokenizer_demo.py`](hf_tokenizer_demo.py) | 工业库实战版（HuggingFace `tokenizers`） | 直接调用 Rust 后端的 `huggingface/tokenizers` 训练 Byte-Level BPE、导出/加载标准 `tokenizer.json`，以及批量并发编码 + 自动 Padding 送入 PyTorch `nn.Embedding` |
+| [`notes/bpe-optimization.md`](notes/bpe-optimization.md) / [`../docs/02-bpe-tokenizer/bpe-optimization.html`](../docs/02-bpe-tokenizer/bpe-optimization.html) | 延伸阅读：BPE 的显式参数化与离散优化 | 把合词规则显式写成 $K \times 2$ 离散整数矩阵与三角形可行域，并对比 Unigram LM 的连续概率参数优化 |
 
 ## 运行方式（`uv`）
 

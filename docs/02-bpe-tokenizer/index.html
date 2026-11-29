@@ -517,6 +517,10 @@ c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v0 v585 h43z"/></svg></span></span></
         <li><strong>只认压缩收益，不认“语言学词典”：</strong>代码里高频出现的 4 个连续空格 <code>"    "</code> 也会被毫不犹豫地合并成 1 个 Token；同时这种机制把极高频长串打包、把生僻词拆成高频零件，客观上<strong>压平了词频分布的长尾</strong>，让 Step 01 里 <code>Embedding</code> 矩阵的每一行都能收到更均衡的梯度更新！</li>
       </ul>
 
+      <p style="font-size:13.8px;margin-top:-4px;">
+        📖 <strong>延伸阅读：</strong>想看清“合词规则如何显式参数化为一个 <code>K × 2</code> 离散整数矩阵与三角形可行域”，以及 Google <strong>Unigram LM</strong> 如何把它改造成连续概率参数优化？👉 <a href="bpe-optimization.html"><strong>点此进入延伸页：把 BPE 写成严格的数学优化问题 →</strong></a>
+      </p>
+
       <div class="callout warn">
         <strong>❓ 延伸思考：分词规则完全源于语料——如果训练语料没覆盖所有字符表，会发生什么？</strong>
         <ul style="margin:6px 0 0;padding-left:20px;">
