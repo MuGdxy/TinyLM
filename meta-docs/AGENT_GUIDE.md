@@ -35,6 +35,22 @@
 
 - **统一 0-based 索引**：序列位置 `t ∈ {0, 1, ..., L-1}`、词表编号 `0..V-1`，全站文章、SVG 图表与代码保持 100% 一致。
 - **首现缩写必须中英全称展开**：如大语言模型（Large Language Model, LLM）、前馈网络（Feed-Forward Network, FFN）、多头注意力（Multi-Head Attention, MHA）、旋转位置编码（Rotary Position Embedding, RoPE）、键值缓存（Key-Value Cache, KV Cache）、未登录词（Out-Of-Vocabulary, OOV）等。
+- **核心张量与中英文术语统一对照（仅存元文档，勿在入门正文开头堆表）**：
+  - **教学展示原则**：结构化术语对照表只放在本元文档里供作者与 Agent 对齐，**不要在 Step 01 等入门章节开头提前放出**（会徒增阅读压力）；只在正文中某个中文叫法**首次出现**时，自然括注对应的标准英文术语即可。
+
+  | 符号 | 中文习惯叫法 | 论文 / 工程标准英文 | 常见代码命名 |
+  |---|---|---|---|
+  | `x_t` | 词嵌入 / 词向量（静态） | **Token Embedding**（层间加工后称 **Hidden State**） | `x`, `embed_tokens`, `hidden_states` |
+  | `q_t` / `Q` | 查询向量 / 查询矩阵 | **Query Vector** / **Queries** | `q` |
+  | `k_s` / `K` | 键向量 / 键矩阵 | **Key Vector** / **Keys** | `k` |
+  | `v_s` / `V` | 值向量 / 值矩阵 | **Value Vector** / **Values** | `v` |
+  | `W_Q, W_K, W_V` | `Q/K/V` 投影矩阵 | **Query / Key / Value Projection** | `q_proj`, `k_proj`, `v_proj` |
+  | `q_t · k_s / √d` | 注意力打分 | **Attention Score** / **Attention Logit** | `scores`, `attn_logits` |
+  | `a_{t,s}` / `A` | 注意力权重 / 注意力矩阵 | **Attention Weight** / **Attention Map** | `attn_weights`, `attn_probs` |
+  | `c_t` | 上下文向量（过 `W_O` 前） | **Context Vector** | `attn_output` (pre-proj) |
+  | `W_O` | 输出投影矩阵 | **Output Projection** | `o_proj` |
+  | `o_t = c_t W_O` | 注意力输出 | **Attention Output** | `attn_out` |
+  | `h_t` | 隐藏状态（层输出） | **Hidden State** / **Contextual Representation** | `hidden_states`, `h` |
 - **每页必备「符号速查卡（Symbol Legend）」**：每个 Step 与 Extra 教程页开头（§01 之前）都应配一张紧凑的**本页字母符号速查卡**，用 1 句话 + 本页具体数值简短交代 `B / L / V / D / H / d_h / d_ff / N / C` 等高频字母含义，帮助读者跨章反复强化记忆；若同一页同时涉及架构张量与 Scaling Law 等双语境（例如 `D` 既可指 `d_model` 也可指训练 Token 数，`L` 既可指序列长度也可指 Loss / 层数），必须显式注明防混。
 - **符号零歧义、零撞车**：
   - 位置下标：`t` 表示当前查询位置（target），`s` 表示被关注的历史位置（source，`s ≤ t`）；

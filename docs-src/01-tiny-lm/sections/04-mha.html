@@ -27,7 +27,7 @@
         <li>
           <strong>① 函数视角（表达数学关系）</strong>：输入词向量（自变量）$x_t \in \mathbb{R}^8$ <strong>从头到尾没有被劈开</strong>。我们给每个头 $h \in \{1, 2\}$ 各自配一套独立的线性投影函数，从完整的 $x_t$ 中提取各自的 4 维向量：
           <div class="math-block" style="margin:8px 0;">$$q_t^{(h)} = Q^{(h)}(x_t) = x_t W_Q^{(h)}, \quad k_s^{(h)} = K^{(h)}(x_s) = x_s W_K^{(h)}, \quad v_s^{(h)} = V^{(h)}(x_s) = x_s W_V^{(h)} \;\in\; \mathbb{R}^4$$</div>
-          两个头各自独立跑完 §03 的注意力（含 RoPE 与因果掩码），得到各自的 4 维上下文向量 $c_t^{(1)}, c_t^{(2)} \in \mathbb{R}^4$，最后拼回 8 维再乘输出投影矩阵 $W_O \in \mathbb{R}^{8 \times 8}$ 得到本层最终输出 $o_t = [\,c_t^{(1)} \mid c_t^{(2)}\,]\, W_O \in \mathbb{R}^8$（用 $c$ 表示 $W_O$ 之前的各头上下文，用 $o$ 表示乘完 $W_O$ 后的最终输出）。
+          两个头各自独立跑完 §03 的注意力（含 RoPE 与因果掩码），得到各自的 4 维上下文向量 $c_t^{(1)}, c_t^{(2)} \in \mathbb{R}^4$，最后拼回 8 维再乘<strong>输出投影矩阵（Output Projection，$W_O \in \mathbb{R}^{8 \times 8}$）</strong>得到本层最终的<strong>注意力输出（Attention Output）</strong> $o_t = [\,c_t^{(1)} \mid c_t^{(2)}\,]\, W_O \in \mathbb{R}^8$（用 $c$ 表示 $W_O$ 之前的各头上下文，用 $o$ 表示乘完 $W_O$ 后的最终输出）。
         </li>
         <li>
           <strong>② 张量视角（表达批量堆叠）</strong>：把整句 5 个词堆叠在一起，输入张量 $X$ 的形状是 <code>(5, 8)</code>——长度 <code>5</code> 是<strong>序列维</strong>（句子里的 5 个词），长度 <code>8</code> 是单个词内部的 8 个浮点坐标构成的<strong>特征维（Feature / Hidden Dimension，即 $d = 8$）</strong>。两个头的 $Q, K, V$ 堆叠后各自形成 <code>(5, 2, 4)</code> 的三维张量（<code>5 个词 × 2 个头 × 每头 4 维特征</code>）；算完得到输出 <code>(5, 2, 4)</code>，再把后两维拼平（Concat）就回到 <code>(5, 8)</code>。
