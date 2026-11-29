@@ -263,7 +263,7 @@
     <aside class="toc">
       <div class="toc-title">本步精讲导航</div>
       <ol>
-        <li><a href="#sec1">01 · 闭环全景与运行环境说明</a></li>
+        <li><a href="#sec1">01 · 端到端闭环全景图</a></li>
         <li><a href="#sec2">02 · 模块 1：Rust BPE 与预分词避坑</a></li>
         <li><a href="#sec3">03 · 模块 2：右填充与错位张量打包</a></li>
         <li><a href="#sec4">04 · 模块 3：TinyLM 训练全公式总复习</a></li>
@@ -287,23 +287,10 @@
       </p>
 
       <!-- ======================== SECTION 01 ======================== -->
-      <h2 id="sec1"><span class="sec-no">01</span> 闭环全景图 &amp; GitHub Pages 能否直接跑 PyTorch？</h2>
-
-      <div class="callout info">
-        <div class="callout-title">💡 先回答一个大家最常问的工程问题：GitHub Pages 上能直接调用 Python + PyTorch CPU 吗？</div>
-        <p style="margin-bottom:8px;">
-          <strong>简短结论：不能直接跑真实的 <code>torch</code> 与 Rust <code>tokenizers</code>。</strong>原因有两层：
-        </p>
-        <ol style="margin-bottom:8px;">
-          <li><strong>GitHub Pages 是纯静态文件托管</strong>（只分发 HTML / CSS / JS），服务器端没有 Python 进程，无法替访客执行后端计算。</li>
-          <li>虽然有 <strong>Pyodide</strong> 可以把 CPython 编译成 WebAssembly 在浏览器里跑纯 Python + NumPy，但 <strong>PyTorch（C++ / OpenMP / 庞大的 ATen 算子库）和 Rust <code>tokenizers</code> 目前都没有可用的官方 Pyodide WASM 轮子</strong>（无法在静态网页里 <code>import torch</code>）。</li>
-        </ol>
-        <p style="margin-bottom:0;">
-          <strong>行业最优雅的双轨做法（也是本项目采用的方式）：</strong><br />
-          ① <strong>GitHub Pages 静态网页</strong>负责「零门槛、秒开的交互式教学」——包括纯 JS 复刻的迷你可训练沙盒（Step 01 / Step 02 / EXTRA）以及本章的<strong>代码 ↔ 公式 ↔ 张量形状精讲走查器</strong>；<br />
-          ② <strong>真 PyTorch + Rust <code>tokenizers</code> 闭环</strong>在本地一条 <code>uv run</code> 命令直接秒跑（CPU 仅需约 1 秒，有 NVIDIA GPU 自动切 CUDA）；后续如果希望“浏览器一键点开就跑真 PyTorch”，还可以直接挂一个 <strong>Open in Google Colab</strong> 徽章或 HuggingFace Spaces 后端。
-        </p>
-      </div>
+      <h2 id="sec1"><span class="sec-no">01</span> 端到端闭环全景图（<code>train</code> 落盘 ↔ <code>infer</code> 流式推理）</h2>
+      <p>
+        整份脚本按工业标准把<strong>训练阶段（<code>train</code>）</strong>与<strong>推理阶段（<code>infer</code>）</strong>通过磁盘三件套（<code>tokenizer.json</code>、<code>config.json</code>、<code>model.pt</code>）彻底解耦：
+      </p>
 
       <div class="svg-box">
         <svg viewBox="0 0 860 250" width="100%" style="display:block;min-width:640px;" role="img" aria-label="Step 03 端到端 train 与 infer 闭环架构图">
