@@ -1,0 +1,152 @@
+      <!-- Section 0 -->
+      <h2 id="sec0"><span class="sec-no">00</span>先造一个玩具宇宙：只有 12 个词、4 句话的小世界</h2>
+      <p>
+        假设整个互联网只有下面 <strong>4 句中文故事</strong>，这就是我们用来训练 TinyLM 的全部语料库（Corpus）：
+      </p>
+      <div class="callout concrete">
+        <div class="callout-title">🌍 TinyLM 的全部训练语料（共 4 句话）</div>
+        <p><strong>句 1：</strong> <code>&lt;BOS&gt;</code> &nbsp;小猫 &nbsp;喜欢 &nbsp;吃 &nbsp;<strong>鱼</strong> &nbsp;<code>&lt;EOS&gt;</code></p>
+        <p><strong>句 2：</strong> <code>&lt;BOS&gt;</code> &nbsp;小狗 &nbsp;喜欢 &nbsp;吃 &nbsp;<strong>骨头</strong> &nbsp;<code>&lt;EOS&gt;</code></p>
+        <p><strong>句 3：</strong> <code>&lt;BOS&gt;</code> &nbsp;小猫 &nbsp;正在 &nbsp;追 &nbsp;<strong>蝴蝶</strong> &nbsp;<code>&lt;EOS&gt;</code></p>
+        <p><strong>句 4：</strong> <code>&lt;BOS&gt;</code> &nbsp;小狗 &nbsp;正在 &nbsp;追 &nbsp;<strong>飞盘</strong> &nbsp;<code>&lt;EOS&gt;</code></p>
+        <p style="font-size:12.8px;opacity:0.85;margin-top:6px;">注：<code>&lt;BOS&gt;</code> = Beginning of Sentence（句首标记），<code>&lt;EOS&gt;</code> = End of Sentence（句尾标记）。</p>
+      </div>
+      <p>
+        先别小看这 4 句话——它们藏着一个极其精妙的设计，专门用来逼出 Transformer 最核心的能力！按编码习惯<strong>从 0 开始给每个词标位置</strong>（<code>0:&lt;BOS&gt;</code>、<code>1:小猫</code>、<code>2:喜欢</code>、<code>3:吃</code>、<code>4:鱼</code>、<code>5:&lt;EOS&gt;</code>），请盯住每句话<strong>位置 3 的词（「吃」或「追」）</strong>，现在要预测下一个词：
+      </p>
+      <ul>
+        <li>如果你<strong>只看当前词「吃」（位置 3）</strong>，你根本猜不出下一个词是「鱼」还是「骨头」——因为小猫吃鱼、小狗也吃骨头！你必须回头跨越 2 个位置，去打听<strong>位置 1 的主语是谁</strong>（小猫还是小狗）。</li>
+        <li>如果你<strong>只看主语「小猫」（位置 1）</strong>，你同样猜不出下一个词是「鱼」还是「蝴蝶」——因为小猫既吃鱼又追蝴蝶！你必须同时知道<strong>位置 3 的动词是什么</strong>（吃还是追）。</li>
+        <li>也就是说，预测位置 4 的宾语必须同时完成两件事：<strong>① 跨距离收集主语 + 动词两个信息（多头注意力的工作）</strong>；<strong>② 做组合判断「(小猫 ∧ 吃) → 鱼」（FFN 非线性层的工作）</strong>！</li>
+      </ul>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>结构超参数</th>
+              <th>我们的 TinyLM（肉眼可见）</th>
+              <th>DeepSeek-V3（工业旗舰）</th>
+              <th>本质关系</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>词表大小 $V$</td><td><strong>12 个词</strong></td><td>128,000 个子词</td><td>同一套查表字典，只是词条变多</td></tr>
+            <tr><td>隐藏向量维度 $d$</td><td><strong>8 维</strong>（8 个浮点数）</td><td>7,168 维</td><td>每个词的“信息容量宽度”变宽</td></tr>
+            <tr><td>注意力头数 $n_h$ / 每头维度 $d_h$</td><td><strong>2 个头 × 4 维</strong></td><td>128 个头 × 128 维</td><td>并行关注的关系通道数变多</td></tr>
+            <tr><td>FFN 中间维度 $d_{\text{ff}}$</td><td><strong>16 维</strong></td><td>256 个专家 × 2048 维</td><td>每个位置独立思考的隐层变宽/变稀疏</td></tr>
+            <tr><td>堆叠层数 $N_L$</td><td><strong>1 层</strong></td><td>61 层</td><td>同一块 Transformer Block 重复叠 61 次</td></tr>
+            <tr><td><strong>总参数量 $N$</strong></td><td><strong>740 个浮点数</strong>（~3 KB）</td><td>671,000,000,000（671B）</td><td><strong>数学架构 100% 同构！</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p style="font-size:13.5px;color:var(--text-3);margin-top:-6px;">
+        📐 <em>维度选读：TinyLM 选 8 维（2 头 × 每头 4 维）是在表达余量与肉眼可读之间折中的舒适值；想看“为什么 4 维就够、2 维开始撞墙、12 维为何要调学习率”的实测对照，可随时点开选读笔记：</em><a class="paper-chip" href="hidden-dim.html">📐 延伸阅读：隐层维度 d 带来的影响与实测 →</a>
+      </p>
+
+      <h3>先看一眼全局：TinyLM 完整连接流程图</h3>
+      <p>
+        先直接摆出整台 TinyLM 的全貌——<strong>它浓缩的正是今天所有主流大语言模型（GPT / LLaMA / DeepSeek）的核心结构</strong>。后面第 01～06 节，我们将沿着一条环环相扣的故事脉络，一边讲清“为什么不得不加这个零件”，一边对照扎实的数学公式与具体数字逐站拆解；全部学完后，再在 §06 结尾把整条故事线一口气串起来复盘：
+      </p>
+
+      <div class="figure-box">
+        <svg viewBox="0 0 740 500" width="740" height="500" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+          <defs>
+            <marker id="wAr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+            </marker>
+            <marker id="wArBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+            </marker>
+            <marker id="wArPurp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/>
+            </marker>
+            <marker id="wArOrg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#ea580c"/>
+            </marker>
+          </defs>
+
+          <!-- Background Transformer Block container -->
+          <rect x="74" y="150" width="540" height="228" rx="16" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="6 4"/>
+          <text x="92" y="172" font-size="11.5" font-weight="800" fill="#475569">核心思考模块（Transformer Block · 重复堆叠 N 层，如 DeepSeek 叠 61 层）</text>
+
+          <!-- 1. Input & Tokenize -->
+          <rect x="200" y="14" width="290" height="44" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+          <text x="345" y="33" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">分词与查词表</text>
+          <text x="345" y="50" text-anchor="middle" font-size="11" fill="#475569">自然语言文字 → 整数编号</text>
+          <rect x="636" y="24" width="82" height="24" rx="6" fill="#ecfdf5" stroke="#a7f3d0"/>
+          <text x="677" y="40" text-anchor="middle" font-size="11" font-weight="750" fill="#047857">§01 分词</text>
+
+          <line x1="345" y1="58" x2="345" y2="80" stroke="#475569" stroke-width="1.8" marker-end="url(#wAr)"/>
+
+          <!-- 2. Embedding -->
+          <rect x="200" y="84" width="290" height="44" rx="10" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.5"/>
+          <text x="345" y="103" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">词嵌入（Embedding）</text>
+          <text x="345" y="120" text-anchor="middle" font-size="11" fill="#1d4ed8">整数编号 → 8 维语义向量</text>
+          <rect x="636" y="94" width="82" height="24" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+          <text x="677" y="110" text-anchor="middle" font-size="11" font-weight="750" fill="#1d4ed8">§02 嵌入</text>
+
+          <!-- Main wire into Attention + Residual 1 -->
+          <line x1="345" y1="128" x2="345" y2="184" stroke="#2563eb" stroke-width="2" marker-end="url(#wArBlue)"/>
+          <circle cx="345" cy="140" r="3.5" fill="#2563eb"/>
+          <path d="M 345 140 L 126 140 L 126 254 L 323 254" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#wArBlue)"/>
+          <rect x="92" y="196" width="68" height="26" rx="6" fill="#eff6ff" stroke="#93c5fd"/>
+          <text x="126" y="213" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1d4ed8">残差直连</text>
+
+          <!-- 3. Multi-Head Attention + RoPE -->
+          <rect x="200" y="188" width="290" height="44" rx="11" fill="#f5f3ff" stroke="#a78bfa" stroke-width="1.6"/>
+          <text x="345" y="207" text-anchor="middle" font-size="13" font-weight="800" fill="#5b21b6">多头因果自注意力 + RoPE</text>
+          <text x="345" y="224" text-anchor="middle" font-size="11" fill="#6d28d9">按相对位置互相打听上下文（不偷看未来）</text>
+          <rect x="636" y="198" width="82" height="24" rx="6" fill="#f5f3ff" stroke="#ddd6fe"/>
+          <text x="677" y="214" text-anchor="middle" font-size="11" font-weight="750" fill="#6d28d9">§03-04 注意力</text>
+
+          <!-- Plus 1 -->
+          <line x1="345" y1="232" x2="345" y2="241" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#wArPurp)"/>
+          <circle cx="345" cy="254" r="12" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+          <text x="345" y="259" text-anchor="middle" font-size="15" font-weight="900" fill="#2563eb">+</text>
+
+          <!-- Main wire into FFN + Residual 2 -->
+          <line x1="345" y1="266" x2="345" y2="286" stroke="#2563eb" stroke-width="2" marker-end="url(#wArBlue)"/>
+          <circle cx="345" cy="275" r="3.5" fill="#2563eb"/>
+          <path d="M 345 275 L 126 275 L 126 356 L 323 356" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#wArBlue)"/>
+          <rect x="92" y="302" width="68" height="26" rx="6" fill="#eff6ff" stroke="#93c5fd"/>
+          <text x="126" y="319" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1d4ed8">残差直连</text>
+
+          <!-- 4. FFN -->
+          <rect x="200" y="290" width="290" height="44" rx="11" fill="#fff7ed" stroke="#fb923c" stroke-width="1.6"/>
+          <text x="345" y="309" text-anchor="middle" font-size="13" font-weight="800" fill="#9a3412">前馈网络（FFN）</text>
+          <text x="345" y="326" text-anchor="middle" font-size="11" fill="#c2410c">每个词独立闭门做非线性加工</text>
+          <rect x="636" y="300" width="82" height="24" rx="6" fill="#fff7ed" stroke="#fed7aa"/>
+          <text x="677" y="316" text-anchor="middle" font-size="11" font-weight="750" fill="#c2410c">§05 FFN</text>
+
+          <!-- Plus 2 -->
+          <line x1="345" y1="334" x2="345" y2="343" stroke="#ea580c" stroke-width="1.8" marker-end="url(#wArOrg)"/>
+          <circle cx="345" cy="356" r="12" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+          <text x="345" y="361" text-anchor="middle" font-size="15" font-weight="900" fill="#2563eb">+</text>
+
+          <!-- 5. Output Probabilities -->
+          <line x1="345" y1="368" x2="345" y2="392" stroke="#475569" stroke-width="1.8" marker-end="url(#wAr)"/>
+          <rect x="200" y="396" width="290" height="44" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+          <text x="345" y="415" text-anchor="middle" font-size="13" font-weight="800" fill="#065f46">输出头 → 概率分布</text>
+          <text x="345" y="432" text-anchor="middle" font-size="11" fill="#047857">给词表里每个候选词打出概率</text>
+          <rect x="636" y="406" width="82" height="24" rx="6" fill="#ecfdf5" stroke="#a7f3d0"/>
+          <text x="677" y="422" text-anchor="middle" font-size="11" font-weight="750" fill="#047857">§06 输出</text>
+
+          <!-- 6. Train / Infer -->
+          <line x1="345" y1="440" x2="345" y2="456" stroke="#475569" stroke-width="1.8" marker-end="url(#wAr)"/>
+          <rect x="135" y="460" width="420" height="32" rx="9" fill="#0f172a"/>
+          <text x="345" y="481" text-anchor="middle" font-size="12" font-weight="750" fill="#f8fafc">训练：算误差反向调参（§07） ｜ 推理：选最高概率词续写（§08）</text>
+        </svg>
+        <div class="figure-cap">图 0：TinyLM 阶段连接全景图。先记住这 5 个阶段和左侧的残差直连主干，细节维度与公式在后续章节逐一展开。</div>
+      </div>
+
+      <div class="callout concrete">
+        <div class="callout-title">🏛️ 哪一部分叫「Transformer」？—— 顺便看懂 ChatGPT 里的「GPT」</div>
+        <ul style="margin:0;padding-left:18px;">
+          <li style="margin-bottom:6px;"><strong>狭义核心积木（Transformer Block）：</strong>就是上图<strong>虚线框</strong>里的「多头因果自注意力 + 残差 + 前馈网络 FFN + 残差」这一套循环单元——TinyLM 只叠了 <strong>1 层</strong>，而 DeepSeek-V3 把这块积木一模一样地堆叠了 <strong>61 层</strong>。</li>
+          <li style="margin-bottom:6px;"><strong>广义整座架构（Decoder-Only Transformer）：</strong>把「词嵌入（§02）+ <em>N</em> 层 Transformer Block（§03–05）+ 输出头（§06）」拼在一起，就是完整的 Transformer 神经网络（最顶端的分词器 Tokenizer 是进模型前的独立文本预处理外壳，见 Step 02）。</li>
+          <li style="margin-bottom:0;"><strong>ChatGPT 里的「GPT」三个字母正好把本章串成一句话：</strong><strong>G</strong>enerative（生成式，像 §06 &amp; §08 逐词接龙）· <strong>P</strong>re-trained（预训练，像 §6.1 &amp; §07 靠语料自监督训参）· <strong>T</strong>ransformer（正是上图虚线框里这套由 Google 2017 年论文 <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener noreferrer"><em>Attention Is All You Need</em></a> 提出的架构）。也就是说，走完这一章，你亲手造出的 740 参数 TinyLM，本质上就是一台麻雀虽小五脏俱全的<strong>迷你 GPT</strong>！</li>
+        </ul>
+      </div>
+

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>从零手造微型语言模型（TinyLM）：从具体数字到抽象架构的完整感知</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+  <style>
+<!-- @include sections/style.css -->
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>手造 TinyLM · 从具体数字到抽象架构</span>
+      </div>
+      <div class="top-actions">
+        <a class="nav-btn" href="../index.html">← 返回 TinyLM 学习路线</a>
+        <a class="nav-btn" href="https://github.com/MuGdxy/TinyLM/tree/main/01-tiny-lm" target="_blank" rel="noopener noreferrer">🐍 Python / PyTorch 代码</a>
+        <a class="nav-btn primary" href="https://github.com/MuGdxy/TinyLM/blob/main/papers/reading-list.md" target="_blank" rel="noopener noreferrer">📄 配套论文地图</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc-aside">
+      <div class="toc-title">从具体到抽象 · 9 步路线</div>
+      <ul class="toc-list" id="tocList">
+        <li><a href="#sec0">0. 玩具宇宙：只有 12 个词的 TinyLM</a></li>
+        <li><a href="#sec1">1. 词表与分词：文字变整数</a></li>
+        <li><a href="#sec2">2. 词嵌入：先定义最小单元的表示</a></li>
+        <li><a href="#sec3">3. 自注意力与 RoPE：两词关系、语境与查表</a></li>
+        <li><a href="#sec4">4. 多头注意力：不同维度，多查几张表</a></li>
+        <li><a href="#sec5">5. FFN 逻辑推理、残差连接与 RMSNorm</a></li>
+        <li><a href="#sec6">6. 输出头、接龙答案与 Loss</a></li>
+        <li><a href="#sec6-recap" style="padding-left:14px;font-size:12px;color:var(--text-3);">↳ 故事总复盘：7 步串联全流程</a></li>
+        <li><a href="#sec6-deepdive" style="padding-left:14px;font-size:12px;color:var(--text-3);">↳ 顺着故事追问：直通前沿论文</a></li>
+        <li><a href="#secParams">6.5 开训前盘点：740 个可训练参数</a></li>
+        <li><a href="#sec7">7. 动手实验室：在浏览器里真训它！</a></li>
+        <li><a href="#sec8">8. 推理与 KV Cache 逐拍演示</a></li>
+        <li><a href="#sec9">9. 一键放大到 DeepSeek-V3 / V4</a></li>
+      </ul>
+      <div class="toc-sep"></div>
+      <div style="display:flex;align-items:center;gap:10px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:12px;padding:9px 10px;margin-bottom:10px;">
+        <img src="../assets/gemini-hakimi-study.jpg" alt="哈基米学伴" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid #c4b5fd;flex-shrink:0;" />
+        <div style="font-size:11.6px;line-height:1.45;color:#4c1d95;"><strong>哈基米学伴</strong><br/>今天一起手搓 740 参数「小猫吃鱼」模型喵！</div>
+      </div>
+      <p class="toc-note">第 7、8 节内置一个<strong>真实运行前向 + 精确反向传播 + Adam</strong> 的 740 参数 Transformer（含 RoPE，非假动画），你可以亲眼看多头注意力如何从随机噪声分化出“主语头”与“动词头”。</p>
+    </aside>
+
+    <article class="blog">
+      <div class="post-meta">
+        <span class="tag live">⚡ 含浏览器内真实可训练模型</span>
+        <span class="tag">具体 → 抽象感知</span>
+        <span class="tag opt">740 参数全透明</span>
+        <span class="tag ds">直通 DeepSeek 论文</span>
+      </div>
+
+      <h1 class="post-title">从零手造一个“微型语言模型”（TinyLM）：从具体数字到抽象架构的完整感知</h1>
+
+      <p class="post-lead">
+        刚接触大语言模型（Large Language Model, <strong>LLM</strong>）时，最容易劝退人的不是数学本身，而是<strong>词表（Vocabulary）、词嵌入（Embedding）、多头注意力、因果掩码、前馈网络（Feed-Forward Network, FFN）、键值缓存（Key-Value Cache, KV Cache）</strong>这些术语一齐砸过来时，脑子里没有一个<strong>看得见、摸得着的具体画面</strong>。这篇文章反过来讲：我们先把 6710 亿参数的 DeepSeek 缩小 <strong>10 亿倍</strong>，亲手造一个只有 <strong>12 个词、740 个浮点数参数</strong>、但结构 100% 完整的微型语言模型 <strong>TinyLM</strong>。我们走完一遍具体数字，再在网页里点击按钮现场把它训练收敛，所有抽象名词自然会瞬间落回地面。
+      </p>
+
+      <div style="display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#faf5ff,#eff6ff);border:1px solid #ddd6fe;border-radius:14px;padding:12px 16px;margin:14px 0 22px;">
+        <img src="../assets/gemini-hakimi-hero.jpg" alt="Gemini 娘（哈基米猫猫）看板娘" style="width:68px;height:68px;border-radius:14px;object-fit:cover;border:2px solid #c4b5fd;flex-shrink:0;" />
+        <div style="font-size:13.8px;line-height:1.6;color:#334155;">
+          <strong style="color:#5b21b6;">🐾 哈基米学习陪伴（社区 Gemini 娘形象）：</strong>
+          「别被 6710 亿参数吓到啦！本页连一条公式都不跳过——先跟我用『<strong>小猫 喜欢 吃 鱼</strong>』手算一遍，再滑到底部亲自点按钮把 740 个参数训收敛喵！」
+        </div>
+      </div>
+
+<include src="sections/00-intro.html" />
+<include src="sections/01-tokenizer.html" />
+<include src="sections/02-embedding.html" />
+<include src="sections/03-attention.html" />
+<include src="sections/04-mha.html" />
+<include src="sections/05-ffn-norm.html" />
+<include src="sections/06-loss-recap.html" />
+<include src="sections/07-09-lab-infer.html" />
+    </article>
+  </div>
+
+  <script>
+<!-- @include sections/playground.js -->
+  </script>
+  <script defer src="../assets/sidebar-toggle.js"></script>
+</body>
+</html>

@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EXTRA 专题：模型蒸馏（把任意大模型蒸馏进 740 参数 TinyLM） · TinyLM</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-3: #64748b;
+      --accent: #059669;
+      --accent-2: #2563eb;
+      --opt: #6d28d9;
+      --warn: #d97706;
+      --err: #dc2626;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.78; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: var(--mono); font-size: 0.87em; background: #f1f5f9; padding: 1.5px 5px; border-radius: 5px; color: #0f172a; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1120px; margin: 0 auto; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14.5px; }
+    .brand-tag {
+      font-family: var(--mono); font-size: 11.5px; font-weight: 800;
+      padding: 3px 9px; border-radius: 6px; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe;
+    }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      font-size: 12.8px; font-weight: 650; padding: 5px 11px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--text-2);
+    }
+    .nav-btn:hover { border-color: var(--accent-2); color: var(--accent-2); text-decoration: none; }
+
+    .layout {
+      max-width: 1120px; margin: 26px auto 80px; padding: 0 20px;
+      display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 26px; align-items: start;
+    }
+    @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } .toc { display: none; } }
+    .toc {
+      position: sticky; top: 68px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 16px 14px; font-size: 13px;
+    }
+    .toc-title { font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); margin-bottom: 10px; }
+    .toc ol { list-style: none; margin: 0; padding: 0; }
+    .toc li { margin-bottom: 7px; }
+    .toc a { color: var(--text-2); font-weight: 600; display: block; padding: 2px 6px; border-radius: 6px; }
+    .toc a:hover { background: var(--surface-2); color: var(--accent-2); text-decoration: none; }
+
+    article {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 36px 40px 46px; box-shadow: 0 4px 20px rgba(15,23,42,0.045);
+    }
+    @media (max-width: 680px) { article { padding: 22px 18px 32px; } }
+
+    .hero-pill {
+      display: inline-block; font-size: 12px; font-weight: 750; padding: 4px 11px;
+      border-radius: 999px; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 14px; font-size: clamp(24px, 3.2vw, 33px); line-height: 1.26; letter-spacing: -0.02em; }
+    h2 {
+      margin: 34px 0 14px; font-size: 20px; padding-bottom: 7px;
+      border-bottom: 2px solid var(--surface-2); display: flex; align-items: center; gap: 10px;
+    }
+    .sec-no {
+      font-family: var(--mono); font-size: 12.5px; font-weight: 800;
+      padding: 2px 8px; border-radius: 7px; background: #6d28d9; color: #fff;
+    }
+    h3 { margin: 22px 0 10px; font-size: 16.5px; color: var(--text); }
+    p { margin: 0 0 14px; color: var(--text-2); font-size: 15.2px; }
+    ul, ol { margin: 0 0 15px; padding-left: 22px; color: var(--text-2); font-size: 15px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); }
+
+    .math-block {
+      background: #f8fafc; border: 1px solid var(--border); border-left: 4px solid var(--opt);
+      border-radius: 10px; padding: 12px 16px; margin: 14px 0; text-align: center; overflow-x: auto;
+    }
+    .callout { border-radius: 13px; padding: 15px 18px; margin: 16px 0; font-size: 14.4px; }
+    .callout-title { font-weight: 800; margin-bottom: 7px; font-size: 14.8px; }
+    .callout.concrete { background: #f8fafc; border: 1px solid #cbd5e1; color: var(--text-2); }
+    .callout.concrete .callout-title { color: var(--text); }
+    .callout.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+    .callout.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .callout.ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; }
+
+    .table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 580px; }
+    th { background: var(--surface-2); padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 750; }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--text-2); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr.hl { background: #f5f3ff; }
+
+    .figure-box {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 14px 10px; margin: 18px 0; text-align: center; overflow-x: auto;
+    }
+    .figure-box svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+
+    .paper-chip {
+      display: inline-block; font-size: 12.8px; font-weight: 650;
+      padding: 4px 11px; border-radius: 999px; margin: 3px 4px 3px 0;
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8;
+    }
+    .paper-chip:hover { background: #dbeafe; text-decoration: none; }
+
+    /* Interactive Labs */
+    .lab-box {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 16px;
+      padding: 18px 20px 22px; margin: 18px 0 22px;
+    }
+    .lab-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .lab-title { font-size: 15.5px; font-weight: 800; color: var(--text); }
+    .lab-badge {
+      font-size: 11.5px; font-weight: 750; padding: 3px 9px; border-radius: 999px;
+      background: #ede9fe; color: #6d28d9;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; align-items: center; }
+    .btn {
+      font-family: var(--font); font-size: 12.8px; font-weight: 650;
+      padding: 6px 12px; border-radius: 8px; border: 1px solid #cbd5e1;
+      background: #fff; color: var(--text-2); cursor: pointer; transition: all .14s;
+    }
+    .btn:hover { border-color: var(--accent-2); color: var(--accent-2); }
+    .btn.active { background: var(--opt); border-color: var(--opt); color: #fff; }
+    .btn.primary { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .btn.primary:hover { background: #1e293b; color: #fff; }
+
+    .slider-bar {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px;
+    }
+    .slider-bar input[type=range] { accent-color: var(--opt); width: 170px; }
+    .bar-row {
+      display: grid; grid-template-columns: 115px 1fr 52px 175px;
+      gap: 10px; align-items: center; margin-bottom: 7px; font-size: 12.8px;
+    }
+    @media (max-width: 680px) { .bar-row { grid-template-columns: 95px 1fr 48px; } .bar-role { display: none; } }
+    .bar-lbl { display: flex; justify-content: space-between; align-items: baseline; }
+    .bar-lbl small { font-family: var(--mono); color: var(--text-3); font-size: 10.8px; }
+    .bar-track { height: 15px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bar-track.sm { height: 11px; flex: 1; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width .12s; }
+    .bar-pct { font-family: var(--mono); font-weight: 750; text-align: right; color: var(--text); }
+    .bar-role { font-size: 11.8px; color: var(--text-3); }
+
+    .metrics-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 9px; margin: 12px 0;
+    }
+    .metric { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+    .metric-k { font-size: 11.5px; color: var(--text-3); font-weight: 650; }
+    .metric-v { font-size: 17px; font-weight: 800; font-family: var(--mono); color: var(--text); margin-top: 2px; }
+    .metric-v.good { color: var(--accent); }
+    .metric-v.bad { color: var(--err); }
+
+    .panel {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px 15px; margin-top: 10px;
+    }
+    .cmp-row { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: center; margin-bottom: 9px; }
+    .cmp-w { font-weight: 800; font-size: 13.5px; color: var(--text); }
+    .cmp-bars { display: flex; flex-direction: column; gap: 4px; }
+    .cmp-line { display: flex; align-items: center; gap: 7px; }
+    .cmp-tag { font-size: 10.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px; min-width: 34px; text-align: center; }
+    .cmp-tag.t { background: #dcfce7; color: #166534; }
+    .cmp-tag.s { background: #dbeafe; color: #1d4ed8; }
+    .cmp-num { font-family: var(--mono); font-size: 11.8px; font-weight: 700; min-width: 44px; text-align: right; }
+
+    .gen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    @media (max-width: 680px) { .gen-grid { grid-template-columns: 1fr; } }
+    .gen-item { font-size: 12.8px; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; }
+    .ok-pill { display: inline-block; font-size: 11px; font-weight: 750; padding: 1px 6px; border-radius: 999px; background: #dcfce7; color: #166534; }
+    .err-pill { display: inline-block; font-size: 11px; font-weight: 750; padding: 1px 6px; border-radius: 999px; background: #fee2e2; color: #991b1b; }
+
+    pre.code-block {
+      background: #0f172a; color: #e2e8f0; border-radius: 12px;
+      padding: 15px 18px; margin: 14px 0 18px; overflow-x: auto;
+      font-family: var(--mono); font-size: 12.8px; line-height: 1.66;
+      border: 1px solid #1e293b;
+    }
+    pre.code-block code {
+      background: transparent; color: inherit; padding: 0; font-size: inherit;
+    }
+    .code-cap {
+      font-size: 12.2px; font-weight: 750; color: var(--text-3);
+      margin: 16px 0 -8px; display: flex; align-items: center; gap: 6px;
+    }
+    .step-list-box {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 18px; margin: 12px 0 16px;
+    }
+    .step-list-box ol { margin: 0; }
+    .diff-add { color: #86efac; }
+    .diff-com { color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-tag">EXTRA · 专题</span>
+        <span>模型蒸馏：把任意大模型蒸馏进 740 参数 TinyLM</span>
+      </div>
+      <div class="nav-links">
+        <a class="nav-btn" href="../01-tiny-lm/index.html">← Step 01：TinyLM</a>
+        <a class="nav-btn" href="../02-bpe-tokenizer/index.html">Step 02：分词器</a>
+        <a class="nav-btn" href="https://github.com/MuGdxy/TinyLM/tree/main/extra-distillation" target="_blank" rel="noopener noreferrer">🔥 PyTorch 蒸馏代码 ↗</a>
+        <a class="nav-btn" href="../index.html">学习路线首页</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc">
+      <div class="toc-title">本专题目录</div>
+      <ol>
+        <li><a href="#sec1">1. 为什么大厂都在推模型蒸馏？</a></li>
+        <li><a href="#sec2">2. 把大模型蒸进 740 参数 TinyLM</a></li>
+        <li><a href="#sec3">3. 暗知识与温度 T（互动透视）</a></li>
+        <li><a href="#sec4">4. 具体方法、数学推导与 PyTorch 实现</a></li>
+        <li><a href="#sec5">5. 大模型蒸馏的三大流派</a></li>
+        <li><a href="#sec6">6. 🧪 740 参数 TinyLM 蒸馏实验室</a></li>
+        <li><a href="#sec7">7. GPU 显存账本与论文地图</a></li>
+      </ol>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;gap:9px;">
+        <img src="../assets/gemini-hakimi-hero.jpg" alt="哈基米大老师" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #c4b5fd;flex-shrink:0;" />
+        <div style="font-size:11.6px;line-height:1.45;color:#4c1d95;"><strong>哈基米大老师</strong><br/>本页黑盒语料真是我 <code>Gemini 3.8 Flash</code> 写的喵！</div>
+      </div>
+    </aside>
+
+    <article>
+      <div class="hero-pill">未编号专题插播 · 承接 Step 01 交叉熵 &amp; KL 散度 · PyTorch / GPU 视角</div>
+      <h1>模型蒸馏（Model Distillation）：把旗舰大老师的本领，压缩进微型学生</h1>
+      <div style="display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#faf5ff,#eff6ff);border:1px solid #ddd6fe;border-radius:14px;padding:12px 16px;margin:0 0 16px;">
+        <img src="../assets/gemini-hakimi-hero.jpg" alt="Gemini 娘（哈基米大老师）" style="width:68px;height:68px;border-radius:14px;object-fit:cover;border:2px solid #c4b5fd;flex-shrink:0;" />
+        <div style="font-size:13.6px;line-height:1.6;color:#334155;">
+          <strong style="color:#5b21b6;">✨ 哈基米大老师亲自客串（Gemini 娘社区形象）：</strong>
+          「今天轮到我当黑盒大老师啦！本专题里的黑盒语料真的是 <code>gemini-3.8-flash-low</code> 现场生成的，白盒更把 <strong>4.94 亿参数 Qwen2.5 压缩 667,612 倍</strong> 蒸进 740 参数小猫模型——往下滑亲手试试吧！」
+        </div>
+      </div>
+      <p>
+        如果你最近关注 AI 工业界，一定会频频看到<strong>「模型蒸馏（Knowledge Distillation, KD）」</strong>：Google Cloud 正在力推 <strong>Gemini Distillation Service</strong> 与 Vertex AI 开源模型蒸馏服务，DeepSeek-R1 用 671B 旗舰模型蒸馏出的 1.5B~32B 小模型横扫同尺寸榜单，Meta 也用 Llama 3.1 70B 蒸馏出了手机端可跑的 Llama 3.2 1B/3B。
+      </p>
+      <p>
+        好消息是：学完 Step 01 的 <code>Softmax</code>、交叉熵与 <code>KL 散度</code> 后，你其实已经掌握了理解蒸馏所需的全部数学！本专题直接复用 <strong>Step 01 那台 740 参数的 <code>TinyLM</code></strong> 作为学生，带你看懂「如何把任意大模型蒸馏进一个极小模型」，并在浏览器与 PyTorch 里亲手跑通它。
+      </p>
+
+      <!-- Section 1 -->
+      <h2 id="sec1"><span class="sec-no">01</span>为什么全行业都在推「模型蒸馏」？—— 兼看 Google 的蒸馏云服务</h2>
+      <p>
+        工业界落地大模型面临一个最真实的矛盾：<strong>「最聪明的模型」和「上线跑得起的模型」不是同一个模型。</strong>
+      </p>
+      <ul>
+        <li><strong>旗舰大模型（大老师 Teacher）</strong>：比如 Gemini Pro、DeepSeek-R1 671B，推理能力强、世界常识广，但单次推理延迟高、显存贵、API 账单吃不消，拿去干高并发企业业务属于“杀鸡用牛刀”；</li>
+        <li><strong>轻量小模型（小学生 Student）</strong>：比如 Gemini Flash、Gemma 3 4B、Qwen 3 8B（乃至我们教学宇宙里的 740 参数 TinyLM），速度快、成本低 10~100 倍，但自己从头学复杂推理非常吃力；</li>
+        <li><strong>人工标数据做 SFT（Supervised Fine-Tuning，监督微调）太贵太慢</strong>：所谓 SFT，就是准备好成对的「输入问题 → 人工写好的标准答案」，用普通交叉熵损失教模型照着标准答案模仿；但很多企业手里只有海量用户提问（<strong>纯 Prompt</strong>），根本没有人力写出几万条高质量推理答案。</li>
+      </ul>
+      <div class="callout info">
+        <strong>☁️ 为什么 Google Cloud 正在大力推动模型蒸馏服务？</strong><br/>
+        以 Google Cloud 的 <a href="https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/tuning/distillation" target="_blank" rel="noopener noreferrer">Gemini Distillation Service</a>（及 Vertex AI 开源模型蒸馏）为例，它的产品形态把蒸馏的商业价值说得极其直白：企业只需上传<strong>纯 Prompt 数据集（无需人工标答案！）</strong>，云端让旗舰老师（如 <code>gemini-3.1-pro</code>）针对你的业务问题生成<strong>最终答案 + 内部原始思维链（Raw Thoughts）</strong>，直接把高阶推理模式蒸馏进低延迟学生（如 <code>gemini-2.5-flash</code> 或 Gemma 3 / Qwen 3）——让小模型以 <strong>Flash 的价格和速度</strong>，在你的垂直业务上逼近 <strong>Pro 的智商</strong>！
+      </div>
+
+      <!-- Section 2 -->
+      <h2 id="sec2"><span class="sec-no">02</span>灵魂拷问：可以把「任意千亿大模型」蒸馏到 740 参数的 TinyLM 上吗？</h2>
+      <p>
+        <strong>完全可以！</strong>而且这个脑洞恰恰能帮你瞬间看透模型蒸馏最核心的两条底层规律：
+      </p>
+      <ol>
+        <li><strong>跨词表怎么办？→ 靠「序列级黑盒蒸馏」或「受限词表投影」！</strong><br/>
+          真实大模型（Gemini / DeepSeek / GPT）的词表有 <strong>128,000 ~ 256,000</strong> 个 BPE 子词，而我们的 TinyLM 只有 <strong>12 个词</strong>——词表完全不同，不能直接把 128k 维的 Logits 拿来和 12 维算 KL 散度。但只要让大老师<strong>输出符合我们受限词表的合成语料</strong>（序列级黑盒蒸馏，这也是 Google 蒸馏服务和 DeepSeek-R1-Distill 跨模型族的秘诀！），或者让大老师对这 12 个候选词给出概率投影，就能毫无障碍地把任意大模型的知识灌进 740 参数 TinyLM！</li>
+        <li><strong>740 个浮点数（仅约 2.89 KB！）能装下什么？→ 理解「容量瓶颈（Capacity Gap）」</strong><br/>
+          2.89 KB 绝不可能装下千亿大模型的全网通识、编程与写诗；但它<strong>完全足以装下大老师在某一个极窄任务上的常识规则</strong>（比如在 <code>{小猫, 小狗, 喜欢, 正在, 吃, 追, 鱼, 骨头, 蝴蝶, 飞盘}</code> 这个微世界里，大老师靠它的千亿常识自动合成训练样本，教给完全没见过人工标注的 740 参数 TinyLM！）。<strong>模型蒸馏的本质，就是用「牺牲通用性」换取「窄域极致压缩」</strong>。</li>
+      </ol>
+      <p style="font-size:13.8px;color:var(--text-3);">
+        💡 仓库里的 <code>extra-distillation/distill_torch.py</code> 已经直接复用了 Step 01 的 740 参数 <code>TinyLM</code>：默认用离线大老师快照 1 秒跑通，只要设置环境变量 <code>TEACHER_API_KEY</code>，你甚至可以<strong>现场连上 DeepSeek / Gemini / OpenAI / 本地 Ollama</strong>，把你手头任意真实大模型的常识当场蒸进这 740 个浮点数里！
+      </p>
+
+      <!-- Section 3 -->
+      <h2 id="sec3"><span class="sec-no">03</span>蒸馏的灵魂：什么是「暗知识（Dark Knowledge）」与温度 $T$？</h2>
+      <p>
+        2015 年，Geoffrey Hinton、Oriol Vinyals 与 Jeff Dean 在开山论文中提出了一个至今震撼人心的洞察：<strong>只拿「硬标签（Hard Label / One-Hot）」教学生，浪费了绝大多数信息！</strong>
+      </p>
+      <p>
+        设想看到上文 <code>小猫 喜欢 吃 ___</code>：
+      </p>
+      <ul>
+        <li><strong>硬标签（One-Hot）</strong>只冷冰冰地写着：<code>鱼 = 1.00</code>，而 <code>虾 = 0</code>、<code>猫粮 = 0</code>、<code>骨头 = 0</code>、<code>飞盘 = 0</code>。它把“高度相似的虾”和“风马牛不相及的飞盘”一视同仁全判死刑！</li>
+        <li><strong>大老师的软标签（Soft Targets）</strong>里却藏着丰富的语义亲疏结构——Hinton 称之为<strong>暗知识（Dark Knowledge）</strong>：虽然 <code>鱼</code> 概率最高，但 <code>虾</code> 的概率比 <code>骨头</code> 高 10 倍，<code>骨头</code> 又比 <code>飞盘</code> 高 100 倍！</li>
+      </ul>
+      <p>
+        可平时温度 $T=1$ 时，大老师过于自信（比如 <code>鱼 = 0.99</code>），尾部暗知识全挤在 <code>0.001</code> 和 <code>0.00001</code> 里看不清。于是 Hinton 给 Softmax 除以一个<strong>温度系数 $T > 1$</strong> 把分布“加热软化”，再用 KL 散度逼着学生对齐老师，并乘以 $T^2$ 补回因除以 $T$ 缩小了的梯度尺度：
+      </p>
+      <div class="math-block">$$p^{(T)}_v = \frac{e^{z_v / T}}{\sum_u e^{z_u / T}}, \qquad \mathcal{L}_{\text{KD}} = T^2 \cdot D_{\text{KL}}\big(p_{\text{teacher}}^{(T)} \,\|\, p_{\text{student}}^{(T)}\big)$$</div>
+      <p style="font-size:13.8px;color:var(--text-3);margin-top:-6px;">
+        ✨ <strong>延续 Step 01 §6.2 的优雅梯度：</strong>上面这个损失对学生 Logits $z_S$ 求导后极其干净——正好等于 $\frac{\partial \mathcal{L}_{\text{KD}}}{\partial z_S} = T\big(p_{\text{student}}^{(T)} - p_{\text{teacher}}^{(T)}\big)$！
+      </p>
+
+      <!-- Interactive Lab 1 -->
+      <div class="lab-box">
+        <div class="lab-header">
+          <div class="lab-title">🧪 交互感知 1：拖动温度 $T$，亲眼把大老师的「暗知识」浮出水面</div>
+          <span class="lab-badge">实时 Softmax(z/T)</span>
+        </div>
+        <div class="slider-bar">
+          <strong>温度系数 $T$：</strong>
+          <input type="range" id="tempSlider" min="0.5" max="6.0" step="0.1" value="1.0" />
+          <code id="tempVal" style="font-size:14px;font-weight:800;">T = 1.0</code>
+          <span style="font-size:12.5px;color:var(--text-3);">（试着从 <code>0.5</code> 慢慢拉到 <code>3.0</code>，观察「虾 / 猫粮 / 骨头」的相对层级！）</span>
+        </div>
+        <div id="tempStats" style="font-size:13px;color:var(--text-2);margin-bottom:10px;"></div>
+        <div id="tempBars"></div>
+      </div>
+
+      <!-- Section 4: Concrete Methods, Math Derivation & PyTorch Implementation -->
+      <h2 id="sec4"><span class="sec-no">04</span>具体方法、数学推导与 PyTorch 实现（黑盒 vs 白盒 Logits）</h2>
+      <p>
+        有了直觉之后，我们直接落到「具体数据 → 数学公式 → PyTorch 代码」：<strong>在 740 参数 <code>TinyLM</code> 上，我们到底向大老师请求并拿回了什么数据？黑盒如何直接复用 Step 01 训练？白盒 Logits 里的 KL 散度、温度 $T$ 与 $T^2$ 又怎么推导与写代码？</strong>
+      </p>
+
+      <h3>4.1 具体实例：在 TinyLM 上，我们到底向真实大老师获取了哪些数据？</h3>
+      <p>
+        记住 Step 01 里 <code>TinyLM</code> 的全部世界只有 <strong>12 个词</strong>（2 个特殊符 <code>&lt;BOS&gt;</code>、<code>&lt;EOS&gt;</code> + 10 个内容词 <code>小猫/小狗/喜欢/正在/吃/追/鱼/骨头/蝴蝶/飞盘</code>）。下面展示的不是假想例子，而是我们通过 <code>extra-distillation/fetch_teacher_data.py</code> <strong>真实抓回并离线存盘在 <code>teacher_snapshot.json</code> 里的两份真实大老师数据</strong>：
+      </p>
+
+      <div class="callout concrete">
+        <div class="callout-title">📦 数据形式 ①（真实黑盒蒸馏）：调 <code>gemini-3.8-flash-low</code> 拿回的「纯文本合成句子」</div>
+        <p style="margin-bottom:8px;">
+          我们通过本机 Cursor CLI（或任意 OpenAI 兼容 API）给真实旗舰大模型发一段<strong>约束词表的 Prompt</strong>（耗时 2.29 秒，<strong>只需抓取一次存盘复用</strong>）：
+        </p>
+<pre class="code-block" style="margin:8px 0 10px;"><code><span class="diff-com"># 发给真实大老师 gemini-3.8-flash-low 的 Prompt（纯黑盒，无需访问老师权重！）</span>
+"请仅使用以下 10 个中文词：['小猫','小狗','喜欢','正在','吃','追','鱼','骨头','蝴蝶','飞盘']，
+ 按真实世界常识造 8 句 4 个词的短句（[主语, 喜欢或正在, 吃或追, 宾语]）。严格返回二维 JSON 数组。"
+
+<span class="diff-com"># 真实大老师 gemini-3.8-flash-low 返回的原始 JSON（8/8 通过拒绝采样校验！）：</span>
+<span class="diff-add">[
+  ["小猫", "喜欢", "吃", "鱼"],  ["小猫", "正在", "吃", "鱼"],
+  ["小猫", "喜欢", "追", "蝴蝶"], ["小猫", "正在", "追", "蝴蝶"],
+  ["小狗", "喜欢", "吃", "骨头"], ["小狗", "正在", "吃", "骨头"],
+  ["小狗", "喜欢", "追", "飞盘"], ["小狗", "正在", "追", "飞盘"]
+]</span>
+
+<span class="diff-com"># 拒绝采样过滤（若老师漏字/超词表如"小猫喜欢正在吃鱼"则丢弃）→ 转为 Step 01 训练张量：</span>
+加头尾符：["&lt;BOS&gt;", "小猫", "喜欢", "吃", "鱼", "&lt;EOS&gt;"]  →  ID 序列：[0, 2, 4, 6, 8, 1]
+错位切片：x_ids = [0, 2, 4, 6, 8]   (输入给 740 参数 TinyLM)
+          y_ids = [2, 4, 6, 8, 1]   (硬标签目标，零改动直接送进 Step 01 的 F.cross_entropy！)</code></pre>
+        <p style="margin:0;font-size:13.6px;color:var(--text-3);">
+          💬 换成真实工业界（如 Google 蒸馏服务 / DeepSeek-R1），就是把 Prompt 换成真实业务/数学题，大老师返回<strong>「&lt;think&gt;完整思维链&lt;/think&gt; + 最终答案」</strong>文本，验算过滤后直接做学生 SFT。
+        </p>
+      </div>
+
+      <div class="callout concrete">
+        <div class="callout-title">📊 数据形式 ②（真实白盒 Logit 蒸馏）：从 4.94 亿参数 <code>Qwen/Qwen2.5-0.5B</code> 实测提取的 <code>(5, 12)</code> 条件对数概率矩阵！</div>
+        <p style="margin-bottom:8px;">
+          相比黑盒只拿回 5 个整数，白盒蒸馏中我们在本地用 PyTorch 跑了一次真实开源大模型 <strong><code>Qwen/Qwen2.5-0.5B</code>（494,032,768 参数、词表 V = 151,936 → 压缩 667,612 倍进 740 参数 TinyLM！）</strong>。为了避免 Step 02 学过的 BPE 跨边界合并（例如 <code>"喜欢" + "吃"</code> 会被 Qwen 分词器合成单 token <code>"喜欢吃"</code>！），我们用精确概率比 $\log P(w \mid \text{prefix}) = \log P(\text{prefix}+w) - \log P(\text{prefix})$ 算出下面这张<strong>百分百真实的 <code>Qwen2.5-0.5B</code> 暗知识矩阵</strong>（句子 0：<code>&lt;BOS&gt; 小猫 喜欢 吃 鱼</code>）：
+        </p>
+        <div class="table-wrap" style="margin:8px 0 10px;">
+          <table>
+            <thead>
+              <tr>
+                <th>位置 $t$</th>
+                <th>输入前缀</th>
+                <th>硬标签 <code>y[t]</code></th>
+                <th>真实 <code>Qwen/Qwen2.5-0.5B</code> 算出的 Top 条件对数概率（及 $T=1$ 投影软概率）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>t=0</code></td>
+                <td><code>&lt;BOS&gt;</code></td>
+                <td><code>小猫</code></td>
+                <td><code>喜欢:-7.52 (31.9%)</code>, <code>小狗:-7.81 (23.7%)</code>, <code>小猫:-8.08 (18.1%)</code>, <code>吃:-8.19 (16.3%)</code></td>
+              </tr>
+              <tr>
+                <td><code>t=1</code></td>
+                <td><code>&lt;BOS&gt; 小猫</code></td>
+                <td><code>喜欢</code></td>
+                <td><code>小猫:-4.06 (33.2%)</code>, <code>喜欢:-4.25 (27.3%)</code>, <code>小狗:-4.46 (22.2%)</code>, <code>吃:-5.13 (11.3%)</code></td>
+              </tr>
+              <tr>
+                <td><code>t=2</code></td>
+                <td><code>&lt;BOS&gt; 小猫 喜欢</code></td>
+                <td><code>吃</code></td>
+                <td><code>吃:-0.35 (98.8%)</code>, <code>追:-5.42 (0.6%)</code>, <code>鱼:-6.45 (0.2%)</code>（跨边界 BPE 修正后极其精准！）</td>
+              </tr>
+              <tr class="hl">
+                <td><code>t=3</code></td>
+                <td><code>&lt;BOS&gt; 小猫 喜欢 吃</code></td>
+                <td><code>鱼</code></td>
+                <td><strong>真实暗知识！</strong> <code>鱼:-0.84 (87.9%)</code>, <strong><code>骨头:-2.89 (11.4%)</code></strong>（虽偏狗但同属食物！）, <code>蝴蝶:-9.74 (0.0%)</code>, <code>飞盘:-11.44 (0.0%)</code></td>
+              </tr>
+              <tr>
+                <td><code>t=4</code></td>
+                <td><code>&lt;BOS&gt; 小猫 喜欢 吃 鱼</code></td>
+                <td><code>&lt;EOS&gt;</code></td>
+                <td><code>&lt;EOS&gt;(。):-2.40 (89.7%)</code>, <code>吃:-4.81 (8.0%)</code>, <code>鱼:-6.81 (1.1%)</code>（模型自然判断该句号收尾！）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin:0;font-size:13.4px;color:var(--text-2);">
+          💡 <strong>真实大模型带来的意外收获：</strong>在另一句 <code>小狗 正在 追 ___</code> 上，真实的 <code>Qwen2.5-0.5B</code> 认为中文语境里狗更常追蝴蝶（<code>蝴蝶=50.3%</code> vs <code>飞盘=0.0%</code>）！这恰恰直观展示了<strong>为什么 Hinton 必须用 $\alpha \cdot \text{KD} + (1-\alpha) \cdot \text{CE}$ 混合硬标签</strong>——既吸收老师在「鱼/骨头」上的真实暗知识，又防止通用大老师的先验把垂直业务目标「飞盘」带偏！
+        </p>
+      </div>
+
+      <div class="callout info">
+        <strong>🔍 工程必答三连：能否让大模型“自省报概率”？哪些 API 给 <code>logprobs</code>？抓一次离线还是训练时在线？</strong>
+        <ol style="margin:6px 0 0;padding-left:18px;font-size:13.8px;">
+          <li style="margin-bottom:6px;"><strong>不能靠大模型“自省口述百分比”替代白盒 Logits：</strong>前向算完 <code>LM Head</code> 采样出字后，原始 Logits 向量已丢弃；让模型口述“我给鱼 90%、骨头 8%”只是按人类写作习惯“编整数”（口述置信度失校准 Verbalized Calibration Bias），且吞吐比单次并行前向慢上百倍。真正白盒必须从底层张量或 <code>logprobs</code> 字段读取。</li>
+          <li style="margin-bottom:6px;"><strong>2026 主流接口 <code>logprobs</code> 实测现状：</strong>
+            <strong>DeepSeek API</strong> 原生支持 <code>top_logprobs ≤ 20</code>（含思维链 token）；
+            <strong>OpenAI 官方 API</strong> 在 GPT-5.x 系列需关推理 <code>reasoning_effort="none"</code> 且上限 <code>≤ 5</code>（Codex 订阅 OAuth 更是只返回采样词本身、拒绝 <code>top_logprobs</code>）；
+            <strong>Google Gemini 3/4 与 Antigravity IDE</strong> 已关闭对外 <code>logprobs</code>（官方主推云端托管蒸馏服务）；
+            想要全词表/Top-64 自由提取，最稳的就是像本仓库这样<strong>本地跑开源权重（Qwen / Gemma / DeepSeek）</strong>！</li>
+          <li style="margin-bottom:0;"><strong>抓一次离线存盘 vs 训练时在线拉取：</strong>常规黑盒与白盒蒸馏中，大老师权重冻结，输入句子固定 → <strong>只需离线抓取一次存盘（如本仓库的 <code>teacher_snapshot.json</code>）即可反复调参复用</strong>，零重复费用与显存！唯有<strong>在策略蒸馏（OPD / GKD）</strong>因学生每步自己生成的新句子都在变，才必须在训练循环里实时在线调用大老师。</li>
+        </ol>
+      </div>
+
+      <h3>4.2 黑盒序列级蒸馏（Sequence-Level KD）：零改动直接复用 Step 01 的训练循环</h3>
+      <p>
+        正如你可能已经直觉到的——黑盒蒸馏之所以能在 Google 蒸馏服务和 DeepSeek-R1 中大杀四方，是因为它在工程上<strong>极其干净，甚至可以直接复用 Step 01 <code>TinyLM</code> 的交叉熵训练代码，一行损失函数都不用改</strong>：
+      </p>
+      <div class="step-list-box">
+        <ol>
+          <li><strong>准备输入提示（Prompt）</strong>：收集业务问题或前缀集合 $\mathcal{D}_x = \{x^{(1)}, \dots, x^{(N)}\}$（不需要人工写答案）；</li>
+          <li><strong>大老师离线下蛋（合成回复 + 思维链）</strong>：调用任意大模型 API（可跨词表、跨架构），生成回复序列 $\hat{y}^{(i)} \sim p_{\text{teacher}}(\cdot \mid x^{(i)})$，再按规则/验算/拒绝采样过滤掉胡说八道的样本；</li>
+          <li><strong>直接复用 Step 01 交叉熵训练学生</strong>：把 $(x^{(i)}, \hat{y}^{(i)})$ 扔进与 Step 01 一模一样的 <code>F.cross_entropy</code> 循环里！</li>
+        </ol>
+      </div>
+      <p>
+        从数学上看（Kim &amp; Rush 2016），序列级黑盒蒸馏并不是拍脑袋的土办法——它本质上是在<strong>整条句子空间 $\mathcal{Y}$</strong> 上做大老师与学生的 KL 对齐，只是所有可能句子的求和项是天文数字，于是用大老师采出来的样本 $\hat{y} \sim p_T(\cdot|x)$ 做一次 <strong>蒙特卡洛（Monte Carlo）近似</strong>：
+      </p>
+      <div class="math-block">$$\mathcal{L}_{\text{Seq-KD}} = -\sum_{y \in \mathcal{Y}} p_T(y \mid x) \log p_S(y \mid x) \;\approx\; -\log p_S(\hat{y} \mid x) = \sum_{t=1}^{L} \mathcal{L}_{\text{CE}}\big(\hat{y}_t,\; z_t^{(S)}\big)$$</div>
+      <p style="font-size:13.8px;color:var(--text-3);margin-top:-4px;">
+        ✅ <strong>优缺点一句话：</strong>零额外显存、无视词表差异；但每个时间步只给学生一个离散词 $\hat{y}_t$（硬标签），老师藏在其余 $V-1$ 个词上的暗知识全被丢弃了。
+      </p>
+
+      <h3>4.3 白盒 Logit 蒸馏的完整数学引入：从 Step 01 的交叉熵一步推到 $T^2 \cdot D_{\text{KL}}$</h3>
+      <p>
+        如果大老师和学生<strong>共享同一套词表 $V$</strong>，且我们能拿到大老师在每个位置 $t$ 输出的未归一化分数向量（Logits）$z^{(T)} \in \mathbb{R}^V$，就可以进行<strong>Token 级白盒蒸馏（Logit KD）</strong>。下面分 4 步把数学推导彻底讲透（直接承接 Step 01 §6.2）：
+      </p>
+
+      <p><strong>第 ① 步：KL 散度拆开后，本质就是「把 One-Hot 换成软标签的交叉熵」</strong></p>
+      <p>
+        在时间步 $t$，先用温度 $T$ 把老师和学生的 Logits 软化成概率分布：
+        $p_T^{(T)} = \operatorname{Softmax}(z^{(T)}/T)$、$p_S^{(T)} = \operatorname{Softmax}(z^{(S)}/T)$。把 KL 散度按定义展开：
+      </p>
+      <div class="math-block">$$D_{\text{KL}}\big(p_T^{(T)} \,\|\, p_S^{(T)}\big) = \sum_{v=1}^{V} p_T^{(T)}(v)\log \frac{p_T^{(T)}(v)}{p_S^{(T)}(v)} = \underbrace{-H\big(p_T^{(T)}\big)}_{\text{老师权重冻结，对学生是常数}} \;+\; \underbrace{\left(-\sum_{v=1}^{V} p_T^{(T)}(v)\log p_S^{(T)}(v)\right)}_{\text{软交叉熵 } H(p_T^{(T)},\, p_S^{(T)})}$$</div>
+      <p>
+        对比 Step 01 §6.2 的硬标签交叉熵 $-\sum_v q_v \log p_S(v)$（其中 $q$ 是只有 1 个 1、其余全 0 的 One-Hot 向量）：<strong>白盒 KL 蒸馏的梯度，和把硬标签 $q$ 替换成大老师软分布 $p_T^{(T)}$ 完全等价！</strong>
+      </p>
+
+      <p><strong>第 ② 步：对学生 Logit $z_i^{(S)}$ 求导——为什么一定要乘以 $T^2$？</strong></p>
+      <p>
+        把 $u_i = z_i^{(S)} / T$ 看作中间变量。由 Step 01 §6.2 已知「Softmax + 交叉熵」对输入 $u_i$ 的导数正好是「预测减目标」$p_S^{(T)}(i) - p_T^{(T)}(i)$；再由链式法则乘上 $\frac{\partial u_i}{\partial z_i^{(S)}} = \frac{1}{T}$，立得：
+      </p>
+      <div class="math-block">$$\frac{\partial D_{\text{KL}}}{\partial z_i^{(S)}} = \frac{1}{T}\Big(p_S^{(T)}(i) - p_T^{(T)}(i)\Big)$$</div>
+      <p>
+        现在看一个惊人现象——当温度 $T$ 较大（$T \gg |z|$）时，对指数做一阶泰勒展开 $e^{z_i/T} \approx 1 + z_i / T$（假设 Logits 零均值 $\sum_j z_j = 0$，则分母 $\sum_j e^{z_j/T} \approx V$）：
+      </p>
+      <div class="math-block">$$p^{(T)}(i) \approx \frac{1 + z_i/T}{V} \quad\Longrightarrow\quad \frac{\partial D_{\text{KL}}}{\partial z_i^{(S)}} \approx \frac{1}{T}\left(\frac{z_i^{(S)} - z_i^{(T)}}{V T}\right) = \frac{1}{V \mathbf{T^2}}\Big(z_i^{(S)} - z_i^{(T)}\Big)$$</div>
+      <div class="callout ok">
+        <strong>💡 这两行泰勒展开一次揭示了 Hinton 论文最核心的两个秘密：</strong>
+        <ul style="margin:6px 0 0;padding-left:18px;">
+          <li><strong>秘密 1（为何必须乘回 $T^2$）：</strong>升温后梯度幅度天然缩小了 $1/T^2$ 倍！如果 $T=3$ 却不乘 $T^2=9$，软标签梯度就会缩水成原来的 $1/9$，与硬标签 CE 混合时几乎不起作用。乘回 $T^2$ 后，精准梯度简洁得不可思议：$\frac{\partial (T^2 D_{\text{KL}})}{\partial z_i^{(S)}} = T\big(p_S^{(T)}(i) - p_T^{(T)}(i)\big)$（已在 <code>distill_torch.py</code> 验收 3 里与 PyTorch Autograd 验算吻合到 <code>3.73e-9</code>！）。</li>
+          <li><strong>秘密 2（KL vs 直接 MSE 匹配 Logits）：</strong>高温极限下，KL 蒸馏<strong>等价于在 Logits 空间做均方误差（MSE）对齐</strong>！但真实场景我们选适中温度 $T \in [1.5, 4]$，既放大了有价值的次优暗知识，又不会像直接 MSE 那样死磕那些绝对值高达 <code>-20</code> 的无意义极端负 Logit 噪声。</li>
+        </ul>
+      </div>
+
+      <p><strong>第 ③ 步：工业标准总损失（软标签暗知识 + 硬标签纠偏）</strong></p>
+      <div class="math-block">$$\mathcal{L}_{\text{total}} = \alpha \cdot T^2 \cdot D_{\text{KL}}\big(p_T^{(T)} \,\|\, p_S^{(T)}\big) \;+\; (1 - \alpha) \cdot \mathcal{L}_{\text{CE}}\big(y_{\text{hard}},\; p_S^{(1)}\big)$$</div>
+      <p>
+        其中 $\alpha \in [0, 1]$ 控制“听老师软分布”和“听标准答案”的比重（注意硬标签 CE 项始终在正常温度 $T=1$ 下计算，确保推理时分布不过度发平）。
+      </p>
+
+      <p><strong>第 ④ 步（进阶直觉）：Forward KL 还是 Reverse KL？</strong></p>
+      <ul>
+        <li><strong>Forward KL（$D_{\text{KL}}(p_T \|\, p_S)$，均值覆盖 Mode-Covering）</strong>：只要老师觉得某个词有概率（$p_T(v) > 0$），学生若给 0 就会吃无穷大惩罚——强迫学生覆盖老师的所有分支。但如果学生太小（容量不够），强行覆盖多个峰值反而会把概率摊平在中间、生成“折中怪话”；</li>
+        <li><strong>Reverse KL（$D_{\text{KL}}(p_S \|\, p_T)$，聚焦主峰 Mode-Seeking）</strong>：反过来惩罚“老师说不行但学生敢给高概率的词”，允许小模型放弃次要分支、专注学精老师最有把握的几条主峰路径——这正是 <strong>MiniLLM</strong> 与 <strong>Google GKD / 在策略蒸馏</strong>常改用 Reverse KL（或两者折中 Jensen-Shannon 散度）的原因！</li>
+      </ul>
+
+      <h3>4.4 逐行 PyTorch 实现：白盒 Logit KD 到底比 Step 01 多写了哪几行？</h3>
+      <div class="code-cap">🔥 实现 A：全词表白盒 Logit KD（张量形状逐行标注，对应 <code>extra-distillation/distill_torch.py</code>）</div>
+<pre class="code-block"><code><span class="diff-com"># 假设 teacher（大模型）与 student（小模型，如 740 参数 TinyLM）共享词表大小 V</span>
+teacher.eval()                                      <span class="diff-com"># ① 切 eval（关 Dropout），冻结老师</span>
+for x_ids, y_ids in dataloader:                     <span class="diff-com"># x_ids, y_ids: (B, L)</span>
+<span class="diff-add">    with torch.no_grad():                           # ② 绝不给大老师建反向计算图！</span>
+<span class="diff-add">        t_logits = teacher(x_ids)                   # (B, L, V)</span>
+
+    s_logits = student(x_ids)                       <span class="diff-com"># (B, L, V) — 与 Step 01 完全一样</span>
+    loss_ce = F.cross_entropy(                      <span class="diff-com"># Step 01 原版硬标签损失 (T = 1)</span>
+        s_logits.reshape(-1, V), y_ids.reshape(-1)
+    )
+
+<span class="diff-add">    # ③ 白盒核心：仅多这 5 行！把老师和学生 Logits 除以温度 T 后算 KL，再乘回 T^2</span>
+<span class="diff-add">    p_t     = F.softmax(t_logits / T, dim=-1)       # (B, L, V) 老师软分布（不取 log）</span>
+<span class="diff-add">    log_p_s = F.log_softmax(s_logits / T, dim=-1)   # (B, L, V) 学生软分布（必须取 log！）</span>
+<span class="diff-add">    loss_kd = F.kl_div(</span>
+<span class="diff-add">        log_p_s.reshape(-1, V),</span>
+<span class="diff-add">        p_t.reshape(-1, V),</span>
+<span class="diff-add">        reduction="batchmean",                      # 仅除以 B*L，绝不能除以词表 V！</span>
+<span class="diff-add">    ) * (T ** 2)</span>
+<span class="diff-add"></span>
+<span class="diff-add">    loss = alpha * loss_kd + (1.0 - alpha) * loss_ce</span>
+
+    optimizer.zero_grad()
+    loss.backward()                                 <span class="diff-com"># 梯度只流向 student，不更新 teacher</span>
+    optimizer.step()</code></pre>
+
+      <div class="code-cap">⚡ 实现 B：128k 大词表 GPU 工程实战 —— Top-K 稀疏 Logit KD（只多 2 行 <code>topk</code> + <code>gather</code>！）</div>
+<pre class="code-block"><code><span class="diff-com"># 当 V = 128,000 时，大老师只把每个位置分数最高的 K = 64 个词与下标传给学生（省 667x 显存/通信！）</span>
+t_top, idx = t_logits.topk(K, dim=-1)               <span class="diff-com"># (B, L, K), (B, L, K)</span>
+s_top      = s_logits.gather(-1, idx)               <span class="diff-com"># (B, L, K) 按老师下标取出学生对应 Logits</span>
+
+p_t     = F.softmax(t_top / T, dim=-1)              <span class="diff-com"># 在 Top-K 子集上重归一化</span>
+log_p_s = F.log_softmax(s_top / T, dim=-1)
+loss_kd = F.kl_div(log_p_s.reshape(-1, K), p_t.reshape(-1, K), reduction="batchmean") * (T ** 2)</code></pre>
+
+      <div class="callout warn">
+        <strong>🚧 PyTorch 手写白盒 Logit KD 的 3 个经典深坑（90% 初学者都踩过）：</strong>
+        <ol style="margin:6px 0 0;padding-left:18px;">
+          <li><strong><code>F.kl_div(input, target)</code> 参数顺序和数学公式是反的！</strong> 数学写 $D_{\text{KL}}(p_T \|\, p_S)$ 是老师在前，但 PyTorch 规定<strong>第 1 个参数 <code>input</code> 必须是学生的 <code>log_softmax</code>，第 2 个参数 <code>target</code> 才是老师的 <code>softmax</code></strong>（若写反成 <code>F.kl_div(p_t.log(), p_s)</code>，你就悄悄把 Forward KL 算成 Reverse KL 了！）；</li>
+          <li><strong>绝对不要用 <code>reduction="mean"</code>！</strong> PyTorch 的 <code>"mean"</code> 会除以整个张量元素总数 $B \times L \times V$，在 128k 词表下直接把 KL 梯度缩小 128,000 倍，蒸馏彻底失效！务必先把张量 <code>reshape(-1, V)</code> 再用 <strong><code>reduction="batchmean"</code></strong>（只除以 $B \times L$，与 <code>F.cross_entropy</code> 同尺度）；</li>
+          <li><strong>大老师未加 <code>torch.no_grad()</code> 或忘乘 <code>T ** 2</code></strong>：前者瞬间撑爆显存，后者会让升温后的暗知识梯度缩水 $T^2$ 倍。</li>
+        </ol>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>对比维度</th>
+              <th>黑盒序列级蒸馏（复用 Step 01 训练）</th>
+              <th>白盒 Token 级 Logit 蒸馏</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>对老师的要求</strong></td>
+              <td>只需黑盒文本 API（可闭源、可任意词表/架构）</td>
+              <td>需读取老师输出张量 <code>t_logits</code>，且<strong>词表必须对齐</strong>（或做词表投影）</td>
+            </tr>
+            <tr>
+              <td><strong>监督信号形态</strong></td>
+              <td>每个位置 1 个整数 ID <code>y_ids: (B, L)</code></td>
+              <td>每个位置一整条分布 <code>t_logits: (B, L, V)</code>（或 Top-K <code>(B, L, K)</code>）</td>
+            </tr>
+            <tr>
+              <td><strong>损失函数</strong></td>
+              <td>原版 <code>F.cross_entropy</code>（零改动）</td>
+              <td><code>alpha * T**2 * F.kl_div(log_p_s, p_t) + (1-alpha) * CE</code></td>
+            </tr>
+            <tr>
+              <td><strong>对学生 Logit 梯度</strong></td>
+              <td>$p_S^{(1)} - q_{\text{one-hot}}$</td>
+              <td>$\alpha T(p_S^{(T)} - p_T^{(T)}) + (1-\alpha)(p_S^{(1)} - q)$</td>
+            </tr>
+            <tr class="hl">
+              <td><strong>740 参数 TinyLM 实测 KL↓</strong><br/><small>（老师 = 494M <code>Qwen2.5-0.5B</code>）</small></td>
+              <td><code>1.2547</code>（学会续写，但丢失「骨头 11.4%」真实暗知识）</td>
+              <td>全词表 <strong><code>0.0082</code></strong> · Top-4 稀疏 <strong><code>0.0090</code></strong>（<code>α=0.50</code>，4/4 全对且暗知识无损还原！）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Section 5 -->
+      <h2 id="sec5"><span class="sec-no">05</span>当代大模型蒸馏的三大流派（一眼分清黑盒、白盒与在策略）</h2>
+      <div class="figure-box">
+        <svg viewBox="0 0 820 205" width="820" height="205" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+          <!-- Column 1: Sequence-Level -->
+          <rect x="10" y="14" width="256" height="176" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6"/>
+          <text x="138" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#1e3a8a">① 序列级 / 黑盒蒸馏</text>
+          <text x="138" y="55" text-anchor="middle" font-size="10.5" fill="#1d4ed8">Sequence-Level KD (API 即可做)</text>
+          <rect x="26" y="68" width="224" height="34" rx="7" fill="#fff" stroke="#93c5fd"/>
+          <text x="138" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">大老师生成：文本 + 思维链</text>
+          <text x="138" y="117" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">↓ 普通交叉熵 SFT</text>
+          <rect x="26" y="126" width="224" height="28" rx="7" fill="#dbeafe"/>
+          <text x="138" y="144" text-anchor="middle" font-size="10.8" font-weight="750" fill="#1e3a8a">跨词表 · 跨架构 · 零额外显存</text>
+          <text x="138" y="174" text-anchor="middle" font-size="10" fill="#475569">代表：Google 蒸馏服务 · DeepSeek-R1</text>
+
+          <!-- Column 2: Token-Level Logit KD -->
+          <rect x="282" y="14" width="256" height="176" rx="12" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6"/>
+          <text x="410" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#5b21b6">② Token 级 / 白盒蒸馏</text>
+          <text x="410" y="55" text-anchor="middle" font-size="10.5" fill="#6d28d9">Logit KD (对齐软分布暗知识)</text>
+          <rect x="298" y="68" width="224" height="34" rx="7" fill="#fff" stroke="#c4b5fd"/>
+          <text x="410" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">大老师输出每步 Logits (B, L, V)</text>
+          <text x="410" y="117" text-anchor="middle" font-size="11" font-weight="700" fill="#6d28d9">↓ T² · KL(P_T || P_S)</text>
+          <rect x="298" y="126" width="224" height="28" rx="7" fill="#ede9fe"/>
+          <text x="410" y="144" text-anchor="middle" font-size="10.8" font-weight="750" fill="#5b21b6">信息密度极高 · 需同词表 · 吃显存</text>
+          <text x="410" y="174" text-anchor="middle" font-size="10" fill="#475569">代表：Gemma 2 (2B/9B) · Llama 3.2</text>
+
+          <!-- Column 3: On-Policy Distillation -->
+          <rect x="554" y="14" width="256" height="176" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+          <text x="682" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#065f46">③ 在策略蒸馏 (OPD / GKD)</text>
+          <text x="682" y="55" text-anchor="middle" font-size="10.5" fill="#047857">On-Policy Distillation (前沿主流)</text>
+          <rect x="570" y="68" width="224" height="34" rx="7" fill="#fff" stroke="#6ee7b7"/>
+          <text x="682" y="89" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">学生自己先写 → 老师逐词批改</text>
+          <text x="682" y="117" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">↓ Reverse KL / 纠偏自己踩的坑</text>
+          <rect x="570" y="126" width="224" height="28" rx="7" fill="#d1fae5"/>
+          <text x="682" y="144" text-anchor="middle" font-size="10.8" font-weight="750" fill="#065f46">消除暴露偏差 · 效果逼近 RL</text>
+          <text x="682" y="174" text-anchor="middle" font-size="10" fill="#475569">代表：Google GKD · DeepSeek-V4 OPD</text>
+        </svg>
+      </div>
+
+      <div class="callout warn">
+        <strong>⚡ 实测有多猛？看看 DeepSeek-R1 论文里的著名对照实验：</strong><br/>
+        同样以 <code>Qwen2.5-32B</code> 为底座，直接对它跑大规模强化学习（RL）在 AIME 2024 数学竞赛拿到 <strong>47.0%</strong>；而直接把 671B 大老师 DeepSeek-R1 生成的约 80 万条带思维链样本<strong>序列级蒸馏</strong>进同一个底座，分数直接飙到 <strong>72.6%</strong>，且算力花销小得多！结论极其清晰：<strong>对小模型而言，先从强老师蒸馏推理模式，远比自己盲目摸索划算得多。</strong>
+      </div>
+
+      <!-- Section 6: Interactive Lab 2 -->
+      <h2 id="sec6"><span class="sec-no">06</span>🧪 浏览器实操：把真实 4.94 亿参数 Qwen2.5-0.5B 蒸馏进 740 参数 TinyLM！</h2>
+      <p>
+        下面运行的是 <strong>原汁原味的 Step 01 740 参数 TinyLM</strong>（2.89 KB，含 RoPE + 2 头因果注意力 + SiLU FFN + 精确解析反向传播），而绿色条则是<strong>从本地真实 <code>Qwen/Qwen2.5-0.5B</code>（494M 参数、151,936 词表）实测提取的条件概率快照</strong>（参数压缩比高达 <strong>667,612 倍</strong>！）。请你亲手做两轮对比实验：
+      </p>
+      <ol>
+        <li>先选 <strong>「① 黑盒序列级蒸馏」</strong>，点击 <strong>▶ 开始蒸馏 140 步</strong>：740 参数小学生成功学会 4/4 续写，但把「鱼」推到接近 <code>100%</code>，彻底丢掉了 Qwen2.5 认为「骨头 (11.4%) 也属于食物」的暗知识；</li>
+        <li>再切到 <strong>「② 软标签 Logit KD」</strong>（默认 $T=2.5,\; \alpha=0.50$），点击 <strong>▶ 开始蒸馏 140 步</strong>：不仅 <strong>4/4 续写全对</strong>，还同步吸收了 Qwen2.5 在「小猫 喜欢 吃 ___」上的真实暗知识（<code>鱼 91.5% · 骨头 7.9%</code>）；</li>
+        <li><strong>🕵️ 必试彩蛋——亲手复现「老师偏见（Teacher Bias）」</strong>：切到第 4 句「小狗 正在 追 ___」，把 <strong>$\alpha$ 滑块拉高到 <code>0.65 ~ 0.90</code></strong> 再重新蒸馏——你会看到命中率从 <code>4/4</code> 掉到 <strong><code>3/4</code></strong>！原因是真实 <code>Qwen2.5-0.5B</code> 认为狗更常追「蝴蝶 (50.3%)」而非「飞盘 (0.0%)」，一旦 <strong>$\alpha \ge 0.65$</strong> 过于迷信未微调的通用大老师，学生就会把老师的偏见原样继承下来！（工业界解法：① 调低 $\alpha$；② 先把大老师 SFT 成业务专家，再去蒸馏学生。）</li>
+      </ol>
+
+      <div class="lab-box">
+        <div class="lab-header">
+          <div class="lab-title">🧪 交互感知 2：494M Qwen2.5-0.5B → 740 参数 TinyLM 真数据蒸馏实验室</div>
+          <span class="lab-badge">667,612× 压缩 · 真实 Qwen 快照</span>
+        </div>
+
+        <div class="btn-row" id="kdModeBtns">
+          <button class="btn" data-mode="seq_kd">① 黑盒序列级蒸馏（只看大老师生成文本）</button>
+          <button class="btn active" data-mode="soft_kd">② 软标签 Logit KD（吸收真实 Qwen2.5 暗知识）</button>
+        </div>
+
+        <div class="slider-bar" id="softControls">
+          <label>温度 $T$：<input type="range" id="kdTemp" min="1.0" max="5.0" step="0.1" value="2.5" /> <code id="kdTempLbl">2.5</code></label>
+          <label>蒸馏权重 $\alpha$：<input type="range" id="kdAlpha" min="0.1" max="1.0" step="0.05" value="0.50" /> <code id="kdAlphaLbl">0.50</code></label>
+          <span style="font-size:12px;color:var(--text-3);">提示：默认 <code>α=0.50</code> 为 <code>4/4</code>；拉高到 <code>α ≥ 0.65</code> 可在第 4 句复现「老师偏见（3/4）」</span>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn primary" id="btnKdRun">▶ 开始蒸馏 140 步到 740 参数 TinyLM</button>
+          <button class="btn" id="btnKdStep">⏩ 走 10 步</button>
+          <button class="btn" id="btnKdReset">↺ 重置学生权重</button>
+        </div>
+
+        <div class="metrics-bar">
+          <div class="metric"><div class="metric-k">蒸馏步数</div><div class="metric-v" id="kdSteps">0</div></div>
+          <div class="metric"><div class="metric-k">全句交叉熵 (CE)</div><div class="metric-v" id="kdCe">—</div></div>
+          <div class="metric"><div class="metric-k">暗知识差距 (与老师 KL↓)</div><div class="metric-v" id="kdKl">—</div></div>
+          <div class="metric"><div class="metric-k">4 句关键宾语预测</div><div class="metric-v" id="kdMatch">—</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="btn-row" id="kdSentBtns" style="margin-bottom:8px;">
+            <span style="font-size:12px;font-weight:750;color:var(--text-3);">切换观察句子：</span>
+            <button class="btn active" data-sent="0">小猫 喜欢 吃 ___</button>
+            <button class="btn" data-sent="1">小狗 喜欢 吃 ___</button>
+            <button class="btn" data-sent="2">小猫 正在 追 ___</button>
+            <button class="btn" data-sent="3">小狗 正在 追 ___</button>
+          </div>
+          <div id="kdCompare"></div>
+        </div>
+
+        <div class="panel">
+          <div style="font-size:13px;font-weight:800;color:var(--text);">🚀 蒸馏后 740 参数 TinyLM 自回归续写验收：</div>
+          <div class="gen-grid" id="kdGen"></div>
+        </div>
+      </div>
+
+      <!-- Section 7 -->
+      <h2 id="sec7"><span class="sec-no">07</span>🔥 PyTorch / GPU 硬件账本与论文地图</h2>
+      <div class="callout concrete">
+        <div class="callout-title">💾 为什么 128k 词表下，全词表白盒 Logit 蒸馏会让 GPU 显存瞬间爆炸？</div>
+        <p style="margin-bottom:8px;">
+          回到我们在 Step 01 §06 算过的那笔词表账——现代大模型词表高达 $V = 128{,}000$。假设一个微批量 $B = 8,\; L = 4096$、使用 BF16（每数 2 字节）：
+        </p>
+        <div class="math-block">$$\text{Teacher Logits 单个张量 }(8,\,4096,\,128000) = 8 \times 4096 \times 128000 \times 2\text{ B} \approx \mathbf{7.81\text{ GB}}$$</div>
+        <ul style="margin:0;padding-left:18px;">
+          <li style="margin-bottom:5px;">这还仅仅是老师的 1 份输出！加上学生的 logits、Softmax 概率与反向图，<strong>光算一个 KL 损失就要吃掉 20~30 GB 显存</strong>，且跨 GPU 搬运 7.8 GB 浮点数的带宽开销往往比小学生跑完一层 Attention 还慢！</li>
+          <li style="margin-bottom:5px;"><strong>GPU 工程三大破局手法：</strong>① <strong>Top-K 稀疏 Logit 蒸馏</strong>（只传老师概率最高的前 <code>K = 64</code> 个词与下标，单步显存从 <code>7.81 GB</code> 骤降到 <strong><code>12 MB</code>，压缩 667 倍！</strong>）；② <strong>Chunked Fused KL Kernel</strong>（沿序列维分块在片上算完 KL 立刻释放，绝不把整张 <code>(B, L, V)</code> 写回 HBM）；③ <strong>直接转序列级黑盒蒸馏</strong>（像 Google 蒸馏服务与 DeepSeek-R1，只存几 KB 的文本 + 思维链，彻底绕开词表壁垒与显存墙）。</li>
+          <li style="margin-bottom:0;"><strong>清醒记住蒸馏的边界：</strong>学生天花板通常受限于老师（会同步继承老师的偏见与幻觉），且许多闭源商业 API 的使用条款禁止未经授权拿输出去蒸馏竞品模型——这也是云厂商推出官方托管蒸馏服务（如 Google Cloud）的商业原因。</li>
+        </ul>
+      </div>
+
+      <div class="callout ok">
+        <strong>📚 本专题代码与核验论文直链：</strong><br/>
+        <span style="display:inline-block;margin-top:6px;">
+          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/blob/main/extra-distillation/distill_torch.py" target="_blank" rel="noopener noreferrer">🔥 PyTorch 蒸馏实战：distill_torch.py ↗</a>
+          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/blob/main/extra-distillation/fetch_teacher_data.py" target="_blank" rel="noopener noreferrer">📡 大老师抓数脚本：fetch_teacher_data.py ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/1503.02531" target="_blank" rel="noopener noreferrer">📄 Hinton et al. 2015: Knowledge Distillation (arXiv:1503.02531) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/1606.07947" target="_blank" rel="noopener noreferrer">📄 Kim &amp; Rush 2016: Sequence-Level KD (arXiv:1606.07947) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/2306.13649" target="_blank" rel="noopener noreferrer">📄 Google DeepMind GKD: On-Policy Distillation (arXiv:2306.13649) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/2408.00118" target="_blank" rel="noopener noreferrer">📄 Gemma 2: Logit Distillation 实践 (arXiv:2408.00118) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener noreferrer">📄 DeepSeek-R1: 思维链蒸馏 (arXiv:2501.12948) ↗</a>
+          <a class="paper-chip" href="https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/tuning/distillation" target="_blank" rel="noopener noreferrer">☁️ Google Cloud Gemini Distillation Service 文档 ↗</a>
+        </span>
+      </div>
+    </article>
+  </div>
+
+  <script>
+
+(() => {
+  const VOCAB = ["<BOS>", "<EOS>", "小猫", "小狗", "喜欢", "正在", "吃", "追", "鱼", "骨头", "蝴蝶", "飞盘"];
+  const W2I = Object.fromEntries(VOCAB.map((w, i) => [w, i]));
+  const V = VOCAB.length; // 12
+  const D = 8, H = 2, DH = 4, DFF = 16;
+
+  function softmax(arr, T = 1.0) {
+    let mx = -Infinity;
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i] / T;
+      if (v > mx) mx = v;
+    }
+    const exps = new Float64Array(arr.length);
+    let sum = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const e = Math.exp(arr[i] / T - mx);
+      exps[i] = e;
+      sum += e;
+    }
+    for (let i = 0; i < arr.length; i++) exps[i] /= sum;
+    return exps;
+  }
+
+  function klDiv(pTarget, pPred) {
+    let s = 0;
+    for (let i = 0; i < pTarget.length; i++) {
+      if (pTarget[i] > 1e-12) {
+        s += pTarget[i] * Math.log(pTarget[i] / Math.max(pPred[i], 1e-12));
+      }
+    }
+    return Math.max(0, s);
+  }
+
+  function entropy(p) {
+    let h = 0;
+    for (let i = 0; i < p.length; i++) {
+      if (p[i] > 1e-12) h -= p[i] * Math.log(p[i]);
+    }
+    return h;
+  }
+
+  // =========================================================================
+  // LAB 1: Temperature T & Dark Knowledge Explorer
+  // =========================================================================
+  const DEMO_WORDS = ["鱼", "虾(类比)", "猫粮(类比)", "骨头", "肉干(类比)", "蝴蝶", "飞盘", "<EOS>"];
+  const DEMO_LOGITS = [4.5, 3.6, 2.7, 0.8, 0.3, -0.5, -2.4, -3.2];
+  const DEMO_ROLES = [
+    "标准答案 (Top-1)",
+    "暗知识：同属水产猫食",
+    "暗知识：同属猫食",
+    "暗知识：虽是食物但偏狗",
+    "暗知识：肉类食物",
+    "微弱关联：猫爱追的对象",
+    "完全无关：狗玩具",
+    "语法不合法：句尾符"
+  ];
+
+  const tempSlider = document.getElementById('tempSlider');
+  const tempVal = document.getElementById('tempVal');
+  const tempBars = document.getElementById('tempBars');
+  const tempStats = document.getElementById('tempStats');
+
+  function renderTempLab() {
+    const T = parseFloat(tempSlider.value);
+    tempVal.textContent = 'T = ' + T.toFixed(1);
+    const probs = softmax(DEMO_LOGITS, T);
+    const Hval = entropy(probs);
+    const effN = Math.exp(Hval);
+    const tailMass = probs[1] + probs[2] + probs[3] + probs[4];
+
+    tempStats.innerHTML =
+      '当前分布信息熵 <strong>H(P_T) = ' + Hval.toFixed(3) + ' nats</strong>（等效候选词数 ≈ <strong>' + effN.toFixed(2) + '</strong>）｜'
+      + '「非标准答案但语义相关」的尾部暗知识概率总和：<strong>' + (tailMass * 100).toFixed(1) + '%</strong>';
+
+    let html = '';
+    for (let i = 0; i < DEMO_WORDS.length; i++) {
+      const pct = probs[i] * 100;
+      const barColor = i === 0 ? '#059669' : (i <= 2 ? '#2563eb' : (i <= 4 ? '#7c3aed' : '#94a3b8'));
+      html += '<div class="bar-row">'
+        + '<div class="bar-lbl"><strong>' + DEMO_WORDS[i] + '</strong><small>z=' + DEMO_LOGITS[i].toFixed(1) + '</small></div>'
+        + '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(pct, 0.6).toFixed(1) + '%;background:' + barColor + ';"></div></div>'
+        + '<div class="bar-pct">' + pct.toFixed(1) + '%</div>'
+        + '<div class="bar-role">' + DEMO_ROLES[i] + '</div>'
+        + '</div>';
+    }
+    tempBars.innerHTML = html;
+  }
+
+  tempSlider.addEventListener('input', renderTempLab);
+  renderTempLab();
+
+  // =========================================================================
+  // LAB 2: Real 740-Parameter Step 01 TinyLM Student Distilled from Teacher
+  // =========================================================================
+  const CORPUS_WORDS = [
+    ["<BOS>", "小猫", "喜欢", "吃", "鱼", "<EOS>"],
+    ["<BOS>", "小狗", "喜欢", "吃", "骨头", "<EOS>"],
+    ["<BOS>", "小猫", "正在", "追", "蝴蝶", "<EOS>"],
+    ["<BOS>", "小狗", "正在", "追", "飞盘", "<EOS>"],
+  ];
+  const CORPUS_IDS = CORPUS_WORDS.map(s => s.map(w => W2I[w]));
+
+  // 100% REAL Qwen/Qwen2.5-0.5B (494M params, V=151,936) projected conditional log-probabilities
+  const TEACHER_LOGITS = [[[-18,-10.5805,-8.0843,-7.8142,-7.5167,-10.7189,-8.1913,-10.6565,-9.3337,-13.3265,-11.6614,-15.0707],[-18,-6.4056,-4.0566,-4.4595,-4.2538,-7.5967,-5.1317,-7.4,-8.171,-10.6158,-12.4545,-13.7037],[-18,-8.4133,-8.2067,-6.7616,-7.7246,-10.4749,-0.3502,-5.4154,-6.4459,-7.4618,-10.1583,-12.9992],[-18,-8.3285,-7.6754,-8.7047,-9.2635,-12.3759,-6.1365,-11.3775,-0.844,-2.8869,-9.7438,-11.4429],[-18,-2.4029,-8.0723,-10.367,-8.2555,-13.3094,-4.8145,-11.4955,-6.8099,-7.5251,-13.6542,-16.5157]],[[-18,-10.5805,-8.0843,-7.8142,-7.5167,-10.7189,-8.1913,-10.6565,-9.3337,-13.3265,-11.6614,-15.0707],[-18,-6.6583,-5.6825,-3.6905,-4.791,-7.8004,-4.7972,-7.1222,-10.4198,-8.2309,-12.3046,-13.5058],[-18,-7.7701,-7.1675,-5.1396,-7.571,-10.6465,-0.6496,-4.6468,-8.1945,-4.6854,-10.2918,-12.8147],[-18,-8.2718,-8.1225,-7.9325,-9.1161,-12.3034,-5.7749,-11.386,-2.5806,-0.6879,-10.3817,-12.2788],[-18,-2.0984,-9.7109,-7.1571,-9.497,-13.4414,-6.9957,-13.5758,-10.9687,-9.7778,-15.2818,-15.756]],[[-18,-10.5805,-8.0843,-7.8142,-7.5167,-10.7189,-8.1913,-10.6565,-9.3337,-13.3265,-11.6614,-15.0707],[-18,-6.4056,-4.0566,-4.4595,-4.2538,-7.5967,-5.1317,-7.4,-8.171,-10.6158,-12.4545,-13.7037],[-18,-8.3058,-9.7488,-7.2646,-8.3746,-10.5621,-1.9623,-4.3134,-7.9852,-9.882,-13.0187,-14.0958],[-18,-7.374,-5.5021,-4.7933,-9.3223,-7.6582,-5.8914,-5.2708,-4.2966,-10.0768,-3.2084,-11.1617],[-18,-2.3722,-7.6235,-10.9759,-12.0242,-9.8079,-6.9025,-8.3522,-12.4224,-16.024,-9.2166,-14.9741]],[[-18,-10.5805,-8.0843,-7.8142,-7.5167,-10.7189,-8.1913,-10.6565,-9.3337,-13.3265,-11.6614,-15.0707],[-18,-6.6583,-5.6825,-3.6905,-4.791,-7.8004,-4.7972,-7.1222,-10.4198,-8.2309,-12.3046,-13.5058],[-18,-7.6458,-9.3821,-5.4662,-8.8027,-10.7454,-1.6668,-3.8726,-11.1292,-8.5471,-13.1037,-14.2086],[-18,-6.9892,-3.433,-4.9516,-9.636,-8.1759,-6.1705,-4.8726,-5.1542,-8.4294,-2.8631,-11.806],[-18,-2.582,-7.7466,-7.4583,-11.1061,-10.8643,-5.4741,-7.8417,-8.6041,-12.0479,-9.462,-10.2157]]].map(sent => sent.map(row => new Float64Array(row)));
+
+  // Exact 740-param TinyLM (RoPE + 2-head Causal MHA + RMSNorm + SiLU FFN + LM Head + Exact Backprop)
+  const ROPE_COS = [], ROPE_SIN = [];
+  for (let pos = 0; pos < 8; pos++) {
+    const c = new Float64Array(DH / 2), s = new Float64Array(DH / 2);
+    for (let k = 0; k < DH / 2; k++) {
+      const ang = pos * Math.pow(10000, -2 * k / DH);
+      c[k] = Math.cos(ang); s[k] = Math.sin(ang);
+    }
+    ROPE_COS.push(c); ROPE_SIN.push(s);
+  }
+
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (1664525 * s + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+  function randn(rng, scale) {
+    const u1 = Math.max(1e-9, rng()), u2 = rng();
+    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2) * scale;
+  }
+
+  class TinyLM740 {
+    constructor(seed = 2) {
+      const rng = makeRng(seed);
+      const init = (n, sc) => { const a = new Float64Array(n); for (let i = 0; i < n; i++) a[i] = randn(rng, sc); return a; };
+      this.p = {
+        E:    init(V * D, 0.35),
+        Wq:   init(D * D, 0.35),
+        Wk:   init(D * D, 0.35),
+        Wv:   init(D * D, 0.35),
+        Wo:   init(D * D, 0.35),
+        W1:   init(D * DFF, 0.30),
+        b1:   new Float64Array(DFF),
+        W2:   init(DFF * D, 0.25),
+        b2:   new Float64Array(D),
+        Wout: init(D * V, 0.35),
+        bout: new Float64Array(V),
+      };
+      this.m = {}; this.v = {};
+      for (const k of Object.keys(this.p)) {
+        this.m[k] = new Float64Array(this.p[k].length);
+        this.v[k] = new Float64Array(this.p[k].length);
+      }
+      this.stepCount = 0;
+    }
+
+    paramCount() {
+      let n = 0;
+      for (const k of Object.keys(this.p)) n += this.p[k].length;
+      return n;
+    }
+
+    forward(ids) {
+      const L = ids.length;
+      const p = this.p;
+      const x0 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        const id = ids[t];
+        for (let i = 0; i < D; i++) x0[t * D + i] = p.E[id * D + i];
+      }
+
+      // RMSNorm 1
+      const n1 = new Float64Array(L * D), inv1 = new Float64Array(L);
+      for (let t = 0; t < L; t++) {
+        let ss = 0;
+        for (let i = 0; i < D; i++) { const v = x0[t * D + i]; ss += v * v; }
+        const inv = 1 / Math.sqrt(ss / D + 1e-5);
+        inv1[t] = inv;
+        for (let i = 0; i < D; i++) n1[t * D + i] = x0[t * D + i] * inv;
+      }
+
+      // Q, K, V projections: (L, D)
+      const matmul = (A, B, M, K, N) => {
+        const C = new Float64Array(M * N);
+        for (let i = 0; i < M; i++)
+          for (let k = 0; k < K; k++) {
+            const a = A[i * K + k];
+            for (let j = 0; j < N; j++) C[i * N + j] += a * B[k * N + j];
+          }
+        return C;
+      };
+      const Q0 = matmul(n1, p.Wq, L, D, D);
+      const K0 = matmul(n1, p.Wk, L, D, D);
+      const Vm = matmul(n1, p.Wv, L, D, D);
+
+      // Apply RoPE to Q0, K0 per head
+      const Q = new Float64Array(Q0), K = new Float64Array(K0);
+      for (let t = 0; t < L; t++) {
+        for (let h = 0; h < H; h++) {
+          const base = t * D + h * DH;
+          for (let k = 0; k < DH / 2; k++) {
+            const c = ROPE_COS[t][k], s = ROPE_SIN[t][k];
+            const q0 = Q0[base + 2 * k], q1 = Q0[base + 2 * k + 1];
+            Q[base + 2 * k]     = q0 * c - q1 * s;
+            Q[base + 2 * k + 1] = q0 * s + q1 * c;
+            const k0 = K0[base + 2 * k], k1 = K0[base + 2 * k + 1];
+            K[base + 2 * k]     = k0 * c - k1 * s;
+            K[base + 2 * k + 1] = k0 * s + k1 * c;
+          }
+        }
+      }
+
+      // Causal MHA
+      const attn = [];
+      const ctx = new Float64Array(L * D);
+      const scale = 1 / Math.sqrt(DH);
+      for (let h = 0; h < H; h++) {
+        const Ah = new Float64Array(L * L);
+        for (let t = 0; t < L; t++) {
+          const scores = new Float64Array(t + 1);
+          let mx = -Infinity;
+          for (let s = 0; s <= t; s++) {
+            let dot = 0;
+            for (let j = 0; j < DH; j++) dot += Q[t * D + h * DH + j] * K[s * D + h * DH + j];
+            const sc = dot * scale;
+            scores[s] = sc;
+            if (sc > mx) mx = sc;
+          }
+          let sum = 0;
+          for (let s = 0; s <= t; s++) { scores[s] = Math.exp(scores[s] - mx); sum += scores[s]; }
+          for (let s = 0; s <= t; s++) {
+            const w = scores[s] / sum;
+            Ah[t * L + s] = w;
+            for (let j = 0; j < DH; j++) ctx[t * D + h * DH + j] += w * Vm[s * D + h * DH + j];
+          }
+        }
+        attn.push(Ah);
+      }
+
+      // Output projection + Residual #1
+      const O = matmul(ctx, p.Wo, L, D, D);
+      const x1 = new Float64Array(L * D);
+      for (let i = 0; i < L * D; i++) x1[i] = x0[i] + O[i];
+
+      // RMSNorm 2
+      const n2 = new Float64Array(L * D), inv2 = new Float64Array(L);
+      for (let t = 0; t < L; t++) {
+        let ss = 0;
+        for (let i = 0; i < D; i++) { const v = x1[t * D + i]; ss += v * v; }
+        const inv = 1 / Math.sqrt(ss / D + 1e-5);
+        inv2[t] = inv;
+        for (let i = 0; i < D; i++) n2[t * D + i] = x1[t * D + i] * inv;
+      }
+
+      // FFN: n2 @ W1 + b1 -> SiLU -> @ W2 + b2
+      const hPre = matmul(n2, p.W1, L, D, DFF);
+      const hAct = new Float64Array(L * DFF);
+      for (let t = 0; t < L; t++) {
+        for (let j = 0; j < DFF; j++) {
+          const z = hPre[t * DFF + j] + p.b1[j];
+          hPre[t * DFF + j] = z;
+          hAct[t * DFF + j] = z / (1 + Math.exp(-z));
+        }
+      }
+      const Fout = matmul(hAct, p.W2, L, DFF, D);
+      const x2 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let i = 0; i < D; i++) {
+          x2[t * D + i] = x1[t * D + i] + Fout[t * D + i] + p.b2[i];
+        }
+      }
+
+      // LM Head -> Logits (L, V)
+      const logits = matmul(x2, p.Wout, L, D, V);
+      const probs = [];
+      for (let t = 0; t < L; t++) {
+        const row = new Float64Array(V);
+        for (let v = 0; v < V; v++) {
+          logits[t * V + v] += p.bout[v];
+          row[v] = logits[t * V + v];
+        }
+        probs.push(softmax(row, 1.0));
+      }
+
+      return { ids, L, x0, n1, inv1, Q, K, Vm, attn, ctx, x1, n2, inv2, hPre, hAct, x2, logits, probs };
+    }
+
+    backward(cache, targets, teacherSentLogits, grads, weight, mode, T, alpha) {
+      const { ids, L, x0, n1, inv1, Q, K, Vm, attn, ctx, x1, n2, inv2, hPre, hAct, x2, logits, probs } = cache;
+      const p = this.p;
+      const dlogits = new Float64Array(L * V);
+      let ceLoss = 0;
+
+      for (let t = 0; t < L; t++) {
+        const yt = targets[t];
+        const pt = probs[t];
+        ceLoss -= Math.log(Math.max(pt[yt], 1e-12)) / L;
+
+        if (mode === 'seq_kd') {
+          for (let v = 0; v < V; v++) {
+            dlogits[t * V + v] = (pt[v] - (v === yt ? 1 : 0)) * (weight / L);
+          }
+        } else {
+          // Fused gradient of: alpha * T^2 * KL(softmax(z_T/T) || softmax(z_S/T)) + (1 - alpha) * CE
+          const zS = logits.subarray(t * V, (t + 1) * V);
+          const pST = softmax(zS, T);
+          const pTT = softmax(teacherSentLogits[t], T);
+          for (let v = 0; v < V; v++) {
+            const gKd = T * (pST[v] - pTT[v]);
+            const gCe = pt[v] - (v === yt ? 1 : 0);
+            dlogits[t * V + v] = (alpha * gKd + (1 - alpha) * gCe) * (weight / L);
+          }
+        }
+      }
+
+      // LM Head backward
+      const dx2 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let v = 0; v < V; v++) {
+          const g = dlogits[t * V + v];
+          grads.bout[v] += g;
+          for (let i = 0; i < D; i++) {
+            grads.Wout[i * V + v] += x2[t * D + i] * g;
+            dx2[t * D + i] += g * p.Wout[i * V + v];
+          }
+        }
+      }
+
+      // Residual #2 + FFN W2, b2 backward
+      const dx1 = new Float64Array(dx2);
+      const dhAct = new Float64Array(L * DFF);
+      for (let t = 0; t < L; t++) {
+        for (let i = 0; i < D; i++) {
+          const g = dx2[t * D + i];
+          grads.b2[i] += g;
+          for (let j = 0; j < DFF; j++) {
+            grads.W2[j * D + i] += hAct[t * DFF + j] * g;
+            dhAct[t * DFF + j] += g * p.W2[j * D + i];
+          }
+        }
+      }
+
+      // SiLU + W1, b1 backward
+      const dn2 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let j = 0; j < DFF; j++) {
+          const z = hPre[t * DFF + j];
+          const sig = 1 / (1 + Math.exp(-z));
+          const g = dhAct[t * DFF + j] * sig * (1 + z * (1 - sig));
+          grads.b1[j] += g;
+          for (let i = 0; i < D; i++) {
+            grads.W1[i * DFF + j] += n2[t * D + i] * g;
+            dn2[t * D + i] += g * p.W1[i * DFF + j];
+          }
+        }
+      }
+
+      // RMSNorm 2 backward -> add into dx1
+      for (let t = 0; t < L; t++) {
+        const inv = inv2[t];
+        let dot = 0;
+        for (let i = 0; i < D; i++) dot += dn2[t * D + i] * x1[t * D + i];
+        const coeff = (inv * inv * inv / D) * dot;
+        for (let i = 0; i < D; i++) dx1[t * D + i] += dn2[t * D + i] * inv - x1[t * D + i] * coeff;
+      }
+
+      // Residual #1 + Wo backward
+      const dx0 = new Float64Array(dx1);
+      const dctx = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let i = 0; i < D; i++) {
+          const g = dx1[t * D + i];
+          for (let j = 0; j < D; j++) {
+            grads.Wo[j * D + i] += ctx[t * D + j] * g;
+            dctx[t * D + j] += g * p.Wo[j * D + i];
+          }
+        }
+      }
+
+      // Causal MHA backward
+      const dQ = new Float64Array(L * D), dK = new Float64Array(L * D), dV = new Float64Array(L * D);
+      const scale = 1 / Math.sqrt(DH);
+      for (let h = 0; h < H; h++) {
+        const Ah = attn[h];
+        for (let t = 0; t < L; t++) {
+          const dA = new Float64Array(t + 1);
+          let dotAA = 0;
+          for (let s = 0; s <= t; s++) {
+            const w = Ah[t * L + s];
+            let g = 0;
+            for (let j = 0; j < DH; j++) {
+              g += dctx[t * D + h * DH + j] * Vm[s * D + h * DH + j];
+              dV[s * D + h * DH + j] += w * dctx[t * D + h * DH + j];
+            }
+            dA[s] = g;
+            dotAA += w * g;
+          }
+          for (let s = 0; s <= t; s++) {
+            const dsc = Ah[t * L + s] * (dA[s] - dotAA) * scale;
+            for (let j = 0; j < DH; j++) {
+              dQ[t * D + h * DH + j] += dsc * K[s * D + h * DH + j];
+              dK[s * D + h * DH + j] += dsc * Q[t * D + h * DH + j];
+            }
+          }
+        }
+      }
+
+      // Inverse RoPE rotation on dQ, dK
+      const dQ0 = new Float64Array(L * D), dK0 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let h = 0; h < H; h++) {
+          const base = t * D + h * DH;
+          for (let k = 0; k < DH / 2; k++) {
+            const c = ROPE_COS[t][k], s = ROPE_SIN[t][k];
+            const gq0 = dQ[base + 2 * k], gq1 = dQ[base + 2 * k + 1];
+            dQ0[base + 2 * k]     =  gq0 * c + gq1 * s;
+            dQ0[base + 2 * k + 1] = -gq0 * s + gq1 * c;
+            const gk0 = dK[base + 2 * k], gk1 = dK[base + 2 * k + 1];
+            dK0[base + 2 * k]     =  gk0 * c + gk1 * s;
+            dK0[base + 2 * k + 1] = -gk0 * s + gk1 * c;
+          }
+        }
+      }
+
+      // Wq, Wk, Wv backward -> dn1
+      const dn1 = new Float64Array(L * D);
+      for (let t = 0; t < L; t++) {
+        for (let i = 0; i < D; i++) {
+          const x = n1[t * D + i];
+          for (let j = 0; j < D; j++) {
+            const gq = dQ0[t * D + j], gk = dK0[t * D + j], gv = dV[t * D + j];
+            grads.Wq[i * D + j] += x * gq;
+            grads.Wk[i * D + j] += x * gk;
+            grads.Wv[i * D + j] += x * gv;
+            dn1[t * D + i] += gq * p.Wq[i * D + j] + gk * p.Wk[i * D + j] + gv * p.Wv[i * D + j];
+          }
+        }
+      }
+
+      // RMSNorm 1 backward -> add into dx0
+      for (let t = 0; t < L; t++) {
+        const inv = inv1[t];
+        let dot = 0;
+        for (let i = 0; i < D; i++) dot += dn1[t * D + i] * x0[t * D + i];
+        const coeff = (inv * inv * inv / D) * dot;
+        for (let i = 0; i < D; i++) dx0[t * D + i] += dn1[t * D + i] * inv - x0[t * D + i] * coeff;
+      }
+
+      // Embedding backward
+      for (let t = 0; t < L; t++) {
+        const id = ids[t];
+        for (let i = 0; i < D; i++) grads.E[id * D + i] += dx0[t * D + i];
+      }
+      return ceLoss;
+    }
+
+    trainStep(mode, T, alpha, lr = 0.05) {
+      const grads = {};
+      for (const k of Object.keys(this.p)) grads[k] = new Float64Array(this.p[k].length);
+      let totalCe = 0;
+      for (let b = 0; b < 4; b++) {
+        const seq = CORPUS_IDS[b];
+        const cache = this.forward(seq.slice(0, 5));
+        totalCe += this.backward(cache, seq.slice(1, 6), TEACHER_LOGITS[b], grads, 0.25, mode, T, alpha) * 0.25;
+      }
+      this.stepCount++;
+      const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+      const c1 = 1 - Math.pow(b1, this.stepCount), c2 = 1 - Math.pow(b2, this.stepCount);
+      for (const k of Object.keys(this.p)) {
+        const par = this.p[k], g = grads[k], mk = this.m[k], vk = this.v[k];
+        for (let i = 0; i < par.length; i++) {
+          mk[i] = b1 * mk[i] + (1 - b1) * g[i];
+          vk[i] = b2 * vk[i] + (1 - b2) * g[i] * g[i];
+          par[i] -= lr * (mk[i] / c1) / (Math.sqrt(vk[i] / c2) + eps);
+        }
+      }
+      return totalCe;
+    }
+
+    generate(promptWords) {
+      const seq = promptWords.map(w => W2I[w]);
+      while (seq.length < 6) {
+        const cache = this.forward(seq);
+        const lastP = cache.probs[cache.probs.length - 1];
+        let best = 0;
+        for (let v = 1; v < V; v++) if (lastP[v] > lastP[best]) best = v;
+        seq.push(best);
+        if (best === W2I["<EOS>"]) break;
+      }
+      return seq.map(id => VOCAB[id]);
+    }
+  }
+
+  let student = new TinyLM740(2);
+  let kdMode = 'soft_kd'; // 'seq_kd' or 'soft_kd'
+  let kdT = 2.5;
+  let kdAlpha = 0.50;
+  let inspectSent = 0;
+  let animId = null;
+
+  const kdStepsEl = document.getElementById('kdSteps');
+  const kdCeEl = document.getElementById('kdCe');
+  const kdKlEl = document.getElementById('kdKl');
+  const kdMatchEl = document.getElementById('kdMatch');
+  const kdCompareEl = document.getElementById('kdCompare');
+  const kdGenEl = document.getElementById('kdGen');
+  const kdTempSlider = document.getElementById('kdTemp');
+  const kdAlphaSlider = document.getElementById('kdAlpha');
+  const kdTempLbl = document.getElementById('kdTempLbl');
+  const kdAlphaLbl = document.getElementById('kdAlphaLbl');
+  const softControls = document.getElementById('softControls');
+
+  function renderDistillLab() {
+    kdTempLbl.textContent = kdT.toFixed(1);
+    kdAlphaLbl.textContent = kdAlpha.toFixed(2);
+    softControls.style.opacity = kdMode === 'soft_kd' ? '1' : '0.45';
+    softControls.style.pointerEvents = kdMode === 'soft_kd' ? 'auto' : 'none';
+
+    let totalCe = 0, totalKlObj = 0, correctPos3 = 0;
+    const caches = [];
+    for (let b = 0; b < 4; b++) {
+      const seq = CORPUS_IDS[b];
+      const c = student.forward(seq.slice(0, 5));
+      caches.push(c);
+      for (let t = 0; t < 5; t++) {
+        totalCe -= Math.log(Math.max(c.probs[t][seq[t + 1]], 1e-12)) / 20;
+      }
+      const tP = softmax(TEACHER_LOGITS[b][3], 1.0);
+      totalKlObj += klDiv(tP, c.probs[3]) / 4;
+      let best = 0;
+      for (let v = 1; v < V; v++) if (c.probs[3][v] > c.probs[3][best]) best = v;
+      if (best === seq[4]) correctPos3++;
+    }
+
+    kdStepsEl.textContent = String(student.stepCount);
+    kdCeEl.textContent = totalCe.toFixed(4);
+    kdKlEl.textContent = totalKlObj.toFixed(4);
+    kdKlEl.className = 'metric-v ' + (totalKlObj < 0.05 ? 'good' : (totalKlObj > 0.5 ? 'bad' : ''));
+    kdMatchEl.textContent = correctPos3 + '/4';
+    kdMatchEl.className = 'metric-v ' + (correctPos3 === 4 ? 'good' : 'bad');
+
+    // Side-by-side Teacher vs 740-param Student distribution at pos 3 for selected sentence
+    const focusWords = ["鱼", "骨头", "蝴蝶", "飞盘"];
+    const tProb = softmax(TEACHER_LOGITS[inspectSent][3], 1.0);
+    const sProb = caches[inspectSent].probs[3];
+    const promptTxt = CORPUS_WORDS[inspectSent].slice(1, 4).join(' ');
+
+    let cmpHtml = '<div style="font-size:13px;font-weight:750;margin-bottom:8px;color:var(--text);">'
+      + '对照前文：<code>' + promptTxt + ' ___</code>（绿条 = 大老师投影分布，蓝条 = 740 参数 TinyLM 学生分布）</div>';
+    for (const w of focusWords) {
+      const id = W2I[w];
+      const tp = tProb[id] * 100;
+      const sp = sProb[id] * 100;
+      cmpHtml += '<div class="cmp-row">'
+        + '<div class="cmp-w">' + w + '</div>'
+        + '<div class="cmp-bars">'
+        +   '<div class="cmp-line"><span class="cmp-tag t">老师</span><div class="bar-track sm"><div class="bar-fill" style="width:' + Math.max(tp, 0.5).toFixed(1) + '%;background:#059669;"></div></div><span class="cmp-num">' + tp.toFixed(1) + '%</span></div>'
+        +   '<div class="cmp-line"><span class="cmp-tag s">学生</span><div class="bar-track sm"><div class="bar-fill" style="width:' + Math.max(sp, 0.5).toFixed(1) + '%;background:#2563eb;"></div></div><span class="cmp-num">' + sp.toFixed(1) + '%</span></div>'
+        + '</div>'
+        + '</div>';
+    }
+    kdCompareEl.innerHTML = cmpHtml;
+
+    // Autoregressive generation verification across all 4 prompts
+    const prompts = [
+      ["<BOS>", "小猫", "喜欢"],
+      ["<BOS>", "小狗", "喜欢"],
+      ["<BOS>", "小猫", "正在"],
+      ["<BOS>", "小狗", "正在"],
+    ];
+    kdGenEl.innerHTML = prompts.map((pr, idx) => {
+      const gen = student.generate(pr);
+      const target = CORPUS_WORDS[idx].join(' ');
+      const ok = gen.join(' ') === target;
+      return '<div class="gen-item"><code>' + pr.join(' ') + '</code> → <strong>' + gen.join(' ') + '</strong> '
+        + (ok ? '<span class="ok-pill">✓ 学会</span>' : '<span class="err-pill">学习中</span>') + '</div>';
+    }).join('');
+  }
+
+  function stopAnim() {
+    if (animId !== null) { cancelAnimationFrame(animId); animId = null; }
+  }
+
+  document.getElementById('kdModeBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-mode]');
+    if (!b) return;
+    stopAnim();
+    kdMode = b.dataset.mode;
+    document.querySelectorAll('#kdModeBtns .btn').forEach(x => x.classList.toggle('active', x === b));
+    student = new TinyLM740(2);
+    renderDistillLab();
+  });
+
+  document.getElementById('kdSentBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-sent]');
+    if (!b) return;
+    inspectSent = Number(b.dataset.sent);
+    document.querySelectorAll('#kdSentBtns .btn').forEach(x => x.classList.toggle('active', x === b));
+    renderDistillLab();
+  });
+
+  kdTempSlider.addEventListener('input', () => { kdT = parseFloat(kdTempSlider.value); renderDistillLab(); });
+  kdAlphaSlider.addEventListener('input', () => { kdAlpha = parseFloat(kdAlphaSlider.value); renderDistillLab(); });
+
+  document.getElementById('btnKdRun').addEventListener('click', () => {
+    stopAnim();
+    if (student.stepCount >= 140) student = new TinyLM740(2);
+    let rem = 140;
+    const tick = () => {
+      const n = Math.min(4, rem);
+      for (let i = 0; i < n; i++) student.trainStep(kdMode, kdT, kdAlpha, 0.05);
+      rem -= n;
+      renderDistillLab();
+      if (rem > 0) animId = requestAnimationFrame(tick);
+      else animId = null;
+    };
+    animId = requestAnimationFrame(tick);
+  });
+
+  document.getElementById('btnKdStep').addEventListener('click', () => {
+    stopAnim();
+    for (let i = 0; i < 10; i++) student.trainStep(kdMode, kdT, kdAlpha, 0.05);
+    renderDistillLab();
+  });
+
+  document.getElementById('btnKdReset').addEventListener('click', () => {
+    stopAnim();
+    student = new TinyLM740(2);
+    renderDistillLab();
+  });
+
+  renderDistillLab();
+})();
+
+  </script>
+  <script defer src="../assets/sidebar-toggle.js"></script>
+</body>
+</html>

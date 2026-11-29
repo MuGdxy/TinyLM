@@ -46,9 +46,9 @@
 
 ## 4. 网页交互、视觉与工程规范
 
-- **零外网 CDN 依赖（离线秒开）**：
-  - 数学公式全部用仓库本地 `docs/vendor/katex/katex.min.js` 在生成/打补丁时**静态预渲染为 HTML**，页面只引用 `../vendor/katex/katex.min.css`。
-  - 生成器/补丁脚本放在临时目录执行，避免污染仓库。
+- **源码 / 产物分离与零外网 CDN 依赖（离线秒开）**：
+  - **所有网页修改一律编辑 `docs-src/`**（原生 `$...$` / `$$...$$` LaTeX、分节 `<include>`、短组件 `<paper>`/`<note>`/`<callout>`），**禁止手改编译后的 `docs/**/*.html`**；详细用法见 [`DOCS_BUILD_GUIDE.md`](DOCS_BUILD_GUIDE.md)。
+  - 每次编辑后运行 `node scripts/build-docs.mjs`（约 130 ms），脚本自动用仓库本地 `docs/vendor/katex/katex.min.js` 将公式静态预渲染至 `docs/`，页面只引用 `../vendor/katex/katex.min.css`，并自动完成 KaTeX 零错误、内嵌 JS 语法（`new Function`）与站内链接体检。
 - **交互实验必须「真跑真实算法」**：
   - 禁止录屏式假动画；浏览器 JS 实现应与对应 `*.py` 算法逻辑一致（可单步慢放、可改输入、可实时观察张量/概率/热力图变化）。
 - **SVG 维度流转图配色约定**：

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>延伸笔记：为什么选 8 维隐层？隐藏维度 d 带来的影响 · TinyLM</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-3: #64748b;
+      --accent: #2563eb;
+      --opt: #6d28d9;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.78; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: var(--mono); font-size: 0.88em; background: #f1f5f9; padding: 1.5px 5px; border-radius: 5px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 880px; margin: 0 auto; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .nav-btn {
+      font-size: 13px; font-weight: 650; padding: 6px 12px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--text-2);
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+    .wrap { max-width: 880px; margin: 26px auto 70px; padding: 0 20px; }
+    article {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 34px 38px 42px; box-shadow: 0 4px 18px rgba(15,23,42,0.05);
+    }
+    @media (max-width: 640px) { article { padding: 22px 18px 30px; } }
+    .badge {
+      display: inline-block; font-size: 12px; font-weight: 750; padding: 3px 10px;
+      border-radius: 999px; background: #f5f3ff; color: var(--opt); margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 12px; font-size: clamp(22px, 3vw, 29px); line-height: 1.3; }
+    h2 { margin: 30px 0 12px; font-size: 19px; padding-bottom: 6px; border-bottom: 2px solid var(--surface-2); }
+    p { margin: 0 0 13px; color: var(--text-2); font-size: 15px; }
+    ul { margin: 0 0 15px; padding-left: 22px; color: var(--text-2); font-size: 15px; }
+    li { margin-bottom: 8px; }
+    strong { color: var(--text); }
+    .math-block {
+      background: #f8fafc; border: 1px solid var(--border); border-left: 4px solid var(--opt);
+      border-radius: 10px; padding: 12px 16px; margin: 14px 0; text-align: center; overflow-x: auto;
+    }
+    .table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 560px; }
+    th { background: var(--surface-2); padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--text-2); }
+    tr:last-child td { border-bottom: none; }
+    tr.hl { background: #f0fdf4; }
+    .callout {
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+      border-radius: 12px; padding: 14px 16px; margin: 16px 0; font-size: 14.2px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>📐 延伸笔记 · 隐藏维度 $d$ 的影响</strong>
+      <div style="display:flex;gap:8px;">
+        <a class="nav-btn" href="index.html">← 返回 Step 01 正文</a>
+        <a class="nav-btn" href="../index.html">学习路线首页</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <article>
+      <span class="badge">选读 · 数学与实测细节</span>
+      <h1>为什么选 8 维隐层？隐藏维度 $d$ 带来的影响与实测</h1>
+      <p>
+        在 Step 01 里，我们把每个词的隐藏向量宽度设成 $d = 8$（2 个注意力头，每头 $d_h = 4$）。这并不是“恰好最小”的理论下界——对 12 词 4 句的小任务，<strong>实测 $d = 4$ 就已经完全够用</strong>；选 $d = 8$ 是在<strong>表达余量、非凸优化稳定性与双头清晰分化</strong>之间权衡后的舒适选择。
+      </p>
+
+      <h2>1. 同任务实测：$d = 2, 4, 6, 8, 12$ 的表现对照</h2>
+      <p>
+        固定 2 个头（$n_h = 2$）、200 步 Adam、学习率 $\eta = 0.05$，每个维度跑 10 个随机种子（理论香农熵下界 $H^* = \frac{2\ln 2}{5} \approx 0.2773$）：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>隐藏维度 $d$</th>
+              <th>每头维度 $d_h = d/2$</th>
+              <th>总参数量</th>
+              <th>收敛到 $H^*$ 比例</th>
+              <th>中位 Loss</th>
+              <th>最差 Loss</th>
+              <th>直观结论</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>d = 2</code></td><td>1</td><td>110</td><td><strong>6 / 10</strong></td><td>0.2805</td><td>0.3910</td><td>开始撞墙：单头退化成 1 维标量，易卡局部极小</td></tr>
+            <tr><td><code>d = 4</code></td><td>2</td><td>272</td><td><strong>10 / 10</strong></td><td>0.2774</td><td>0.2781</td><td>极限够用：理论与实测上已能稳定解出本任务</td></tr>
+            <tr><td><code>d = 6</code></td><td>3</td><td>498</td><td>9 / 10</td><td>0.2773</td><td>0.2830</td><td>够用</td></tr>
+            <tr class="hl"><td><strong><code>d = 8</code></strong></td><td><strong>4</strong></td><td><strong>788</strong></td><td><strong>10 / 10</strong></td><td><strong>0.2774</strong></td><td><strong>0.2791</strong></td><td><strong>当前选用</strong>：稳收敛 + 双头分工干净 + 2 的幂</td></tr>
+            <tr><td><code>d = 12</code></td><td>6</td><td>1560</td><td>8 / 10</td><td>0.2773</td><td>0.3466</td><td>变宽后同学习率步长偏大（需调小 $\eta$）</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>2. 隐藏维度 $d$ 背后的 4 个核心机制</h2>
+      <ul>
+        <li>
+          <strong>残差流“共享草稿纸”的独立栏位数</strong>：残差连接做的是向量加法 $x_1 = x_0 + \operatorname{Attn}(x_0)$。在预测宾语时，同一个位置向量里需要同时互不覆盖地存下：位置信息、当前词（吃/追）、Head 1 搬来的主语（猫/狗）、Head 2 搬来的语境（喜欢/正在）。$d=2$ 时各路信息挤在一个平面里互相打架；$d=4\sim 8$ 时它们可以各自占领近似正交的子空间。
+        </li>
+        <li>
+          <strong>单头注意力的双线性秩上限（$d_h = d / n_h$）</strong>：
+          <div class="math-block">$$S = Q K^\top = X (W_Q W_K^\top) X^\top, \qquad \operatorname{rank}(W_Q W_K^\top) \le d_h$$</div>
+          当 $d=2, n_h=2$ 时每个头只剩 $d_h=1$，打分矩阵秩仅为 1，检索能力骤降；所以真实大模型几乎总把单头维度 $d_h$ 固定在 <code>64</code> 或 <code>128</code>，宁可少拆头也不把 $d_h$ 压太小。
+        </li>
+        <li>
+          <strong>为什么 $d = 8 < V = 12$（甚至大模型 $d = 7168 \ll V = 128{,}000$）仍能区分所有词？</strong>
+          词向量不需要严格两两正交，只需要在单位球面上<strong>近似正交</strong>（高维几何的 Johnson-Lindenstrauss / 叠加表示 Superposition 效应：允许微小夹角误差 $\varepsilon$ 时，$d$ 维空间可容纳指数级 $e^{c\varepsilon^2 d}$ 个近似正交方向），再配合末层非线性 Softmax 即可清晰区分全词表。
+        </li>
+        <li>
+          <strong>宽度 × 学习率耦合 + GPU 硬件对齐</strong>：适度过参数化让非凸优化地形更平滑；但宽度继续增大（如 <code>d = 12</code>）而不调小学习率时，前向方差和更新步长都会偏大（大模型里通常用 $\mu$P，即 Maximal Update Parametrization 最大更新参数化缩放律，随宽度调学习率）。此外在真实 GPU 上，2 的幂（8、64、128、4096）天然对齐 Tensor Core 分块，避免硬件填充浪费。
+        </li>
+      </ul>
+
+      <div class="callout">
+        💡 <strong>一句话带回主课</strong>：在第一课里不用纠结具体数字——只需把 $d$ 理解成<strong>“每个词随身携带的笔记本页数”</strong>。对 12 词 4 句的小任务，8 页纸够宽裕又不冗余；看懂流程后随时可以回头自己改 <code>tinylm_torch.py</code> 里的 <code>D</code> 亲手试一试！
+      </div>
+    </article>
+  </div>
+</body>
+</html>

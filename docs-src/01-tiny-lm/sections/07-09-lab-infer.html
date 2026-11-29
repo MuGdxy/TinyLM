@@ -1,0 +1,185 @@
+      <h2 id="sec7"><span class="sec-no">07</span>动手实验室：在浏览器里真实训练这台 740 参数 TinyLM！</h2>
+      <p>
+        下面不是预先录好的假动画，而是一个用纯 JavaScript 实现的<strong>完整微型 Transformer</strong>（包含 Embedding、RMSNorm、RoPE 旋转位置编码、2 头因果自注意力、SiLU FFN、残差连接、LM Head、<strong>精确解析反向传播</strong>与 <strong>Adam 优化器</strong>，740 个参数全部通过了 $10^{-9}$ 级有限差分梯度校验）。
+      </p>
+      <p>
+        <strong>推荐观察顺序：</strong>① 先看第 0 步（随机权重）时两张注意力热力图是模糊均匀的、预测概率一片平坦；② 点 <strong>「训练 +10 步」</strong> 或 <strong>「一键训到收敛 (150 步)」</strong>；③ 重点观察 <strong>「吃」</strong> 或 <strong>「追」</strong> 这一行——你会亲眼见证 <strong>Head 1 自动进化成“主语头”（死盯小猫/小狗），Head 2 自动进化成“语境/动词头”（死盯喜欢/正在/吃/追）</strong>，而右侧的词向量空间自动分成四个语义簇！
+      </p>
+
+      <div class="lab-box" id="trainLab">
+        <div class="lab-header">
+          <div class="lab-title">⚡ TinyLM 实时训练控制台（740 参数 · 含 RoPE · 真实 Adam 反向传播）</div>
+          <span class="lab-badge" id="trainStatusBadge">未训练（随机权重）</span>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn" id="btnReset">↺ 重置权重 (Step 0)</button>
+          <button class="btn" id="btnStep1">▶ 训练 +1 步</button>
+          <button class="btn" id="btnStep10">▶▶ 训练 +10 步</button>
+          <button class="btn primary" id="btnStep50">⚡ 训练 +50 步</button>
+          <button class="btn green" id="btnConverge">🚀 一键训到收敛 (150 步)</button>
+        </div>
+
+        <div class="stat-strip">
+          <div class="stat-card">
+            <div class="stat-label">当前迭代步数 (Step)</div>
+            <div class="stat-val" id="statStep">0</div>
+            <div class="stat-sub">Adam, lr = 0.05</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">交叉熵 Loss ($\mathcal{L}$)</div>
+            <div class="stat-val" id="statLoss">-</div>
+            <div class="stat-sub">随机瞎猜 $\approx \ln 12 = 2.485$</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">KL 散度余量 ($\mathcal{L} - H^*$)</div>
+            <div class="stat-val" id="statKL">-</div>
+            <div class="stat-sub">理论下界 $H^* = 0.2773$</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">决定性位置准确率</div>
+            <div class="stat-val" id="statAcc">0 / 12</div>
+            <div class="stat-sub">4 句 × 后 3 个确定位置</div>
+          </div>
+        </div>
+
+        <!-- Sentence Selector -->
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <span style="font-size:12.5px;font-weight:800;color:var(--text-3);">观察哪句的内部状态：</span>
+          <div class="btn-row" id="labSentBtns" style="margin-bottom:0;"></div>
+        </div>
+
+        <!-- Attention Heatmaps (Full Width) -->
+        <div class="sub-panel">
+          <h4>
+            <span>👀 多头自注意力实时热力图（下三角 Causal Mask）</span>
+            <span style="font-size:11.5px;font-weight:600;color:var(--text-3);">行 = 提问者 Query，列 = 被查看者 Key，灰色 = 掩码封锁未来</span>
+          </h4>
+          <p class="hint" id="hmInsight">提示：请重点盯住位置 3 这一行（<strong>「吃」</strong>或<strong>「追」</strong>）——训练收敛后，两个头会自发分工！</p>
+          <div class="hm-wrap">
+            <div class="hm-box">
+              <div class="hm-title" style="color:#6d28d9;">🟣 Head 1 注意力权重矩阵（前 4 维）</div>
+              <div id="hmHead0"></div>
+            </div>
+            <div class="hm-box">
+              <div class="hm-title" style="color:#c2410c;">🟠 Head 2 注意力权重矩阵（后 4 维）</div>
+              <div id="hmHead1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom 2-column panels: Probs + Loss Curve & Embedding PCA -->
+        <div class="lab-grid-2">
+          <div class="sub-panel">
+            <h4>
+              <span>🎯 预测下一个词的概率分布（Softmax）</span>
+              <span id="probPosLabel" style="font-size:11.5px;color:#059669;"></span>
+            </h4>
+            <p class="hint">点击下面某个位置，查看模型站在该词时对 12 个候选词打出的概率：</p>
+            <div class="btn-row" id="probPosBtns" style="margin-bottom:10px;"></div>
+            <div class="prob-list" id="probBars"></div>
+          </div>
+
+          <div class="sub-panel">
+            <h4><span>📉 训练 Loss 曲线 vs 理论香农熵下界 (0.2773)</span></h4>
+            <p class="hint">虚线是不可约香农熵 $H^* = 0.2773$，曲线贴近虚线即表示模型完美学会语料分布。</p>
+            <svg id="lossSvg" viewBox="0 0 420 175" width="100%" style="background:#f8fafc;border:1px solid var(--border);border-radius:9px;"></svg>
+
+            <h4 style="margin-top:16px;"><span>🗺️ 词嵌入 Embedding 空间（2D PCA，Principal Component Analysis 主成分分析投影）</span></h4>
+            <p class="hint">原本 8 维的词向量投影到 2D 平面：看同类词（主语/动词/宾语）如何在梯度拉扯下自发聚类！</p>
+            <svg id="embSvg" viewBox="0 0 420 205" width="100%" style="background:#f8fafc;border:1px solid var(--border);border-radius:9px;"></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 8: INTERACTIVE PREFILL + DECODE + KV CACHE LAB -->
+      <h2 id="sec8"><span class="sec-no">08</span>训练好了怎么“说话”？—— 自回归推理与 KV Cache 逐拍演示</h2>
+      <p>
+        模型训好后，全部 740 个权重<strong>永久冻结</strong>，进入<strong>推理（Inference）</strong>阶段。你把一句提示词（Prompt）比如 <code>&lt;BOS&gt; 小猫 喜欢</code> 发给模型，它怎么一个词一个词续写出来？整个过程严格分成两幕：
+      </p>
+      <ul>
+        <li><strong>第一幕：Prefill（预填充，矩阵 × 矩阵）</strong>—— 一次性把提示词 <code>[&lt;BOS&gt;, 小猫, 喜欢]</code> 全部 3 个词并行送进模型，把它们每一层的 $K, V$ 向量顺手存进显存的 <strong>KV Cache</strong>，并取最后一个词的输出预测出第 1 个新词 <code>吃</code>。</li>
+        <li><strong>第二幕：Decode（逐词解码，向量 × 矩阵）</strong>—— 接下来把刚吐出的 <code>吃</code> 塞回输入端。<strong>关键优化来了</strong>：前面 3 个词的 $K, V$ 根本不会变！我们直接从 KV Cache 复用它们，只算新词 <code>吃</code> 这 <strong>1 个词</strong>的 $q_{\text{吃}}, k_{\text{吃}}, v_{\text{吃}}$，把 $k_{\text{吃}}, v_{\text{吃}}$ 追加到 Cache 末尾，拿 $q_{\text{吃}}$ 去查整个 Cache，吐出 <code>鱼</code>！重复这个循环，直到吐出 <code>&lt;EOS&gt;</code> 停笔。</li>
+      </ul>
+
+      <div class="lab-box" id="inferLab">
+        <div class="lab-header">
+          <div class="lab-title">💬 自回归推理与 KV Cache 逐拍演示（直接使用第 7 节你刚训好的模型！）</div>
+          <span class="lab-badge" id="inferPhaseBadge">待启动 Prefill</span>
+        </div>
+
+        <div style="font-size:12.5px;font-weight:800;color:var(--text-3);margin-bottom:6px;">1. 选择一段提示词（Prompt）—— 注意只改主语「小猫 ↔ 小狗」，观察输出如何精准切换！</div>
+        <div class="btn-row" id="promptBtns"></div>
+
+        <div class="btn-row">
+          <button class="btn primary" id="btnPrefill">1️⃣ 执行 Prefill（一次性读入 Prompt 并填满初始 KV Cache）</button>
+          <button class="btn green" id="btnDecodeStep" disabled>2️⃣ 单步 Decode（只算 1 个新词 + 追加 KV Cache）</button>
+          <button class="btn" id="btnInferReset">↺ 清空重来</button>
+        </div>
+
+        <div style="font-size:13px;font-weight:750;color:var(--text-3);margin-bottom:4px;">当前生成序列：</div>
+        <div class="tok-row" id="inferSeqRow"></div>
+        <p id="inferLog" style="font-size:13.2px;color:var(--text-2);background:#f1f5f9;padding:10px 13px;border-radius:9px;margin:10px 0 14px;"></p>
+
+        <div class="sub-panel">
+          <h4>
+            <span>🗄️ 显存里的 KV Cache 实时快照（每个词保存 8 维 K 与 8 维 V）</span>
+            <span id="kvStatText" style="font-family:var(--mono);font-size:12px;color:#059669;">0 entries</span>
+          </h4>
+          <p class="hint">蓝色/灰色行表示<strong>直接复用的历史缓存</strong>（无需重算！），绿色行表示<strong>本拍新算并追加进去的 KV</strong>。这就是为什么大模型对话越长，Decode 阶段每次都要把这张越滚越大的表从显存搬一遍——成为 GPU 带宽瓶颈（Memory-Bandwidth Bound）的根源！</p>
+          <div class="kv-table-wrap" id="kvTableWrap"></div>
+        </div>
+      </div>
+
+      <!-- Section 9: Scaling up to DeepSeek -->
+      <h2 id="sec9"><span class="sec-no">09</span>从 740 参数“一键放大”到 DeepSeek：现在你已经看懂全部根基！</h2>
+      <p>
+        回想一下：你刚刚亲眼看到了词表、Embedding、位置编码、Q/K/V、Causal Mask、多头分工、FFN 非线性组合、交叉熵香农熵下界，以及 Prefill / Decode 与 KV Cache。现在把这些具体元件乘以 $10^9$ 倍放到几千张 GPU 上，<strong>DeepSeek 每一篇核心论文解决的痛点，瞬间就变得像白昼一样清晰</strong>：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>你在 TinyLM 里刚摸过的零件</th>
+              <th>放大到千亿/万亿模型后遇到的物理撞墙</th>
+              <th>DeepSeek 的破局论文（点击直达）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>多头注意力的 KV Cache</strong><br/>（上面那张越滚越大的绿/灰表）</td>
+              <td>61 层 × 128 头 × 百万上下文 → 单条请求 KV Cache 飙到上百 GB，显卡高带宽显存（HBM，High Bandwidth Memory）装不下也读不动</td>
+              <td><a class="paper-chip" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener noreferrer">V2（MLA 多头潜在注意力）</a> <a class="paper-chip" href="https://arxiv.org/abs/2512.02556" target="_blank" rel="noopener noreferrer">V3.2（DSA，DeepSeek Sparse Attention 稀疏注意力）</a> <a class="paper-chip" href="https://arxiv.org/abs/2609.19969" target="_blank" rel="noopener noreferrer">V4.1（CSA2 压缩稀疏注意力 + FP4 4 位浮点 KV）</a></td>
+            </tr>
+            <tr>
+              <td><strong>单个密集 FFN</strong><br/>（$8 \to 16 \to 8$）</td>
+              <td>想让模型记住全人类知识必须把 FFN 做得极大，但每个词都全算一遍算力爆炸</td>
+              <td><a class="paper-chip" href="https://arxiv.org/abs/2401.06066" target="_blank" rel="noopener noreferrer">DeepSeekMoE（MoE，Mixture of Experts 混合专家）</a> <a class="paper-chip" href="https://arxiv.org/abs/2408.15664" target="_blank" rel="noopener noreferrer">无辅助损失均衡</a> <a class="paper-chip" href="https://arxiv.org/abs/2601.07372" target="_blank" rel="noopener noreferrer">Engram O(1) 查表记忆</a></td>
+            </tr>
+            <tr>
+              <td><strong>残差流 $x + \mathcal{F}(x)$</strong></td>
+              <td>想把 1 条残差高速公路扩成 4 条宽车道提升表达力，直接乱混会导致深层信号爆炸</td>
+              <td><a class="paper-chip" href="https://arxiv.org/abs/2512.24880" target="_blank" rel="noopener noreferrer">mHC（Manifold-Constrained Hyper-Connections，流形约束超连接）</a></td>
+            </tr>
+            <tr>
+              <td><strong>浏览器单线程 FP64（64 位双精度浮点）Adam</strong></td>
+              <td>671B 参数需要 2048 张 H800、FP8 / FP4（8 位 / 4 位低精度浮点）矩阵乘与跨机通信重叠，Adam 也不再是唯一最优解</td>
+              <td><a class="paper-chip" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener noreferrer">V3（FP8 + DualPipe 双向流水线）</a> <a class="paper-chip" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener noreferrer">V4（FP4 + Muon 优化器）</a></td>
+            </tr>
+            <tr>
+              <td><strong>4 句话的 Next-Token 模仿</strong></td>
+              <td>只靠模仿人类文本只能学到“像人说话”，学不会长链条数学证明、写代码调试与自我纠错</td>
+              <td><a class="paper-chip" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener noreferrer">R1（GRPO，Group Relative Policy Optimization 组相对策略优化）</a> <a class="paper-chip" href="https://arxiv.org/abs/2606.19348" target="_blank" rel="noopener noreferrer">V4（OPD，On-Policy Distillation 在线策略蒸馏）</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="roadmap-box">
+        <h3>🎯 下一步：跑一遍配套 Python / PyTorch 代码，亲手改一改！</h3>
+        <p>网页里的交互实验室在仓库 <code>01-tiny-lm/</code> 目录有完全等价的 <strong>极简 PyTorch / GPU 版</strong>（全程按 <code>(B, L, D)</code> 批量张量与 GPU 视角编写，带显式 KV Cache 推理验证）。在仓库根目录运行 <code>uv run python 01-tiny-lm/tinylm_torch.py</code> 即可亲手调试！</p>
+        <a class="cta-btn" href="https://github.com/MuGdxy/TinyLM/tree/main/01-tiny-lm" target="_blank" rel="noopener noreferrer">🐍 查看 Step 01 Python / PyTorch 代码 →</a>
+        <a class="cta-btn ghost" href="https://github.com/MuGdxy/TinyLM/blob/main/papers/reading-list.md" target="_blank" rel="noopener noreferrer">📄 配套论文地图</a>
+        <a class="cta-btn ghost" href="../index.html">← 返回学习路线首页</a>
+      </div>

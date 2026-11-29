@@ -1,0 +1,104 @@
+      <!-- Section 2 -->
+      <h2 id="sec2"><span class="sec-no">02</span>词嵌入（Embedding）：先定义最小单元的数学表示</h2>
+      <p>
+        研究任何复杂问题都有一条最基本的思路：<strong>先对问题的最小单元进行定义和表示（Representation），然后再谈操作（Operation）</strong>——这是所有研究的起点。在还没有把“一个词在数学里究竟是什么”定义清楚之前，我们根本不应该急着讨论任何计算。
+      </p>
+      <p>
+        回头看我们的最小单元——<strong>词（Token）</strong>。词之所以为词，是因为它本身就承载着含义，<strong>词与其含义是密不可分的</strong>。第 01 节我们只是给词表里的 12 个词编了目录号 <code>0..11</code>，以便计算机索引它们；要真正进入数学世界，<strong>为每个词分配一个表达其含义的向量（比如由 8 个浮点数构成的向量 $x \in \mathbb{R}^8$）是最自然不过的起点</strong>。至于这 8 个浮点数具体该填多少，此刻我们完全不需要人工写死——先随机初始化，留给后面靠数据自己学出来。
+      </p>
+      <p>
+        具体实现极其朴素：建一张<strong>可学习的一维映射表（字典 / 数组）</strong>——用词的索引 <code>ID</code> 直接取出它对应的那条 <strong>8 维浮点向量</strong>，记作 <code>E[id]</code>。这一步<strong>没有任何矩阵乘法</strong>，纯粹是按数组下标取值：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>词（Token）</th>
+              <th>ID (int)</th>
+              <th>词向量（对应的 8 维浮点表示 <code>E[id]</code>，训练中不断更新）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>&lt;BOS&gt;</code></td><td><code>0</code></td><td><code>[ 0.12, -0.45,  0.31,  0.08, -0.22,  0.64, -0.11,  0.05]</code></td></tr>
+            <tr><td><strong>小猫</strong></td><td><code>2</code></td><td><code>[ 0.41, -0.28,  0.75, -0.13,  0.52, -0.09,  0.33, -0.47]</code></td></tr>
+            <tr><td><strong>小狗</strong></td><td><code>3</code></td><td><code>[ 0.39, -0.25,  0.71, -0.18,  0.48, -0.12,  0.30, -0.42]</code></td></tr>
+            <tr><td><strong>吃</strong></td><td><code>6</code></td><td><code>[-0.19,  0.63, -0.08,  0.44, -0.31,  0.17, -0.55,  0.29]</code></td></tr>
+            <tr><td><strong>鱼</strong></td><td><code>8</code></td><td><code>[ 0.52,  0.14,  0.88, -0.36,  0.21,  0.49, -0.04,  0.62]</code></td></tr>
+            <tr><td style="color:var(--text-3);">……（共 12 条）</td><td style="color:var(--text-3);"><code>…</code></td><td style="color:var(--text-3);">每个词都唯一对应 1 条长度为 8 的浮点数向量</td></tr>
+            <tr><td><strong>飞盘</strong></td><td><code>11</code></td><td><code>[ 0.47,  0.19,  0.82, -0.29,  0.16,  0.53, -0.08,  0.58]</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        于是，输入 5 个词 <code>[0, 2, 4, 6, 8]</code> 依次查表，就得到了 5 条 8 维浮点向量（记位置 $t$ 上那个词的向量为 $x_t \in \mathbb{R}^8$），在内存里顺次排成一个 <code>5 × 8</code> 的矩阵 $X$。刚初始化时，表里的数字全是随机噪声；但在训练的反向传播拉扯下，<strong>扮演相似语法/语义角色的词会自动聚到相近的坐标区域</strong>——就像下面图 1 示意的，「小猫」和「小狗」会靠得很近，「鱼、骨头、蝴蝶、飞盘」则会聚在另一片区域（第 7 节的 2D 散点图里你将亲眼看到这一幕）。
+      </p>
+
+      <div class="figure-box">
+        <svg viewBox="0 0 760 220" width="760" height="220" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+          <defs>
+            <marker id="arB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+            </marker>
+            <marker id="arP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/>
+            </marker>
+            <marker id="arO" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#ea580c"/>
+            </marker>
+          </defs>
+          <!-- Left: Embedding Lookup -->
+          <rect x="14" y="16" width="356" height="188" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+          <text x="192" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">最小单元的表示：Token ID → 8 维含义向量</text>
+          <rect x="28" y="54" width="96" height="26" rx="6" fill="#f5f3ff" stroke="#c4b5fd"/>
+          <text x="76" y="71" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b21b6">小猫 (ID=2)</text>
+          <line x1="124" y1="67" x2="154" y2="67" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arP)"/>
+          <rect x="158" y="52" width="198" height="30" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="257" y="71" text-anchor="middle" font-size="11" font-family="monospace" fill="#334155">[ 0.41, -0.28, 0.75, ... ]</text>
+
+          <rect x="28" y="96" width="96" height="26" rx="6" fill="#fff7ed" stroke="#fdba74"/>
+          <text x="76" y="113" text-anchor="middle" font-size="11.5" font-weight="700" fill="#c2410c">吃 (ID=6)</text>
+          <line x1="124" y1="109" x2="154" y2="109" stroke="#ea580c" stroke-width="1.8" marker-end="url(#arO)"/>
+          <rect x="158" y="94" width="198" height="30" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="257" y="113" text-anchor="middle" font-size="11" font-family="monospace" fill="#334155">[-0.19,  0.63, -0.08, ... ]</text>
+
+          <rect x="28" y="138" width="96" height="26" rx="6" fill="#f0fdf4" stroke="#86efac"/>
+          <text x="76" y="155" text-anchor="middle" font-size="11.5" font-weight="700" fill="#15803d">鱼 (ID=8)</text>
+          <line x1="124" y1="151" x2="154" y2="151" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arB)"/>
+          <rect x="158" y="136" width="198" height="30" rx="6" fill="#fff" stroke="#cbd5e1"/>
+          <text x="257" y="155" text-anchor="middle" font-size="11" font-family="monospace" fill="#334155">[ 0.52,  0.14,  0.88, ... ]</text>
+          <text x="192" y="191" text-anchor="middle" font-size="11" fill="#64748b">GPU 视角：查表就是一次 gather 访存，无矩阵乘法</text>
+
+          <!-- Right: Semantic Space Intuition -->
+          <rect x="390" y="16" width="356" height="188" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+          <text x="568" y="38" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">几何直觉：训练后含义相近的词自动聚簇</text>
+          <line x1="414" y1="176" x2="726" y2="176" stroke="#cbd5e1" stroke-width="1.2"/>
+          <line x1="430" y1="188" x2="430" y2="54" stroke="#cbd5e1" stroke-width="1.2"/>
+          <ellipse cx="502" cy="92" rx="52" ry="30" fill="#f5f3ff" stroke="#c4b5fd" stroke-dasharray="4 3"/>
+          <text x="502" y="69" text-anchor="middle" font-size="10.5" font-weight="700" fill="#6d28d9">主语动物区</text>
+          <circle cx="484" cy="96" r="4.5" fill="#7c3aed"/>
+          <text x="484" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="#5b21b6">小猫</text>
+          <circle cx="520" cy="90" r="4.5" fill="#7c3aed"/>
+          <text x="520" y="106" text-anchor="middle" font-size="11" font-weight="700" fill="#5b21b6">小狗</text>
+          <ellipse cx="642" cy="84" rx="46" ry="26" fill="#fff7ed" stroke="#fdba74" stroke-dasharray="4 3"/>
+          <text x="642" y="65" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c2410c">动作动词区</text>
+          <circle cx="624" cy="88" r="4.5" fill="#ea580c"/>
+          <text x="624" y="103" text-anchor="middle" font-size="11" font-weight="700" fill="#c2410c">吃</text>
+          <circle cx="660" cy="86" r="4.5" fill="#ea580c"/>
+          <text x="660" y="101" text-anchor="middle" font-size="11" font-weight="700" fill="#c2410c">追</text>
+          <ellipse cx="590" cy="148" rx="88" ry="24" fill="#f0fdf4" stroke="#86efac" stroke-dasharray="4 3"/>
+          <text x="590" y="135" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d">宾语目标区</text>
+          <circle cx="534" cy="153" r="4" fill="#16a34a"/>
+          <text x="534" y="167" text-anchor="middle" font-size="10.5" font-weight="700" fill="#166534">鱼</text>
+          <circle cx="570" cy="150" r="4" fill="#16a34a"/>
+          <text x="570" y="165" text-anchor="middle" font-size="10.5" font-weight="700" fill="#166534">骨头</text>
+          <circle cx="610" cy="154" r="4" fill="#16a34a"/>
+          <text x="610" y="168" text-anchor="middle" font-size="10.5" font-weight="700" fill="#166534">蝴蝶</text>
+          <circle cx="648" cy="150" r="4" fill="#16a34a"/>
+          <text x="648" y="165" text-anchor="middle" font-size="10.5" font-weight="700" fill="#166534">飞盘</text>
+          <text x="568" y="194" text-anchor="middle" font-size="10.5" fill="#64748b">此时每个词仍是孤立的个体——接下来开始讨论词与词之间的关系</text>
+        </svg>
+        <div class="figure-cap">图 1：先确立最小单元的数学表示——左图展示词到 8 维含义向量的一维查表，右图展示训练后语义角色相近的词在空间中自动聚拢。</div>
+      </div>
+

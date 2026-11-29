@@ -1,0 +1,124 @@
+      <!-- Section 3 -->
+      <h2 id="sec3"><span class="sec-no">03</span>自注意力（Self-Attention）：两个词的两两关系、语境与信息获取</h2>
+      <p>
+        定义好了孤立的词，我们马上面临下一个根本问题：<strong>只有孤立的词还不够，连词成句才能表达意思、表达逻辑。</strong>在一句话里，词与词之间是有关系的。让我们从最简单的结构开始研究——<strong>两个词之间的两两关系</strong>。
+      </p>
+
+      <h3>3.1 两个词之间的紧密程度与不对称性：为什么引入 $Q$ 与 $K$？</h3>
+      <p>
+        先建立一个最直观的概念——<strong>什么叫两个词之间「关系密切」？</strong>比如句子<strong>「猫吃鱼和老鼠」</strong>里，「猫」和「鱼」的关系密切，「猫」和「老鼠」的关系也很密切；但「鱼」和「老鼠」之间的关系就不那么密切——它们在这个句子里只是同为被吃对象的并列关系。放到我们的玩具句子 <code>&lt;BOS&gt; 小猫 喜欢 吃 ___</code> 里，位置 3 的「吃」和位置 1 的「小猫」之间也存在着这种密切的施动联系。
+      </p>
+      <p>
+        建立起“关系远近亲疏”的概念后，再进一步追问这种关系的性质：<strong>两个词之间的关系是对称的吗？显然不是！</strong>就像<strong>「猫吃鱼」</strong>和<strong>「鱼吃猫」</strong>意思截然相反——同样是「猫」和「鱼」，谁是动作发起者、谁是承受者，方向一颠倒，语义天差地别。
+      </p>
+      <p>
+        现在问题落回数学：怎么度量两个词向量 $x_t$ 和 $x_s$ 之间这种<strong>有方向、不对称的紧密程度</strong>？如果直接拿原向量做内积 $x_t \cdot x_s$，会立刻撞墙——因为内积天然对称（$x_t \cdot x_s = x_s \cdot x_t$），它只衡量“两个词本身像不像”（动词「吃」最像的永远是自己），根本刻画不了异类词之间有方向的依存关系。
+      </p>
+      <p>
+        于是，注意力机制给出了一个极其巧妙的构造——<strong>$Q / K$ 投影</strong>（它第一眼看起来没那么直白，但看清它的用意后非常容易理解）：我们准备两个<strong>彼此独立</strong>的可学习投影矩阵 $W_Q, W_K \in \mathbb{R}^{8 \times 8}$，让发问的词（位置 $t$，target）和被查的词（位置 $s$，source）各自站到不同的角色里：
+      </p>
+      <ul>
+        <li><strong>Query（查询向量 $q_t = x_t W_Q \in \mathbb{R}^8$）</strong>：发问方表达<em>“我现在在寻找哪类与我关系密切的词？”</em>——例如位置 3 的「吃」发问：<em>“谁是执行吃的动作的主语？”</em></li>
+        <li><strong>Key（键向量 $k_s = x_s W_K \in \mathbb{R}^8$）</strong>：被查方亮出自己的检索标签<em>“我能回答哪类关系问题？”</em>——例如位置 1 的「小猫」贴着标签：<em>“我就是本句的主语！”</em></li>
+      </ul>
+      <p>
+        一旦拆出 $W_Q \neq W_K$，原本八竿子打不着的两个词（「吃」与「小猫」）就能被分别投影到同一个匹配空间里方向对齐、内积最大，而且反过来「小猫」查「吃」（$q_1 \cdot k_3$）与「吃」查「小猫」（$q_3 \cdot k_1$）完全不再对称！于是，两个词之间的有向关系紧密程度，就凝练成了一个干净的标量指标：
+      </p>
+      <div class="math-block">$$\text{score}_{t,s} = \frac{q_t \cdot k_s}{\sqrt{d}} \qquad (d = 8)$$</div>
+      <p style="font-size:13.5px;color:var(--text-3);margin-top:-6px;">
+        💡 <em>为什么除以 $\sqrt{d}$？两个 $d$ 维随机向量做点积时，方差会随维度 $d$ 线性放大；除以 $\sqrt{d}$ 把分数拉回量级 $O(1)$，避免后面做归一化时数值过大导致梯度饱和。</em>
+      </p>
+
+      <h3 id="sec3-rope">3.2 所有「猫–睡觉」都同样重要吗？语境、相对位置与 RoPE</h3>
+      <p>
+        紧接着追问一个自然的问题：<strong>是不是所有地方出现的「猫」和「睡觉」，它们的关系都同样重要？</strong>
+      </p>
+      <p>
+        显然不是！试想一篇很长的文章：<strong>开头第一段里提到的「猫」，和文章最后一段里出现的「睡觉」，它们之间很可能毫无关系、并不重要</strong>；相反，靠得近的「猫」与「睡觉」往往紧密相连。这告诉我们一个语言里的常识：<strong>相对位置近的两个词往往关系更重要——这就是对话和文章里的「语境」</strong>。因此，<strong>不考虑相对位置的 $Q/K$ 是不足够的！</strong>
+      </p>
+      <p>
+        那怎样才能在 $Q/K$ 的内积空间里，自然地把两个词之间的“远近”构造出来？答案优雅得令人拍案叫绝——<strong>旋转向量！</strong>因为在向量内积空间里，<strong>两个向量之间的夹角本身就是相对距离的度量</strong>。现代大语言模型（LLaMA、DeepSeek、Qwen，以及我们的 TinyLM）统一采用 <strong>RoPE（Rotary Position Embedding，旋转位置编码）</strong>：在算出 $q_t$ 和 $k_s$ 后、做点积打分之前，把它们的坐标每 2 维配成一对平面点 $(a, b)$（第 $k$ 对），按各自所在的位置下标 $t$ 或 $s$ 逆时针旋转 $t\theta_k$ 角度：
+      </p>
+      <div class="math-block">$$\begin{pmatrix} a' \\ b' \end{pmatrix} = \begin{pmatrix} \cos(t\theta_k) & -\sin(t\theta_k) \\ \sin(t\theta_k) & \cos(t\theta_k) \end{pmatrix} \begin{pmatrix} a \\ b \end{pmatrix} = \begin{pmatrix} a\cos(t\theta_k) - b\sin(t\theta_k) \\ a\sin(t\theta_k) + b\cos(t\theta_k) \end{pmatrix}$$</div>
+      <ul>
+        <li><strong>$\theta_k$ 是可学习参数吗？不是！</strong>每对坐标的角速度 $\theta_k = 10000^{-2k/d}$ 是按几何级数递减的<strong>写死固定常数</strong>，因此 RoPE <strong>零额外可学习参数</strong>。</li>
+        <li><strong>层级（hierarchical）快慢旋转 = 嵌套的多尺度上下文：</strong>像钟表的快慢指针一样，不同维度对以不同频率旋转——这恰好呼应了自然语言的真实结构：<strong>一本书以章节、以小节、以段落、以句子为单位的上下文本身就是层层嵌套、带有尺度的</strong>。低维高频旋转对近邻的句子级语境极为敏感，中维感知段落与小节跨度，高维低频旋转则能在整章乃至全书的宏大尺度上保持连贯——用多尺度旋转来对齐嵌套的语言语境，本身就是一种极为科学的手段。</li>
+        <li><strong>为什么正好把「相对距离」织进了内积？</strong>因为 2D 旋转矩阵 $R_t$ 是正交阵（$R_t^\top R_s = R_{s-t}$），旋转后的 $R_t q_t$ 与 $R_s k_s$ 做点积时：$(R_t q_t)^\top (R_s k_s) = q_t^\top R_{s-t} k_s$——<strong>绝对位置 $t$ 和 $s$ 自动抵消，夹角与打分天然只依赖两个词的相对距离 $t - s$！</strong>无论「小猫喜欢吃鱼」出现在文章第 1 行还是第 500 行，句内两词的相对距离与语境关系丝毫不变。</li>
+      </ul>
+      <p style="font-size:13.5px;color:var(--text-3);margin-top:-6px;">
+        🕰️ <em>历史背景选读：早期 2017 Transformer / GPT-2 曾把绝对位置表 <code>P[t]</code> 直接加在 Embedding 上，现已被更契合相对语境的 RoPE 取代；想看两者对比可点开延伸笔记：</em><a class="paper-chip" href="pos-encoding.html">🕰️ 延伸阅读：绝对位置表 P[t] 为何被 RoPE 取代 →</a>
+      </p>
+
+      <div class="figure-box">
+        <svg viewBox="0 0 760 212" width="760" height="212" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+          <defs>
+            <marker id="arR1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/>
+            </marker>
+            <marker id="arR2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#ea580c"/>
+            </marker>
+          </defs>
+          <rect x="14" y="14" width="356" height="184" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+          <text x="192" y="36" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">RoPE 几何直觉：qₜ 转 tθ，kₛ 转 sθ</text>
+          <line x1="66" y1="150" x2="236" y2="150" stroke="#94a3b8" stroke-width="1.2"/>
+          <line x1="126" y1="184" x2="126" y2="56" stroke="#94a3b8" stroke-width="1.2"/>
+          <circle cx="126" cy="150" r="64" fill="none" stroke="#e2e8f0" stroke-dasharray="4 3"/>
+          <line x1="126" y1="150" x2="184" y2="120" stroke="#7c3aed" stroke-width="2.6" marker-end="url(#arR1)"/>
+          <text x="192" y="118" font-size="11.5" font-weight="700" fill="#7c3aed">s=1: R₁k₁（小猫）</text>
+          <line x1="126" y1="150" x2="154" y2="90" stroke="#ea580c" stroke-width="2.6" marker-end="url(#arR2)"/>
+          <text x="158" y="84" font-size="11.5" font-weight="700" fill="#ea580c">t=3: R₃q₃（吃）</text>
+          <path d="M 160 132 A 38 38 0 0 0 142 115" fill="none" stroke="#2563eb" stroke-width="2.2"/>
+          <text x="172" y="144" font-size="11.5" font-weight="800" fill="#2563eb">夹角只看 (t−s)θ</text>
+          <text x="192" y="188" text-anchor="middle" font-size="10.5" fill="#64748b">整体平移句位（如 t=103, s=101），两者夹角完全不变！</text>
+
+          <rect x="390" y="14" width="356" height="184" rx="12" fill="#f8fafc" stroke="#cbd5e1"/>
+          <text x="568" y="36" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">在 Q/K 空间里，夹角天然度量相对距离</text>
+          <rect x="410" y="52" width="316" height="58" rx="9" fill="#fff" stroke="#ddd6fe"/>
+          <text x="568" y="74" text-anchor="middle" font-size="12" font-family="monospace" font-weight="700" fill="#5b21b6">(Rₜ qₜ)ᵀ (Rₛ kₛ) = qₜᵀ (Rₜᵀ Rₛ) kₛ</text>
+          <text x="568" y="96" text-anchor="middle" font-size="12.5" font-family="monospace" font-weight="800" fill="#2563eb">= qₜᵀ R_{s−t} kₛ</text>
+          <text x="414" y="132" font-size="11.5" fill="#334155">• <tspan font-weight="700" fill="#0f172a">零额外可学习参数</tspan>：角速度 θₖ 固定，不占参数量</text>
+          <text x="414" y="154" font-size="11.5" fill="#334155">• <tspan font-weight="700" fill="#0f172a">语境自然融入关系</tspan>：远近直接通过旋转夹角影响打分</text>
+          <text x="414" y="176" font-size="11.5" fill="#334155">• <tspan font-weight="700" fill="#0f172a">天然平移不变</tspan>：相对距离主导语义，更易外推长文本</text>
+        </svg>
+        <div class="figure-cap">图 2：在 Q/K 空间中对位置 t、s 施加 2D 旋转；正交性使绝对位置在点积时自动消去，让夹角精准刻画两个词的相对距离 t−s。</div>
+      </div>
+
+      <h3>3.3 关系算清了还不够：完成「配对」之后，如何真正「获取信息」？</h3>
+      <p>
+        走到这一步，再冷静停下来想一秒：<strong>光算出每对词的关系分数就够了吗？远远不够！</strong>关系分数的高低只能提供一个<strong>指标</strong>，本身并不能给当前词带来任何新的语义信息——<strong>此刻我们只完成了「配对」，还没有完成「信息的获取」</strong>。例如位置 3 的「吃」虽然已经配对成功、知道自己和位置 1 的「小猫」关系最紧密，但「小猫」身上的信息还没有真正传到「吃」这里来！
+      </p>
+      <p>
+        那么配对之后，应该把什么信息搬过来——直接搬词本身的静态向量 $x_s$ 行不行？仔细一想就能明白：<strong>「词本身的含义（$x_s$）」与「两两关系 → 关系带来的含义（$v_s$）」本来就是两个东西！</strong>比如同样一个「吃」，在<strong>「猫–吃」</strong>和<strong>「狗–吃」</strong>这两对不同的两两关系下带来的含义是有区别的——「猫」在「猫–吃」关系里递给「吃」的，不该是「猫」词典里的全部百科属性（四条腿、毛茸茸、会喵喵叫），而是<strong>在这条关系下真正对对方有意义的那个侧面</strong>（偏向吃鱼）；「狗」在「狗–吃」关系里递给「吃」的则是另一套关系含义（偏向啃骨头）。因此，我们给每个词配一套独立的线性投影 <strong>$v_s = V(x_s) = x_s W_V \in \mathbb{R}^8$</strong>（称为 <strong>Value 向量</strong>），专门把静态词义 $x_s$ 映射成“在两两关系里对外贡献的语义干货”！（注意：$v_s$ <strong>不做 RoPE 旋转</strong>，以保持传递的关系语义纯净。）
+      </p>
+      <div class="callout tip" style="margin:10px 0 14px;">
+        <strong>💡 代数本质：把偏序二元关系 $V(x_t, x_s)$ 剥离掉 $x_t$ 后的“半成品算子”</strong><br>
+        仔细对比会发现：$x_t$ 是单源、对称的，而直觉上“关系带来的含义”本该是<strong>偏序二元</strong>的 $V(x_t, x_s)$。可以类比广义二次型（双线性型）$x^\top A y$：线性算子最迷人的地方在于<strong>能剥离一侧的变量</strong>——它对 $x$ 求偏导 $\frac{\partial}{\partial x}(x^\top A y) = A y$ 与 $x$ 无关，留下只依赖 $y$ 的半成品算子 $A y$，只有等它“吃掉” $x$ 才产生完整意义。自注意力正是做了同样的变量分离：$V(x_t, x_s) \approx a(x_t, x_s)\, v_s$——$v_s = x_s W_V$ 剥离了 $x_t$，既让每个历史词只需算一次、避免 $O(L^2)$ 向量表（直接成就 <strong>$O(L)$ KV Cache</strong>），又顺势引出下一节的多头注意力：单头只是秩-1 近似，多头 $\sum_{h=1}^{H} a^{(h)}(x_t, x_s)\,(x_s W_V^{(h)} W_O^{(h)})$ 升级为<strong>秩-$H$ 分解</strong>！（至于“线性算子是否最优、偏导能否也随输入变化”，见文末 <a href="#sec6-deepdive-wv">追问 ② →</a>）
+      </div>
+      <p>
+        有了每个词通过 $W_V$ 准备好的 Value 向量，把前 4 个词（<code>0:&lt;BOS&gt;</code>、<code>1:小猫</code>、<code>2:喜欢</code>、<code>3:吃</code>）竖着叠成一张 4 行的信息表 $V = X W_V$（$V \in \mathbb{R}^{4 \times 8}$），怎么用最简洁的矩阵运算把配对成功的那个词的信息真正“搬”过来？来看一个 10 秒就能秒懂的线性代数小魔术——<strong>矩阵乘法就是天然的「按行查表」工具</strong>。现在位置 3 的「吃」想精准搬出<strong>第 1 行（「小猫」的向量 $\mathbf{v}_1$）</strong>，只需要在左边乘上一个只有下标 1 为 1、其余全为 0 的<strong>独热行向量（Hardmax 极端情况）</strong>：
+      </p>
+      <div class="math-block">$$\underbrace{\begin{pmatrix} 0 & \mathbf{1} & 0 & 0 \end{pmatrix}}_{\text{选第 1 行的开关 } (1\times 4)} \begin{pmatrix} \text{—}\; \mathbf{v}_0 \;\text{—} \\ \text{—}\; \mathbf{v}_1 \;\text{—} \\ \text{—}\; \mathbf{v}_2 \;\text{—} \\ \text{—}\; \mathbf{v}_3 \;\text{—} \end{pmatrix}_{4\times 8} = 0\cdot\mathbf{v}_0 + \mathbf{1\cdot\mathbf{v}_1} + 0\cdot\mathbf{v}_2 + 0\cdot\mathbf{v}_3 = \mathbf{v}_1$$</div>
+      <p>
+        把整句话全部词的“选行开关”叠成一个 $4 \times 4$ 的查表矩阵 $A$，整句一起乘上 $V$（$\text{Out} = A V$），<strong>$A$ 的第 $t$ 行长什么样，就决定了位置 $t$ 从信息表 $V$ 里搬回哪一行！</strong>但非 0 即 1 的 Hardmax 开关处处导数为 0、无法靠梯度下降训练；把它软化成每行和为 1 的 <strong>Softmax 概率分布</strong>后，$AV$ 就变成了<strong>可微的按行加权搬运</strong>：
+      </p>
+      <div class="math-block">$$\underbrace{\begin{pmatrix} \mathbf{1} & 0 & 0 & 0 \\ 0 & \mathbf{1} & 0 & 0 \\ 0 & \mathbf{1} & 0 & 0 \\ 0 & \mathbf{1} & 0 & 0 \end{pmatrix}}_{A\; (4\times 4,\text{ 硬查表})} \begin{pmatrix} \mathbf{v}_0 \\ \mathbf{v}_1 \\ \mathbf{v}_2 \\ \mathbf{v}_3 \end{pmatrix}_{4\times 8} = \begin{pmatrix} \mathbf{v}_0 \\ \mathbf{v}_1 \\ \mathbf{v}_1 \\ \mathbf{v}_1 \end{pmatrix} \quad\xrightarrow{\text{软化成可微 Softmax}}\quad \underbrace{\begin{pmatrix} 1.00 & 0 & 0 & 0 \\ 0.15 & 0.85 & 0 & 0 \\ 0.10 & 0.70 & 0.20 & 0 \\ 0.05 & \mathbf{0.85} & 0.05 & 0.05 \end{pmatrix}}_{A\; (4\times 4,\text{ 每行之和}=1)} \begin{pmatrix} \mathbf{v}_0 \\ \mathbf{v}_1 \\ \mathbf{v}_2 \\ \mathbf{v}_3 \end{pmatrix} = \begin{pmatrix} \mathbf{v}_0 \\ 0.15\mathbf{v}_0 + 0.85\mathbf{v}_1 \\ \vdots \\ 0.05\mathbf{v}_0 + \mathbf{0.85\mathbf{v}_1} + \cdots \end{pmatrix}$$</div>
+      <p>
+        现在把 §3.1～3.2 算出来的关系分数和这张查表矩阵拼在一起，顺手补齐最后两块躲不开的拼图，整层自注意力就彻底闭环了：
+      </p>
+      <ol>
+        <li><strong>因果掩码（Causal Mask）+ Softmax 得到查表矩阵 $A$</strong>：我们的游戏是“看前文猜下一个词”，位置 $t$ 绝不能偷看排在自己后面的词（$s > t$）。把所有 $s > t$ 的配对分数强行填成 $-\infty$，再逐行过 $\operatorname{softmax}$，未来位置的权重就会严格变成 <strong>0</strong>（这就是上面查表矩阵呈现下三角形的原因），前文权重非负且和为 1。</li>
+        <li><strong>独立 $W_V$ 同时解耦了「怎么被搜到（$K$）」与「递出什么关系含义（$V$）」</strong>：「小猫」和「小狗」在回答「吃」的提问时，贴的检索标签 $k$ 可以非常接近（都表示“我是主语！”），好让「吃」稳定配对到主语；但经过 $v_s = x_s W_V$ 映射后，它们递给「吃」的关系含义 $v$ 截然不同，不会让“配对标签”和“传递内容”互相打架！</li>
+        <li><strong>按行查表搬运信息</strong>：位置 $t$ 拿回上下文向量 $c_t = \sum_{s=0}^{t} a_{t,s}\, v_s$——若对「小猫」的查表权重 $a_{3,1} = 0.95$，搬回来的 $c_3$ 里 95% 就是「小猫」递出的关系语义 $v_1$；这样「猫–吃」与「狗–吃」下同一个「吃」拿到的关系含义就自然分道扬镳！</li>
+      </ol>
+      <p style="font-size:13.5px;color:var(--text-3);margin-top:-6px;">
+        🔍 <em>疑问选读：德语变格/倒装等语言里后文常常决定前文角色，单向因果掩码会不会太强？简单说：模型靠<strong>后文位置回头“统一结算”</strong>来消歧，同时换取 100% 训练梯度利用和 KV Cache 增量复用；双向注意力（如 BERT）则专攻理解而非续写。</em><a class="paper-chip" href="causal-mask.html">🔍 延伸阅读：因果掩码 vs 双向注意力（BERT）与 KV Cache →</a>
+      </p>
+
+      <div class="math-block">$$\operatorname{Attention}(Q, K, V) = \operatorname{softmax}\!\left(\frac{Q K^\top}{\sqrt{d}} + M_{\text{causal}}\right) V, \qquad (M_{\text{causal}})_{t,s} = \begin{cases} 0 & s \le t \\ -\infty & s > t \end{cases}$$</div>
+
+      <div class="callout gpu">
+        <div class="callout-title">🔥 给 GPU 开发者的顿悟时刻：为什么训练时一个矩阵乘法就能并行算完一整句？</div>
+        <p>你可能直觉以为预测下一个词要写 <code>for t in range(L)</code> 串行循环。错！因为有这个下三角掩码 $M_{\text{causal}}$，我们在训练时可以把整句话 5 个词拼成矩阵 $Q, K, V \in \mathbb{R}^{5 \times 8}$（其中 $Q, K$ 已做 RoPE 旋转），<strong>一次 GEMM（General Matrix Multiplication，通用矩阵乘法）算出全部 $5 \times 5$ 配对打分矩阵</strong>，盖上三角掩码，一次 Softmax 得到查表矩阵 $A$，再一次 GEMM 算 $A V$！位置 0 这一行只看 <code>pos 0</code>，位置 3 这一行只看 <code>pos 0..3</code>，互不泄密却 100% 榨干 GPU Tensor Core！</p>
+      </div>
+

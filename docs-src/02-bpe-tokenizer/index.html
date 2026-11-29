@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Step 02：从零手造 Byte-Level BPE 分词器 · TinyLM</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-3: #64748b;
+      --accent: #059669;
+      --accent-2: #2563eb;
+      --opt: #6d28d9;
+      --warn: #d97706;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; font-family: var(--font); background: var(--bg); color: var(--text);
+      line-height: 1.78; -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: var(--mono); font-size: 0.87em;
+      background: #f1f5f9; padding: 1.5px 5px; border-radius: 5px; color: #0f172a;
+    }
+
+    /* Topbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1120px; margin: 0 auto; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14.5px; }
+    .brand-tag {
+      font-family: var(--mono); font-size: 11.5px; font-weight: 800;
+      padding: 3px 8px; border-radius: 6px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;
+    }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      font-size: 12.8px; font-weight: 650; padding: 5px 11px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--text-2);
+    }
+    .nav-btn:hover { border-color: var(--accent-2); color: var(--accent-2); text-decoration: none; }
+
+    /* Layout with sticky TOC */
+    .layout {
+      max-width: 1120px; margin: 26px auto 80px; padding: 0 20px;
+      display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 26px; align-items: start;
+    }
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc { display: none; }
+    }
+    .toc {
+      position: sticky; top: 68px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 16px 14px; font-size: 13px;
+    }
+    .toc-title { font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); margin-bottom: 10px; }
+    .toc ol { list-style: none; margin: 0; padding: 0; }
+    .toc li { margin-bottom: 7px; }
+    .toc a { color: var(--text-2); font-weight: 600; display: block; padding: 2px 6px; border-radius: 6px; }
+    .toc a:hover { background: var(--surface-2); color: var(--accent-2); text-decoration: none; }
+
+    article {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 36px 40px 46px; box-shadow: 0 4px 20px rgba(15,23,42,0.045);
+    }
+    @media (max-width: 680px) { article { padding: 22px 18px 32px; } }
+
+    .hero-pill {
+      display: inline-block; font-size: 12px; font-weight: 750; padding: 4px 11px;
+      border-radius: 999px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 14px; font-size: clamp(24px, 3.2vw, 33px); line-height: 1.26; letter-spacing: -0.02em; }
+    h2 {
+      margin: 34px 0 14px; font-size: 20px; padding-bottom: 7px;
+      border-bottom: 2px solid var(--surface-2); display: flex; align-items: center; gap: 10px;
+    }
+    .sec-no {
+      font-family: var(--mono); font-size: 12.5px; font-weight: 800;
+      padding: 2px 8px; border-radius: 7px; background: #0f172a; color: #fff;
+    }
+    h3 { margin: 22px 0 10px; font-size: 16.5px; color: var(--text); }
+    p { margin: 0 0 14px; color: var(--text-2); font-size: 15.2px; }
+    ul, ol { margin: 0 0 15px; padding-left: 22px; color: var(--text-2); font-size: 15px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); }
+
+    .math-block {
+      background: #f8fafc; border: 1px solid var(--border); border-left: 4px solid var(--opt);
+      border-radius: 10px; padding: 12px 16px; margin: 14px 0; text-align: center; overflow-x: auto;
+    }
+    .callout {
+      border-radius: 13px; padding: 15px 18px; margin: 16px 0; font-size: 14.4px;
+    }
+    .callout-title { font-weight: 800; margin-bottom: 7px; font-size: 14.8px; }
+    .callout.concrete { background: #f8fafc; border: 1px solid #cbd5e1; color: var(--text-2); }
+    .callout.concrete .callout-title { color: var(--text); }
+    .callout.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+    .callout.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .callout.ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; }
+
+    .table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.6px; min-width: 560px; }
+    th { background: var(--surface-2); padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 750; }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--text-2); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr.hl { background: #f0fdf4; }
+
+    .figure-box {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 14px 10px; margin: 18px 0; text-align: center; overflow-x: auto;
+    }
+    .figure-box svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+    .figure-cap { font-size: 12.8px; color: var(--text-3); margin-top: 8px; }
+
+    .paper-chip {
+      display: inline-block; font-size: 12.8px; font-weight: 650;
+      padding: 4px 11px; border-radius: 999px; margin: 3px 4px 3px 0;
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8;
+    }
+    .paper-chip:hover { background: #dbeafe; text-decoration: none; }
+
+    /* Interactive Labs */
+    .lab-box {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 16px;
+      padding: 18px 20px 22px; margin: 18px 0 22px;
+    }
+    .lab-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .lab-title { font-size: 15.5px; font-weight: 800; color: var(--text); }
+    .lab-badge {
+      font-size: 11.5px; font-weight: 750; padding: 3px 9px; border-radius: 999px;
+      background: #dbeafe; color: #1d4ed8;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; align-items: center; }
+    .btn {
+      font-family: var(--font); font-size: 12.8px; font-weight: 650;
+      padding: 6px 12px; border-radius: 8px; border: 1px solid #cbd5e1;
+      background: #fff; color: var(--text-2); cursor: pointer; transition: all .14s;
+    }
+    .btn:hover { border-color: var(--accent-2); color: var(--accent-2); }
+    .btn.active { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+    .btn.primary { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .btn.primary:hover { background: #1e293b; color: #fff; }
+    .btn.ok { background: #059669; border-color: #059669; color: #fff; }
+    .btn.ok:hover { background: #047857; color: #fff; }
+
+    input[type="text"], textarea {
+      width: 100%; font-family: var(--mono); font-size: 13.5px;
+      padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1;
+      background: #fff; color: var(--text); outline: none;
+    }
+    input[type="text"]:focus, textarea:focus { border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+
+    /* UTF-8 Inspector Cards */
+    .utf8-grid {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+    }
+    .utf8-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; min-width: 82px; text-align: center;
+    }
+    .utf8-card.b1 { border-top: 3px solid #2563eb; }
+    .utf8-card.b2 { border-top: 3px solid #0891b2; }
+    .utf8-card.b3 { border-top: 3px solid #059669; }
+    .utf8-card.b4 { border-top: 3px solid #d97706; }
+    .utf8-ch { font-size: 20px; font-weight: 800; line-height: 1.2; color: var(--text); }
+    .utf8-cp { font-family: var(--mono); font-size: 10.5px; color: var(--text-3); margin: 3px 0 6px; }
+    .utf8-bytes { display: flex; flex-direction: column; gap: 3px; }
+    .byte-pill {
+      font-family: var(--mono); font-size: 11px; font-weight: 700;
+      background: #f1f5f9; border-radius: 5px; padding: 2px 5px; color: var(--text-2);
+    }
+    .byte-pill small { color: var(--text-3); font-weight: 500; }
+
+    /* BPE Lab specifics */
+    .metrics-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 9px; margin: 12px 0;
+    }
+    .metric { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+    .metric-k { font-size: 11.5px; color: var(--text-3); font-weight: 650; }
+    .metric-v { font-size: 17px; font-weight: 800; font-family: var(--mono); color: var(--text); margin-top: 2px; }
+
+    .chips-box {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+      min-height: 54px;
+    }
+    .tok-chip {
+      display: inline-flex; align-items: baseline; gap: 4px;
+      font-family: var(--mono); font-size: 12.5px; font-weight: 700;
+      padding: 3px 7px; border-radius: 7px; border: 1px solid #cbd5e1;
+      cursor: pointer; transition: transform .1s, box-shadow .1s;
+    }
+    .tok-chip:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(15,23,42,0.1); }
+    .tok-chip.selected { box-shadow: 0 0 0 2.5px #0f172a; }
+    .tok-chip.partial { border-style: dashed; }
+    .tok-chip.special { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .tok-chip small { font-size: 10px; opacity: 0.72; font-weight: 600; }
+    .chunk-sep { color: #cbd5e1; font-weight: 800; font-size: 13px; padding: 0 1px; user-select: none; }
+
+    .inspector-box {
+      margin-top: 10px; padding: 10px 13px; border-radius: 10px;
+      background: #fff; border: 1px solid var(--border); font-size: 13.2px; color: var(--text-2);
+    }
+    .next-hint {
+      margin: 10px 0; padding: 9px 13px; border-radius: 10px;
+      background: #eff6ff; border: 1px solid #bfdbfe; font-size: 13.2px; color: #1e3a8a;
+    }
+    .merge-scroll { max-height: 240px; overflow-y: auto; }
+    .partial-tag {
+      display: inline-block; font-size: 11.5px; font-weight: 700;
+      padding: 1px 6px; border-radius: 5px; background: #fef3c7; color: #92400e;
+    }
+    .ok-pill {
+      display: inline-block; font-size: 12px; font-weight: 750;
+      padding: 2px 8px; border-radius: 999px; background: #dcfce7; color: #166534;
+    }
+    .err-pill {
+      display: inline-block; font-size: 12px; font-weight: 750;
+      padding: 2px 8px; border-radius: 999px; background: #fee2e2; color: #991b1b;
+    }
+    .toggle-lbl {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 650; color: var(--text-2);
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 5px 11px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-tag">STEP 02</span>
+        <span>从零手造 Byte-Level BPE 分词器</span>
+      </div>
+      <div class="nav-links">
+        <a class="nav-btn" href="../01-tiny-lm/index.html">← Step 01</a>
+        <a class="nav-btn" href="../03-end-to-end-lm/index.html">下一步：Step 03 端到端闭环 →</a>
+        <a class="nav-btn" href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/bpe_tokenizer.py" target="_blank" rel="noopener noreferrer">🐍 Python / PyTorch 代码 ↗</a>
+        <a class="nav-btn" href="../index.html">学习路线首页</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc">
+      <div class="toc-title">本章目录</div>
+      <ol>
+        <li><a href="#sec1">1. 为什么不能按词或按字节切？</a></li>
+        <li><a href="#sec2">2. 底层基石：UTF-8 字节透视</a></li>
+        <li><a href="#sec3">3. BPE 3 步训练与预分词</a></li>
+        <li><a href="#sec4">4. 编码 Rank 与流式解码乱码</a></li>
+        <li><a href="#sec5">5. 🧪 互动 Byte-Level BPE 实验室</a></li>
+        <li><a href="#sec6">6. 放大到千亿模型与论文地图</a></li>
+      </ol>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;gap:9px;">
+        <img src="../assets/gemini-hakimi-study.jpg" alt="哈基米学伴" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #c4b5fd;flex-shrink:0;" />
+        <div style="font-size:11.6px;line-height:1.45;color:#4c1d95;"><strong>哈基米放大镜</strong><br/>一起把汉字拆成 UTF-8 字节再贪心粘回来！</div>
+      </div>
+    </aside>
+
+    <article>
+      <div class="hero-pill">Step 02 · 补齐 Step 01 缺失的第一环 · 纯 JS/Python 手写</div>
+      <h1>补上缺失的第一环：从零手造 Byte-Level BPE 分词器</h1>
+      <div style="display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#faf5ff,#ecfdf5);border:1px solid #ddd6fe;border-radius:14px;padding:11px 15px;margin:0 0 16px;">
+        <img src="../assets/gemini-hakimi-study.jpg" alt="Gemini 娘（哈基米学伴）" style="width:62px;height:62px;border-radius:50%;object-fit:cover;border:2px solid #c4b5fd;flex-shrink:0;" />
+        <div style="font-size:13.6px;line-height:1.6;color:#334155;">
+          <strong style="color:#5b21b6;">🔍 哈基米小贴士：</strong>
+          「为什么『小猫』在 UTF-8 里占 6 个字节，Emoji <code>🐟</code> 占 4 个字节？滑到下面的实验室点几下『单步合并』，就能亲眼看见 BPE 怎么像拼乐高一样压缩整段话啦！」
+        </div>
+      </div>
+      <p>
+        在 <strong>Step 01（TinyLM）</strong> 里，我们为了先把 Transformer 内部算清，故意“偷了一个懒”：手工写死了一张只有 12 个词的词表，把切好词的列表 <code>["&lt;BOS&gt;", "小猫", "喜欢", "吃", "鱼", "&lt;EOS&gt;"]</code> 直接喂给模型。
+      </p>
+      <p>
+        但真实世界的大语言模型（GPT-4、LLaMA 3、DeepSeek-V3）面对的是<strong>任意原始字符串</strong>——中英混排、代码缩进、生僻汉字、网络新词、错别字甚至 Emoji（<code>"小猫正在吃飞盘🐟"</code>）。这一章我们亲手补齐最前面这道“翻译闸门”：<strong>Byte-Level BPE（字节级字节对编码）分词器</strong>，并在浏览器里一步步亲眼看着原始字节合并成汉字和词汇！
+      </p>
+
+      <!-- Section 1 -->
+      <h2 id="sec1"><span class="sec-no">01</span>三难困境：为什么既不“按词切”，也不直接“按字节切”？</h2>
+      <p>
+        分词器（Tokenizer）的唯一任务是<strong>把一段人类文本无损映射成一串整数 ID</strong>（再送进 Step 01 的 Embedding 查表）。看起来简单，但如果随便选切分粒度，立刻会撞上两堵墙：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>切分方案</th>
+              <th>词表大小 $V$</th>
+              <th>遇到新词 / Emoji / 拼写错误</th>
+              <th>序列长度 $L$ 与算力代价</th>
+              <th>核心短板</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>① 按词切（Word-level）</strong><br/><span style="font-size:11.5px;color:var(--text-3);">Step 01 手工词表</span></td>
+              <td>极大（数十万~百万）</td>
+              <td>❌ 直接变成 <code>&lt;UNK&gt;</code>（信息丢失，OOV 灾难）</td>
+              <td>最短</td>
+              <td>中文无天然空格；<code>cat</code> / <code>cats</code> / <code>cat.</code> 割裂成毫无关系的 ID；<code>LM Head</code> 参数爆炸</td>
+            </tr>
+            <tr>
+              <td><strong>② 按字节切（Byte-level）</strong><br/><span style="font-size:11.5px;color:var(--text-3);">直接用 UTF-8 0~255</span></td>
+              <td>极小（固定 <strong>256</strong>）</td>
+              <td>✅ <strong>0 OOV</strong>，全世界任何字符/Emoji 全兼容</td>
+              <td>❌ 极长（1 个汉字 = 3 字节，序列暴涨 3~6 倍）</td>
+              <td>自注意力算力是 $O(L^2)$、KV Cache 随 $L$ 线性膨胀——推理慢到不可接受</td>
+            </tr>
+            <tr class="hl">
+              <td><strong>③ 子词：Byte-Level BPE</strong><br/><span style="font-size:11.5px;color:var(--text-3);">GPT-2/4 · LLaMA 3 · DeepSeek</span></td>
+              <td>适中（<strong>50k ~ 128k</strong>）</td>
+              <td>✅ <strong>0 OOV</strong>（底盘仍是 256 字节，生僻词自动回退拆成子词/字节）</td>
+              <td>✅ 紧凑（高频词/汉字压成 1 个 token）</td>
+              <td>在词表大小 $V$ 与序列长度 $L$ 之间取得最佳工程甜点！</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout info">
+        <strong>💡 一句话抓住 BPE 的核心哲学：</strong><br/>
+        <strong>高频整块记（省长度），低频拆零件（省词表 + 永不 <code>&lt;UNK&gt;</code>）。</strong>就像你背英文单词时，常见词 <code>apple</code> 整体一眼认识，遇到陌生词 <code>unbelievably</code> 也能自动拆成 <code>un + believ + ably</code> 来读，最极端情况还能退化成逐个字节拼出来！
+      </div>
+
+      <!-- Section 2 -->
+      <h2 id="sec2"><span class="sec-no">02</span>底层基石：文字如何先变成一串 0~255 的 UTF-8 字节？</h2>
+      <p>
+        早期的字符级 BPE（如 2015 年 Sennrich 论文）以 Unicode 字符为起点——但 Unicode 有超过 15 万个字符，光把所有生僻汉字、小语种和 Emoji 放进初始词表就已经爆了。
+      </p>
+      <p>
+        从 2019 年 GPT-2 开始，现代大模型统一改用 <strong>UTF-8 字节（Byte）</strong> 作为最小原子：不管输入是英文、中文、阿拉伯文、Python 代码还是 <code>🐟</code>，先全部编码成 <strong>UTF-8 字节流</strong>——每个字节必定是一个 <strong>$0 \sim 255$ 的整数</strong>！初始词表永远只有这 256 个原子，彻底终结 <code>&lt;UNK&gt;</code>。
+      </p>
+
+      <!-- Interactive Lab 1 -->
+      <div class="lab-box">
+        <div class="lab-header">
+          <div class="lab-title">🧪 交互感知 1：UTF-8 字节透视器（看看汉字、英文与 Emoji 底层长什么样）</div>
+          <span class="lab-badge">实时拆解</span>
+        </div>
+        <div class="btn-row" id="utf8PresetRow"></div>
+        <input type="text" id="utf8Input" value="小猫喜欢吃鱼" placeholder="输入任意中英文、代码、数字或 Emoji..." />
+        <div style="font-size:13px;color:var(--text-2);margin-top:8px;" id="utf8Summary"></div>
+        <div class="utf8-grid" id="utf8Cards"></div>
+      </div>
+
+      <div class="callout warn">
+        <strong>⚠️ 顺手解开一个常见疑问：为什么早期英文为主的模型，说中文特别费 Token？</strong><br/>
+        看上面的透视器就懂了：一个英文字母只占 <strong>1 个字节</strong>，而一个常用汉字占 <strong>3 个 UTF-8 字节</strong>（如 <code>小 = [0xe5, 0xb0, 0x8f]</code>）！如果分词器主要在英文语料上训练，中文高频字节对没机会被合并，每个汉字就会被拆成 <strong>2~3 个碎片字节 token</strong>；相反，像 DeepSeek-V3 / Qwen 在海量中文语料上训出 128k 词表，常用汉字甚至双字词（如「喜欢」「小猫」）都会被合并成 <strong>1 个 token</strong>，中文推理速度和上下文容量瞬间翻 2~3 倍！
+      </div>
+
+      <!-- Section 3 -->
+      <h2 id="sec3"><span class="sec-no">03</span>BPE 核心算法：3 步贪心合并 + 预分词正则</h2>
+      <p>
+        <strong>BPE（Byte Pair Encoding，字节对编码）</strong> 原本是 Philip Gage 在 1994 年发明的一种极其朴素的<strong>无损数据压缩算法</strong>。把它搬到大模型分词里，整个训练过程只需要一个 <strong>3 步循环</strong>：
+      </p>
+      <ol>
+        <li><strong>统计（Count）</strong>：扫描语料里所有文本块，统计每一对相邻整数 $(a, b)$ 出现的频次；</li>
+        <li><strong>合并（Merge）</strong>：找出出现次数最多的那一对 $(a^*, b^*)$，分配一个全新的 Token ID（从 <code>256</code> 起递增：<code>256, 257, 258, ...</code>），把语料中所有相邻的 $(a^*, b^*)$ 替换成新 ID，并把规则 $(a^*, b^*) \to \text{new\_id}$ 按顺序记入 <strong>Merge Table（合并规则表）</strong>；</li>
+        <li><strong>重复（Repeat）</strong>：不断重复 1~2 步，直到词表大小达到预算 $V = 256 + N_{\text{merges}} + N_{\text{special}}$！</li>
+      </ol>
+
+      <!-- Figure 1: Pipeline SVG -->
+      <div class="figure-box">
+        <svg viewBox="0 0 820 170" width="820" height="170" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, sans-serif">
+          <defs>
+            <marker id="arBpe" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+            </marker>
+          </defs>
+          <!-- Box 1 -->
+          <rect x="8" y="24" width="136" height="110" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6"/>
+          <text x="76" y="46" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">① 原始文本</text>
+          <text x="76" y="76" text-anchor="middle" font-size="12" font-family="monospace" fill="#334155">"小猫 2026!"</text>
+          <rect x="18" y="96" width="116" height="24" rx="6" fill="#e2e8f0"/>
+          <text x="76" y="112" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">任意 Unicode 字符串</text>
+
+          <line x1="144" y1="79" x2="174" y2="79" stroke="#475569" stroke-width="1.8" marker-end="url(#arBpe)"/>
+
+          <!-- Box 2 -->
+          <rect x="178" y="24" width="144" height="110" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6"/>
+          <text x="250" y="46" text-anchor="middle" font-size="11.5" font-weight="800" fill="#92400e">② 预分词正则</text>
+          <text x="250" y="72" text-anchor="middle" font-size="10.8" font-family="monospace" fill="#78350f">["小猫", " ",</text>
+          <text x="250" y="88" text-anchor="middle" font-size="10.8" font-family="monospace" fill="#78350f">"2","0","2","6","!"]</text>
+          <rect x="188" y="102" width="124" height="20" rx="5" fill="#fef3c7"/>
+          <text x="250" y="116" text-anchor="middle" font-size="9.6" font-weight="700" fill="#92400e">隔离标点与数字边界</text>
+
+          <line x1="322" y1="79" x2="352" y2="79" stroke="#475569" stroke-width="1.8" marker-end="url(#arBpe)"/>
+
+          <!-- Box 3 -->
+          <rect x="356" y="24" width="136" height="110" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+          <text x="424" y="46" text-anchor="middle" font-size="11.5" font-weight="800" fill="#065f46">③ UTF-8 字节流</text>
+          <text x="424" y="73" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#065f46">[229,176,143,</text>
+          <text x="424" y="89" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#065f46"> 231,140,171]...</text>
+          <rect x="366" y="102" width="116" height="20" rx="5" fill="#d1fae5"/>
+          <text x="424" y="116" text-anchor="middle" font-size="9.6" font-weight="700" fill="#047857">基础原子 0~255 · 0 OOV</text>
+
+          <line x1="492" y1="79" x2="522" y2="79" stroke="#475569" stroke-width="1.8" marker-end="url(#arBpe)"/>
+
+          <!-- Box 4 -->
+          <rect x="526" y="24" width="144" height="110" rx="10" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.6"/>
+          <text x="598" y="46" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5b21b6">④ BPE 按序合并</text>
+          <text x="598" y="73" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#5b21b6">(229,176)→256</text>
+          <text x="598" y="89" text-anchor="middle" font-size="10.5" font-family="monospace" fill="#5b21b6">... → 260("小猫")</text>
+          <rect x="536" y="102" width="124" height="20" rx="5" fill="#ede9fe"/>
+          <text x="598" y="116" text-anchor="middle" font-size="9.6" font-weight="700" fill="#6d28d9">严格按 Merge Rank 执行</text>
+
+          <line x1="670" y1="79" x2="700" y2="79" stroke="#475569" stroke-width="1.8" marker-end="url(#arBpe)"/>
+
+          <!-- Box 5 -->
+          <rect x="704" y="24" width="108" height="110" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.7"/>
+          <text x="758" y="46" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1e3a8a">⑤ Token IDs</text>
+          <text x="758" y="79" text-anchor="middle" font-size="11.5" font-weight="800" font-family="monospace" fill="#1d4ed8">[260,32,50...]</text>
+          <rect x="712" y="102" width="92" height="20" rx="5" fill="#dbeafe"/>
+          <text x="758" y="116" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1d4ed8">送入 Step 01!</text>
+
+          <text x="410" y="156" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">图 1：Byte-Level BPE 端到端流水线。特殊标记（&lt;BOS&gt;/&lt;EOS&gt;）在进入 ② 之前直接切出并映射到专属高位 ID。</text>
+        </svg>
+      </div>
+
+      <h3>两个绝不能漏掉的工程细节</h3>
+      <ul>
+        <li><strong>为什么必须先做「预分词正则（Pre-tokenization）」？</strong>如果直接把一整篇文章丢进 BPE，高频组合 <code>dog.</code>、<code>dog!</code>、<code>dog?</code> 会被各自合并成 3 个互相独立的脏 token，白白浪费宝贵词表名额！先用正则把<strong>英文词、中文块、标点、数字</strong>先切分成独立小块，规定<strong>合并绝不跨越块边界</strong>，词表才会干干净净。尤其对<strong>数字</strong>，现代模型（如 DeepSeek、Llama 3）特意把数字按单数字（1 位一格）或固定 1~3 位切分，避免把 <code>2026</code> 和 <code>202</code> 切成毫无规律的碎片导致算术变差。</li>
+        <li><strong>特殊标记（Special Tokens）绝不参与普通 BPE 合并：</strong>像 <code>&lt;BOS&gt;</code>、<code>&lt;EOS&gt;</code>、<code>&lt;|im_start|&gt;</code>、<code>&lt;think&gt;</code> 这类结构控制符，是在 BPE 词表末尾单独登记的高位 ID。编码前先用显式字符串匹配单独拎出来，防止模型把 <code>&lt;EOS&gt;</code> 拆成 <code>"&lt;" + "EO" + "S&gt;"</code>，也防止用户输入恶意文本注入控制符。</li>
+      </ul>
+
+
+      <h3>🧮 BPE 的数学直觉：这是一个什么优化问题？（每个字母都讲清！）</h3>
+      <p>
+        很多人第一眼以为 BPE 是在“挑语料里频率最高的整词”。<strong>其实不完全是！</strong>用数学语言严格来写，BPE 求解的是一个<strong>「给定词表预算，尽量把语料压缩得更短」的离散组合优化问题（最小描述长度 MDL）</strong>：
+      </p>
+      <div class="math-block">$$\min_{\mathcal{M}} \; J(\mathcal{M}) = \sum_{s \in \mathcal{D}} \big|\operatorname{Encode}_{\mathcal{M}}(s)\big|, \qquad \text{s.t. } |\mathcal{V}| = 256 + K + N_{\text{special}} \le V$$</div>
+
+      <div class="callout concrete">
+        <div class="callout-title">📖 逐个拆解上面公式里的每一个字母（全部配具体例子！）</div>
+        <ul style="margin:6px 0 0;padding-left:20px;font-size:14px;">
+          <li><strong><code>256</code>（基础字节数）</strong>：UTF-8 所有单字节（<code>0x00 ~ 0xFF</code>，ID 为 <code>0 ~ 255</code>），训练前强行预装，保证任何字符 0 OOV 无损兜底；</li>
+          <li><strong>$V$（目标词表总大小，Vocabulary Size）</strong>：你给词表设的总容量预算。比如 <code>hf_tokenizer_demo.py</code> 里设 <code>V = 320</code>，真实 DeepSeek-V3 / Llama 3 设 <code>V = 128,000</code>；</li>
+          <li><strong>$N_{\text{special}}$（特殊标记个数）</strong>：预留给控制符的名额，比如 <code>&lt;PAD&gt;</code>、<code>&lt;BOS&gt;</code>、<code>&lt;EOS&gt;</code> 共 <code>3</code> 个；</li>
+          <li><strong>$K = V - 256 - N_{\text{special}}$（允许执行的合并总步数 / 新增子词数）</strong>：扣除 256 个基础字节和特殊标记后，BPE 还能新造多少个合并词。例如 <code>V = 320, N_special = 3</code> 时，最多合并 <strong><code>K = 61</code> 步</strong>（正好与 <code>hf_tokenizer_demo.py</code> 实测的 <code>合并规则数 = 61</code> 一致！）；</li>
+          <li><strong>$\mathcal{M}$（有序合并规则表 —— 这就是「优化变量 / 决策变量」！）</strong>：由按先后顺序排好的 $K$ 条合并规则组成：$\mathcal{M} = \big((a_1,b_1)\to c_1,\; \dots,\; (a_K,b_K)\to c_K\big)$，其中第 $k$ 条规则把相邻的一对旧 ID $(a_k, b_k)$ 合并成一个全新 ID $c_k$（如把 <code>(229, 176)</code> 合成 <code>256</code>）。一旦选定了 $\mathcal{M}$，最终词表 $\mathcal{V}$ 和编码器就完全确定了；</li>
+          <li><strong>$\mathcal{D}$ 与 $s \in \mathcal{D}$</strong>：$\mathcal{D}$ 是整份训练语料，$s$ 是里面的某一条具体文本（例如 <code>s = "小猫喜欢吃鱼。"</code>）；</li>
+          <li><strong>$\operatorname{Encode}_{\mathcal{M}}(s)$ 与 $\big|\operatorname{Encode}_{\mathcal{M}}(s)\big|$</strong>：用合并表 $\mathcal{M}$ 把文本 $s$ 编码成 Token ID 序列后，<strong>里面一共包含多少个 Token</strong>（例如把 21 个原始字节压缩成了 4 个 Token）；</li>
+          <li><strong>$J(\mathcal{M})$（总优化目标）</strong>：整份语料所有句子编码后的<strong>总 Token 长度之和</strong>。$J$ 越小，说明同样一句话用更少的 Token 就能说完（压缩率越高、Transformer 注意力与 KV Cache 越省！）。</li>
+        </ul>
+      </div>
+
+      <p>
+        <strong>那为什么 BPE 每步要挑“出现次数最多”的那一对相邻符号 $(a^*, b^*)$？</strong>因为若相邻对 $(a,b)$ 在当前语料里共出现 $f(a,b)$ 次，把它俩合成 1 个新 Token 后，每次出现都把“2 个 Token 变成 1 个 Token”，全语料总长度精确缩短 $f(a,b)$：
+      </p>
+      <div class="math-block">$$(a^*, b^*) = \arg\max_{(a, b)} f(a, b) \quad\Longleftrightarrow\quad \Delta J = -f(a, b)\;\text{（每花 1 个合并名额，让总长度 } J \text{ 降得最快！）}$$</div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>优化视角对比</th>
+              <th>Step 01：训练 TinyLM（连续优化）</th>
+              <th>Step 02：训练 BPE 分词器（离散优化）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>优化变量（调什么）</strong></td>
+              <td><strong>连续实数</strong>：740 个浮点权重 $\theta$</td>
+              <td><strong>离散组合</strong>：$K$ 条有序合并规则序列 $\mathcal{M}$</td>
+            </tr>
+            <tr>
+              <td><strong>优化目标（最小化什么）</strong></td>
+              <td>交叉熵预测损失 $\mathcal{L}_{\text{CE}}(\theta)$</td>
+              <td>全语料编码后总 Token 数 $J(\mathcal{M})$</td>
+            </tr>
+            <tr>
+              <td><strong>为什么不用梯度下降？</strong></td>
+              <td>光滑可导 → 反向传播 + Adam 求解</td>
+              <td><strong>不可导，且求全局最优被证明是 NP-hard</strong> → 用<strong>逐步贪心</strong>近似求解</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        看清这个优化目标后，就能瞬间明白为什么 BPE 和“直接找最高频整词”有 <strong>3 个本质差异</strong>：
+      </p>
+      <ul>
+        <li><strong>跨词共享词根，优先级高于高频整词：</strong>假设语料里 <code>"cats"</code> 出现 12 次，而 <code>"play"(10)</code>、<code>"playing"(8)</code>、<code>"played"(7)</code>、<code>"player"(5)</code> 各自单独看都不如 <code>"cats"</code> 多——但 <code>"play"</code> 在 4 个词里共出现 <strong>30 次</strong>！合并 <code>"play"</code> 能让总长度 $J$ 立刻减少 30，远胜 <code>"cats"</code>，因此 BPE 会自然挖出词根与词缀；</li>
+        <li><strong>逐步贪心 ≠ 全局最优：</strong>每步固定前 $k-1$ 步、只看当下最高频的相邻对，早期局部合并有时会拆散本可全局更省 Token 的长块（这正是 Google 提出 <strong>Unigram LM / SentencePiece</strong> 的动机——改为最大化全语料概率对数似然 $\sum_i \log P(x_i)$ 自顶向下裁剪词表）；</li>
+        <li><strong>只认压缩收益，不认“语言学词典”：</strong>代码里高频出现的 4 个连续空格 <code>"    "</code> 也会被毫不犹豫地合并成 1 个 Token；同时这种机制把极高频长串打包、把生僻词拆成高频零件，客观上<strong>压平了词频分布的长尾</strong>，让 Step 01 里 <code>Embedding</code> 矩阵的每一行都能收到更均衡的梯度更新！</li>
+      </ul>
+
+      <p style="font-size:13.8px;margin-top:-4px;">
+        📖 <strong>延伸阅读：</strong>想看清“合词规则如何显式参数化为一个 <code>K × 2</code> 离散整数矩阵与三角形可行域”，以及 Google <strong>Unigram LM</strong> 如何把它改造成连续概率参数优化？👉 <a href="bpe-optimization.html"><strong>点此进入延伸页：把 BPE 写成严格的数学优化问题 →</strong></a>
+      </p>
+
+      <div class="callout warn">
+        <strong>❓ 延伸思考：分词规则完全源于语料——如果训练语料没覆盖所有字符表，会发生什么？</strong>
+        <ul style="margin:6px 0 0;padding-left:20px;">
+          <li style="margin-bottom:4px;"><strong>传统字符级 BPE → 不可逆丢字（变 <code>&lt;UNK&gt;</code>）：</strong>词表只收录训练语料出现过的单字符，遇到生僻字或 Emoji 只能变成 <code>&lt;UNK&gt;</code>，信息永久丢失；</li>
+          <li style="margin-bottom:4px;"><strong>现代 Byte-Level BPE → 靠 256 基础字节兜底（0 OOV），但要付 3 个真实代价：</strong>无论语料有没有覆盖，训练前都会强行预装全部 256 个字节（对应 <code>hf_tokenizer_demo.py</code> 里的 <code>initial_alphabet=pre_tokenizers.ByteLevel.alphabet()</code>，绝不能漏传！）。虽然 100% 无损，但未覆盖的字符会：① <strong>退化为逐字节碎片</strong>（如 <code>"🐟"</code> 拆成 4 个字节 token，序列暴涨 3~4 倍）；② 产生跨语种<strong>「分词税（Tokenization Tax）」</strong>（英文语料训出的词表写中文多花 2~3 倍 Token 与显存）；③ 若后续模型预训练也很少见到某些冷门字节，它们在 <code>Embedding</code> 里的行向量会沦为欠训练的<strong>“幽灵 Token”</strong>。</li>
+        </ul>
+      </div>
+
+      <!-- Section 4 -->
+      <h2 id="sec4"><span class="sec-no">04</span>编码（Encode）与解码（Decode）：两个最容易踩的坑</h2>
+      <div class="callout concrete">
+        <div class="callout-title">🔎 坑 1：编码（Encode）新输入的句子时，千万别再数频次——必须严格按训练好的 Merge Rank 优先级合并！</div>
+        <p style="margin-bottom:8px;">
+          初学者手写 <code>encode(text)</code> 时，最容易犯的一个错误是：把训练时的“数相邻对频次、挑出现次数最多的合并”直接照搬到推理编码里。这里的<strong>「当前句子」</strong>指的就是你现在正在送进 <code>encode(text)</code> 的那一条用户输入文本。看一个 5 秒就能秒懂的反例：
+        </p>
+        <ul style="margin-bottom:8px;">
+          <li>假设大语料训练好的 <strong>Merge Table（按先后顺序编号）</strong>为：<code>rank 0: ('a','b') → 'ab'</code>（最先学到、优先级最高），<code>rank 1: ('b','c') → 'bc'</code>（次之）。</li>
+          <li>现在用户输入一条新句子 <code>"abcbc"</code>（初始序列 <code>['a', 'b', 'c', 'b', 'c']</code>）：</li>
+          <li>❌ <strong>如果按「当前句子 <code>"abcbc"</code> 里的频次」选</strong>：<code>('b','c')</code> 出现了 <strong>2 次</strong>，比 <code>('a','b')</code> 的 <strong>1 次</strong> 多，于是先合 <code>('b','c')</code>，得到 <code>['a', 'bc', 'bc']</code>。结果前缀 <code>"abc"</code> 仅仅因为后面多跟了两个字，就从训练时的 <code>['ab', 'c']</code> 突变成了 <code>['a', 'bc']</code>，喂进大模型会直接分布错位！</li>
+          <li>✅ <strong>正确做法（完全不看当前句子里的频次，只看 Merge Rank）</strong>：扫描当前序列里所有出现在 Merge Table 中的相邻对——<code>('a','b')</code> 是 <strong>rank 0</strong>，<code>('b','c')</code> 是 <strong>rank 1</strong>。不管 <code>('b','c')</code> 在这句话里出现几次，<strong>永远先合并 rank 最小（最先学到）的那一对</strong>！所以第 1 步先合 <code>('a','b')</code> 得 <code>['ab', 'c', 'b', 'c']</code>，第 2 步再合 <code>('b','c')</code> 得 <code>['ab', 'c', 'bc']</code>，保证前缀 <code>"abc"</code> 始终稳定复现训练时的切分路径！</li>
+        </ul>
+      </div>
+      <div class="callout info">
+        <div class="callout-title">🎓 形式语言与自动机视角：BPE 本质上是「基于文法的压缩」与 CFG 自底向上规约！</div>
+        <p style="margin-bottom:8px;">
+          学过编译原理或《形式语言与自动机》的读者，看到上面按 Merge Rank 优先级不断把相邻符号归并的过程，一定会觉得非常眼熟——它本质上就是<strong>上下文无关文法（CFG，Context-Free Grammar）的自底向上规约（Bottom-Up Reduction）</strong>！在数据压缩理论中，BPE（最早由 Philip Gage 于 1994 年作为无损压缩算法提出）正属于<strong>基于文法的压缩（Grammar-Based Compression）</strong>家族：
+        </p>
+        <div class="table-wrap" style="margin:8px 0;">
+          <table>
+            <thead>
+              <tr><th>形式语言 / 编译原理概念</th><th>Byte-Level BPE 里的严格对应</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>终结符集合 $\Sigma$（Terminals）</strong></td><td>256 个原始 UTF-8 基础字节 <code>0..255</code></td></tr>
+              <tr><td><strong>非终结符集合 $N$（Non-terminals）</strong></td><td>合并造出的新子词 Token ID <code>256..255+K</code></td></tr>
+              <tr><td><strong>乔姆斯基范式二元产生式（CNF）</strong></td><td>第 $k$ 条合并规则对应产生式 $c_k \to a_k\,b_k$；编码即反向规约 $a_k\,b_k \Rightarrow c_k$（因 $a_k, b_k < c_k$ 严格无环，必在有限步停机！）</td></tr>
+              <tr><td><strong>优先级消歧表（Precedence Table）</strong></td><td><strong>Merge Rank</strong>！如同编译器用 <code>*</code> 优先于 <code>+</code> 消除归约冲突，BPE 用 <code>rank</code> 小的规则优先消除 <code>"abc"</code> 的重叠冲突，保证规约出唯一确定的语法树（Token 序列）</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-bottom:0;">
+          👉 想进一步看「为什么求全局最优 BPE 文法是 NP-hard（对应理论计算机里的最小文法问题）」以及对比 Unigram LM 的概率语法树？见 <a href="bpe-optimization.html"><strong>延伸阅读：把 BPE 写成显式数学优化问题 ↗</strong></a>。
+        </p>
+      </div>
+      <div class="callout concrete">
+        <div class="callout-title">🔎 坑 2：跨字 UTF-8 碎片与流式输出的 <code></code>（U+FFFD）</div>
+        <p style="margin-bottom:0;">
+          待会在下面实验室里训练 Step 01 的 4 句中文语料时，你会亲眼看到一个非常震撼的真实细节：因为 <code>猫</code>（<code>[0xe7, 0x8c, 0xab]</code>）和 <code>狗</code>（<code>[0xe7, 0x8b, 0x97]</code>）恰好共享同一个 UTF-8 首字节 <code>0xe7</code>，BPE 第 3 步竟然会把 <code>小 + 0xe7</code> 合并成一个<strong>跨汉字半截字节的 token</strong>！<br/>
+          这也直接解释了两个经典工程现象：① <code>decode(ids)</code> 绝不能把每个 token 单独解码成字符串再拼接，而必须<strong>先把所有 token 的原始字节串拼接成一个大 <code>bytearray</code>，最后统一做一次 UTF-8 解码</strong>；② 聊天网页做流式逐 token 输出时，如果模型刚吐出一个汉字的前 2 个字节，界面层必须缓冲等待第 3 个字节到达后再渲染，否则就会闪现乱码符号 <code></code>！
+        </p>
+      </div>
+
+      <!-- Section 5: Interactive Lab 2 -->
+      <h2 id="sec5"><span class="sec-no">05</span>🧪 交互式 Byte-Level BPE 实验室（亲手单步慢放合并！）</h2>
+      <p>
+        下面运行的是与 <a href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/bpe_tokenizer.py" target="_blank" rel="noopener noreferrer"><code>02-bpe-tokenizer/bpe_tokenizer.py</code> ↗</a> <strong>算法 100% 同步的纯前端 Byte-Level BPE 引擎</strong>。强烈建议你按这个顺序体验：
+      </p>
+      <ol>
+        <li>先停在默认的 <strong>Step 01 小猫小狗语料</strong>，连续点 <strong>「▶ 合并 1 步」</strong> 5 次——肉眼观察 <code>小</code> 的 3 个字节如何一步步拼成完整汉字，再吞进 <code>0xe7</code>，第 5 步直接合出完整的 <code>小猫</code>！</li>
+        <li>切到 <strong>「预分词对照 (dog. / dog!)」</strong>，分别在<strong>勾选 / 取消勾选「启用预分词正则」</strong>的情况下点击「🚀 全部合并」，对比标点粘连差异！</li>
+        <li>最后在底部测试框里输入训练集里<strong>从未出现过的句子</strong>（比如 <code>&lt;BOS&gt;小猫正在吃飞盘🐟&lt;EOS&gt;</code>），验证它如何混合使用已学词块与底层 UTF-8 字节实现 <strong>0 OOV、100% 无损往返</strong>！</li>
+      </ol>
+
+      <div class="lab-box">
+        <div class="lab-header">
+          <div class="lab-title">🧪 交互感知 2：手造 Byte-Level BPE 实时训练与编解码沙盒</div>
+          <span class="lab-badge">浏览器内真跑</span>
+        </div>
+
+        <div class="btn-row" id="bpePresetRow"></div>
+
+        <label style="display:block;font-size:12.5px;font-weight:750;color:var(--text-3);margin-bottom:4px;">训练语料（可直接自由编辑）：</label>
+        <textarea id="bpeCorpus" rows="3"></textarea>
+
+        <div class="btn-row" style="margin-top:10px;">
+          <button class="btn primary" id="btnStep1">▶ 合并 1 步</button>
+          <button class="btn" id="btnStep5">⏩ 合并 5 步</button>
+          <button class="btn ok" id="btnTrainAll">🚀 全部合并到底</button>
+          <button class="btn" id="btnResetBpe">↺ 重置为 256 字节</button>
+          <label class="toggle-lbl"><input type="checkbox" id="chkPretoken" checked /> 启用预分词正则 (Pre-tokenization)</label>
+        </div>
+
+        <div class="metrics-bar">
+          <div class="metric"><div class="metric-k">当前词表大小 V</div><div class="metric-v" id="mVocab">256</div></div>
+          <div class="metric"><div class="metric-k">已学习合并规则</div><div class="metric-v" id="mMerges">0</div></div>
+          <div class="metric"><div class="metric-k">语料 Token 数 / 原始字节</div><div class="metric-v" id="mTokens">—</div></div>
+          <div class="metric"><div class="metric-k">压缩率 (Bytes/Token)</div><div class="metric-v" id="mRatio">—</div></div>
+        </div>
+
+        <div class="next-hint" id="nextPairHint"></div>
+
+        <div style="font-size:12.5px;font-weight:750;color:var(--text-3);margin:10px 0 5px;">
+          当前语料的分词状态（灰色 = 原始单字节，彩色实框 = 合并出的合法子词，虚线框 = 跨字 UTF-8 碎片；点击任意胶囊看详情）：
+        </div>
+        <div class="chips-box" id="corpusChips"></div>
+        <div class="inspector-box" id="tokenInspector"></div>
+
+        <div style="font-size:12.5px;font-weight:750;color:var(--text-3);margin:14px 0 5px;">
+          Merge Table（合并规则记录，最新一步在最上方）：
+        </div>
+        <div class="table-wrap merge-scroll" style="margin:0;">
+          <table>
+            <thead>
+              <tr><th>步数</th><th>合并规则 (a, b) → new_id</th><th>频次</th><th>对应文本</th><th>底层 UTF-8 字节</th></tr>
+            </thead>
+            <tbody id="mergeTableBody"></tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:16px;padding-top:14px;border-top:1px dashed #cbd5e1;">
+          <label style="display:block;font-size:13px;font-weight:800;color:var(--text);margin-bottom:6px;">
+            🧭 用刚训好的 BPE 编解码【任意未见新句子】（支持 <code>&lt;BOS&gt;</code>、<code>&lt;EOS&gt;</code> 与任意 Emoji）：
+          </label>
+          <input type="text" id="bpeTestInput" value="<BOS>小猫正在吃飞盘🐟<EOS>" />
+          <div class="chips-box" id="testChips" style="margin-top:8px;"></div>
+          <div class="inspector-box" id="testDecodeBox" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <!-- Section 6 -->
+      <h2 id="sec6"><span class="sec-no">06</span>从微型 BPE 放大到真实大模型：4 个必知视角与论文地图</h2>
+      <ul>
+        <li><strong>为什么大模型经常数不清 <code>strawberry</code> 里有几个 <code>r</code>？</strong>因为 BPE 把它切成了整块子词（如 <code>["str", "aw", "berry"]</code>）。模型第一眼看到的只是 3 个孤立的整数 ID，根本没有逐字母“看见”这 10 个字符——它必须靠训练语料里记下的拼写关联去间接推理！</li>
+        <li><strong>前导空格的隐秘影响（<code>" cat"</code> vs <code>"cat"</code>）：</strong>在预分词正则 <code> ?[A-Za-z]+</code> 里，英文单词前面的空格会被吸附到词头一起合并成 <code>" cat"</code>（在 GPT-2 词表里常显示为 <code>Ġcat</code>）。这也是为什么在 Prompt 末尾多打一个多余的尾空格，有时会破坏下一词的常规分词边界，影响补全质量。</li>
+        <li><strong>词表大小 $V$ 与 Step 01 §06 <code>LM Head</code> 的直接拉锯：</strong>词表越大（例如从 GPT-2 的 50k 扩到 DeepSeek-V3 / LLaMA 3 的 128k），同一句话的 token 数 $L$ 越短，注意力与 KV Cache 越省；但 <code>Embedding</code> $(V \times d)$ 与输出头 <code>LM Head</code> $(d \times V)$ 会跟着线性暴涨——以 DeepSeek-V3（$V = 128{,}000,\; d = 7168$）为例，光进出两张词表矩阵就占掉约 <strong>18.3 亿参数</strong>！</li>
+        <li><strong>另一条子词路线（Unigram LM / SentencePiece）：</strong>除了自底向上“不断合并”的 BPE，Google 提出的 <strong>Unigram LM</strong>（集成于 SentencePiece）则反其道而行之——先建一个超大候选词表，再用概率语言模型自顶向下“不断裁剪”掉对似然损失最小的词块。当代主流开源大模型（GPT-4、LLaMA 3、Qwen、DeepSeek-V3）已普遍收敛到 <strong>Byte-Level BPE + 预分词正则</strong> 路线。</li>
+      </ul>
+
+      <div class="callout info">
+        <strong>🔥 PyTorch / GPU 工程视角：为什么 Tokenizer 跑在 CPU 上，而不是 GPU 上？</strong><br/>
+        BPE 涉及<strong>变长字符串正则匹配、串行贪心循环与哈希表查找</strong>，天然存在大量分支跳转，完全违背 GPU（SIMT/Tensor Core）最擅长的规整密集矩阵计算。因此真实大模型训练与推理流水线的分工非常清晰：
+        <ul style="margin:6px 0 0 0;padding-left:20px;">
+          <li style="margin-bottom:4px;"><strong>CPU 侧（Rust 多线程异步预处理）</strong>：工业界用 Rust 实现的 <code>tiktoken</code> / HuggingFace <code>tokenizers</code> 在 CPU DataLoader 后台把文本高速转成定长/打包好的 <code>torch.long</code>（<code>int64</code>）张量（形状 <code>(B, L)</code>）；</li>
+          <li style="margin-bottom:0;"><strong>PCIe 异步搬运 → GPU 显存</strong>：通过 <code>pin_memory=True</code> + <code>.to("cuda", non_blocking=True)</code> 与 GPU 计算流水线重叠搬运；一旦进入 GPU 显存，<code>nn.Embedding</code> 查表、RoPE、FlashAttention、FFN 和 <code>LM Head</code> 就全程停留在 GPU 显存里高速并行奔跑（见手写版 <a href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/bpe_tokenizer.py" target="_blank" rel="noopener noreferrer"><code>bpe_tokenizer.py</code> ↗</a> 与工业库实战版 <a href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/hf_tokenizer_demo.py" target="_blank" rel="noopener noreferrer"><code>hf_tokenizer_demo.py</code> ↗</a>）！</li>
+        </ul>
+      </div>
+
+      <h3>🧰 工业界成熟开源分词器库速查表（真实项目直接用！）</h3>
+      <p>
+        手写 <code>bpe_tokenizer.py</code> 是为了把算法原理摸透；真实项目里绝不会自己用纯 Python 写合并循环，而是直接调用下面这些 Rust / C++ 编写的成熟开源库（仓库已内建 <code>tokenizers</code> 依赖，可直接跑 <a href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/hf_tokenizer_demo.py" target="_blank" rel="noopener noreferrer"><code>02-bpe-tokenizer/hf_tokenizer_demo.py</code> ↗</a> 体验）：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>开源库</th>
+              <th>底层语言</th>
+              <th>支持算法</th>
+              <th>定位与代表模型</th>
+              <th>仓库链接</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="hl">
+              <td><strong>HuggingFace <code>tokenizers</code></strong></td>
+              <td>Rust + Python/Node</td>
+              <td>Byte-Level BPE / WordPiece / Unigram</td>
+              <td><strong>开源大模型通用标准</strong>：DeepSeek-V3/R1、Qwen、Llama 3 等 <code>transformers</code> 生态底座，支持高速训练与 <code>tokenizer.json</code> 导出</td>
+              <td><a href="https://github.com/huggingface/tokenizers" target="_blank" rel="noopener noreferrer">huggingface/tokenizers ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>OpenAI <code>tiktoken</code></strong></td>
+              <td>Rust + Python</td>
+              <td>Byte-Level BPE</td>
+              <td><strong>OpenAI 官方极速编解码器</strong>：内置 <code>cl100k_base</code> (GPT-4)、<code>o200k_base</code> (GPT-4o/o1/o3)，推理吞吐极高</td>
+              <td><a href="https://github.com/openai/tiktoken" target="_blank" rel="noopener noreferrer">openai/tiktoken ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>Google <code>sentencepiece</code></strong></td>
+              <td>C++ + Python</td>
+              <td>BPE / Unigram LM</td>
+              <td><strong>语言无关经典库</strong>：把空格编码为 <code>▁</code> 实现无损反分词，Gemma、T5、Llama 1/2 采用</td>
+              <td><a href="https://github.com/google/sentencepiece" target="_blank" rel="noopener noreferrer">google/sentencepiece ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>Karpathy <code>minbpe</code></strong></td>
+              <td>纯 Python</td>
+              <td>Byte-Level BPE</td>
+              <td><strong>最著名教学参考实现</strong>：Andrej Karpathy 编写的极简版，适合与本仓库 <code>bpe_tokenizer.py</code> 对照学习</td>
+              <td><a href="https://github.com/karpathy/minbpe" target="_blank" rel="noopener noreferrer">karpathy/minbpe ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong><code>subword-nmt</code></strong></td>
+              <td>Python</td>
+              <td>经典 BPE</td>
+              <td>Sennrich 等人 2016 年首次把 BPE 引入 NLP 的原始论文配套代码库</td>
+              <td><a href="https://github.com/rsennrich/subword-nmt" target="_blank" rel="noopener noreferrer">rsennrich/subword-nmt ↗</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout ok">
+        <div class="callout-title">⚖️ 小语料为何要靠 Regex 限制死 vs 万亿大语料放开整句（＋ 直接加载开源预训练 Tokenizer！）</div>
+        <ul style="margin:6px 0 0;padding-left:20px;">
+          <li style="margin-bottom:6px;">
+            <strong>教学小语料太少 → 只能靠 Regex 划死边界保底：</strong>在只有几句到几十句的微型语料里，统计样本太稀疏——如果不把汉字隔开，BPE 极易把 <code>"吃"</code> 与 <code>"鱼/骨"</code> 碰巧共享的 UTF-8 首字节 <code>0xE9</code> 跨字粘成半截脏 token，或把整半句话粘成死词条；因此在小语料训练时，用单字隔离正则（如 Step 03 默认的 <code>[\u4e00-\u9fff]</code>）能稳稳提高切分效率并杜绝乱码。
+          </li>
+          <li style="margin-bottom:6px;">
+            <strong>真实万亿大语料 → 并不需要按单字隔死，整句交给 BPE 统计最合理：</strong>GPT-4、Llama 3、Qwen 2.5、DeepSeek-V3 等大厂语料足够庞大，每个常用汉字内部 3 字节的共现频次远高于跨字偶发字节，因此它们的正则（如 <code>[^\r\n\p{L}\p{N}]?\p{L}+</code>）直接把连续中文放进同一个切块，让 BPE 自动学出 <code>['小狗', '喜欢吃', '骨头', '蝴蝶', '太阳']</code> 等自然多字词，压缩率远高于单字切分！
+          </li>
+          <li style="margin-bottom:0;">
+            <strong>实战直接复用大厂开源预训练 Tokenizer（一行代码即用）：</strong>真实项目通常不必从零训分词器，直接用 <code>Tokenizer.from_pretrained("Qwen/Qwen2.5-0.5B")</code> 即可下载海量语料训好的 <code>tokenizer.json</code>。本仓库 <strong>Step 03</strong> 已内置一键对比命令：<code>uv run python 03-end-to-end-lm/e2e_tinylm.py demo --pretrained-tokenizer Qwen/Qwen2.5-0.5B</code>，既能直观看到整词切分效果，也能亲眼对比 15 万大词表带来的词表矩阵参数膨胀（<a href="../03-end-to-end-lm/index.html">前往 Step 03 体验 →</a>）！
+          </li>
+        </ul>
+      </div>
+
+      <div class="callout ok">
+        <strong>🔗 端到端闭环打通！</strong><br/>
+        把本章手写的 <code>ByteLevelBPETokenizer.encode(text)</code>（或工业库 <code>hf_tokenizer_demo.py</code>）接到 <strong>Step 01（TinyLM）</strong> 的 <code>Embedding</code> 入口，再把模型预测出的 Token ID 交给 <code>decode(ids)</code>——你现在已经从头到尾亲手摸透了一台现代大语言模型从<strong>原始字符串 → 字节 → 子词 Token → 向量 → RoPE + 多头注意力 + FFN → 交叉熵训练 → 自回归解码还原文字</strong>的完整闭环！<br/>
+        <span style="display:inline-block;margin-top:8px;">
+          <a class="paper-chip" href="../01-tiny-lm/index.html">← 回看 Step 01：740 参数 TinyLM</a>
+          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/bpe_tokenizer.py" target="_blank" rel="noopener noreferrer">🐍 手写版：bpe_tokenizer.py ↗</a>
+          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/blob/main/02-bpe-tokenizer/hf_tokenizer_demo.py" target="_blank" rel="noopener noreferrer">🦀 工业库版：hf_tokenizer_demo.py ↗</a>
+          <a class="paper-chip" href="https://github.com/MuGdxy/TinyLM/tree/main/02-bpe-tokenizer" target="_blank" rel="noopener noreferrer">📘 Step 02 代码目录与导读 ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener noreferrer">📄 Sennrich BPE (arXiv:1508.07909) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/1804.10959" target="_blank" rel="noopener noreferrer">📄 Unigram LM (arXiv:1804.10959) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/1808.06226" target="_blank" rel="noopener noreferrer">📄 SentencePiece (arXiv:1808.06226) ↗</a>
+        </span>
+      </div>
+    </article>
+  </div>
+
+  <script>
+
+(() => {
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder('utf-8', { fatal: false });
+  const strictDecoder = new TextDecoder('utf-8', { fatal: true });
+
+  function escapeHtml(s) {
+    return s
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function hexByte(b) {
+    return '0x' + b.toString(16).padStart(2, '0');
+  }
+
+  function bytesToDisplay(byteArr) {
+    const u8 = new Uint8Array(byteArr);
+    try {
+      const s = strictDecoder.decode(u8);
+      return { text: s, validUtf8: true };
+    } catch (_) {
+      return { text: decoder.decode(u8), validUtf8: false };
+    }
+  }
+
+  function visibleWhitespace(s) {
+    return s.replace(/ /g, '␣').replace(/\n/g, '↵').replace(/\t/g, '⇥');
+  }
+
+  // =========================================================================
+  // LAB 1: UTF-8 Byte Inspector
+  // =========================================================================
+  const utf8Input = document.getElementById('utf8Input');
+  const utf8Cards = document.getElementById('utf8Cards');
+  const utf8Summary = document.getElementById('utf8Summary');
+
+  const UTF8_PRESETS = [
+    '小猫喜欢吃鱼',
+    'Hello, World!',
+    '🐱 喜欢 🐟',
+    'def f(x): return x + 2026',
+  ];
+
+  const utf8PresetRow = document.getElementById('utf8PresetRow');
+  UTF8_PRESETS.forEach((sample) => {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = sample;
+    b.addEventListener('click', () => {
+      utf8Input.value = sample;
+      renderUtf8();
+    });
+    utf8PresetRow.appendChild(b);
+  });
+
+  function renderUtf8() {
+    const text = utf8Input.value || '';
+    const chars = Array.from(text); // code-point aware (handles 4-byte emojis!)
+    const totalBytes = encoder.encode(text).length;
+    utf8Summary.innerHTML =
+      '共 <strong>' + chars.length + '</strong> 个 Unicode 字符 → <strong>' + totalBytes +
+      '</strong> 个 UTF-8 字节（每个值都在 <code>0 ~ 255</code> 之间，平均 ' +
+      (chars.length ? (totalBytes / chars.length).toFixed(2) : '0.00') + ' 字节/字符）';
+
+    utf8Cards.innerHTML = chars.map((ch) => {
+      const cp = ch.codePointAt(0);
+      const uHex = 'U+' + cp.toString(16).toUpperCase().padStart(4, '0');
+      const bytes = Array.from(encoder.encode(ch));
+      const cls = bytes.length === 1 ? 'b1' : (bytes.length === 3 ? 'b3' : (bytes.length === 4 ? 'b4' : 'b2'));
+      const bytePills = bytes.map((b) =>
+        '<span class="byte-pill">' + b + ' <small>' + hexByte(b) + '</small></span>'
+      ).join('');
+      return '<div class="utf8-card ' + cls + '">'
+        + '<div class="utf8-ch">' + escapeHtml(visibleWhitespace(ch)) + '</div>'
+        + '<div class="utf8-cp">' + uHex + ' · ' + bytes.length + 'B</div>'
+        + '<div class="utf8-bytes">' + bytePills + '</div>'
+        + '</div>';
+    }).join('');
+  }
+
+  utf8Input.addEventListener('input', renderUtf8);
+  renderUtf8();
+
+  // =========================================================================
+  // LAB 2: Live Byte-Level BPE Trainer & Encode/Decode Sandbox
+  // =========================================================================
+  const PRETOKEN_RE = / ?[A-Za-z]+|[\u4e00-\u9fff]+|[0-9]|\r?\n| ?[^\sA-Za-z0-9\u4e00-\u9fff]+|\s+/g;
+
+  const BPE_PRESETS = {
+    step01: {
+      name: 'Step 01 小猫小狗语料',
+      corpus: '小猫喜欢吃鱼\n小狗喜欢吃骨头\n小猫正在追蝴蝶\n小狗正在追飞盘',
+      test: '<BOS>小猫正在吃飞盘🐟<EOS>',
+      targetMerges: 25,
+    },
+    english: {
+      name: '教科书经典 (low/lower/newest)',
+      corpus: 'low low low low low lower lower newest newest newest newest newest newest widest widest widest',
+      test: 'lowest newer wider!',
+      targetMerges: 16,
+    },
+    punct: {
+      name: '预分词对照 (dog. / dog!)',
+      corpus: 'dog. dog. dog. dog! dog! dog! cat. cat. cat. cat? cat?',
+      test: 'dog? cat! dog.',
+      targetMerges: 12,
+    },
+    mixed: {
+      name: '中英代码混合',
+      corpus: 'def add(a, b): return a + b\ndef sub(a, b): return a - b\n# 小猫喜欢写代码 2026\n# 小狗喜欢写代码 2026',
+      test: 'def mul(x, y): return x * y # 小猫2026',
+      targetMerges: 24,
+    }
+  };
+
+  // State of our live BPE trainer
+  let state = {
+    usePretoken: true,
+    rawBytesCount: 0,
+    chunks: [],        // list of arrays of token IDs
+    merges: new Map(), // key "a,b" -> newId
+    mergeList: [],     // [{ step, a, b, newId, freq, bytes }]
+    vocab: new Map(),  // id -> number[] (raw bytes)
+    specials: { '<BOS>': null, '<EOS>': null },
+    selectedTokenId: null,
+  };
+
+  const corpusEl = document.getElementById('bpeCorpus');
+  const testEl = document.getElementById('bpeTestInput');
+  const chkPretoken = document.getElementById('chkPretoken');
+  const mVocab = document.getElementById('mVocab');
+  const mMerges = document.getElementById('mMerges');
+  const mTokens = document.getElementById('mTokens');
+  const mRatio = document.getElementById('mRatio');
+  const corpusChipsEl = document.getElementById('corpusChips');
+  const mergeBodyEl = document.getElementById('mergeTableBody');
+  const testChipsEl = document.getElementById('testChips');
+  const testDecodeEl = document.getElementById('testDecodeBox');
+  const inspectorEl = document.getElementById('tokenInspector');
+  const nextPairHintEl = document.getElementById('nextPairHint');
+
+  function splitChunks(text, usePretoken) {
+    if (!text) return [];
+    if (!usePretoken) return [text];
+    return text.match(PRETOKEN_RE) || [];
+  }
+
+  function resetBPE() {
+    state.usePretoken = chkPretoken.checked;
+    state.merges = new Map();
+    state.mergeList = [];
+    state.vocab = new Map();
+    for (let i = 0; i < 256; i++) state.vocab.set(i, [i]);
+    state.selectedTokenId = null;
+
+    const text = corpusEl.value || '';
+    const pieces = splitChunks(text, state.usePretoken);
+    state.chunks = pieces.map((p) => Array.from(encoder.encode(p)));
+    state.rawBytesCount = state.chunks.reduce((acc, c) => acc + c.length, 0);
+    renderBPE();
+  }
+
+  function countPairs(chunks) {
+    const counts = new Map();
+    for (let c = 0; c < chunks.length; c++) {
+      const ids = chunks[c];
+      for (let i = 0; i + 1 < ids.length; i++) {
+        const key = ids[i] + ',' + ids[i + 1];
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+    }
+    return counts;
+  }
+
+  function findBestPair(chunks) {
+    const counts = countPairs(chunks);
+    let bestKey = null, bestFreq = 0;
+    for (const [k, f] of counts.entries()) {
+      if (f > bestFreq) {
+        bestFreq = f;
+        bestKey = k;
+      }
+    }
+    if (!bestKey || bestFreq < 2) return null;
+    const parts = bestKey.split(',');
+    return { a: Number(parts[0]), b: Number(parts[1]), freq: bestFreq, key: bestKey };
+  }
+
+  function mergeInArray(ids, a, b, newId) {
+    const out = [];
+    for (let i = 0; i < ids.length; ) {
+      if (i + 1 < ids.length && ids[i] === a && ids[i + 1] === b) {
+        out.push(newId);
+        i += 2;
+      } else {
+        out.push(ids[i]);
+        i += 1;
+      }
+    }
+    return out;
+  }
+
+  function stepMerge(count) {
+    let did = 0;
+    for (let k = 0; k < count; k++) {
+      const best = findBestPair(state.chunks);
+      if (!best) break;
+      const newId = 256 + state.mergeList.length;
+      state.chunks = state.chunks.map((c) => mergeInArray(c, best.a, best.b, newId));
+      const newBytes = state.vocab.get(best.a).concat(state.vocab.get(best.b));
+      state.vocab.set(newId, newBytes);
+      state.merges.set(best.key, newId);
+      state.mergeList.push({
+        step: state.mergeList.length + 1,
+        a: best.a,
+        b: best.b,
+        newId: newId,
+        freq: best.freq,
+        bytes: newBytes,
+      });
+      state.selectedTokenId = newId;
+      did++;
+    }
+    renderBPE();
+    return did;
+  }
+
+  function encodeOrdinary(bytesArr) {
+    let ids = bytesArr.slice();
+    while (ids.length >= 2) {
+      let bestRank = Infinity;
+      let bestA = -1, bestB = -1;
+      for (let i = 0; i + 1 < ids.length; i++) {
+        const key = ids[i] + ',' + ids[i + 1];
+        const rank = state.merges.get(key);
+        if (rank !== undefined && rank < bestRank) {
+          bestRank = rank;
+          bestA = ids[i];
+          bestB = ids[i + 1];
+        }
+      }
+      if (bestRank === Infinity) break;
+      ids = mergeInArray(ids, bestA, bestB, bestRank);
+    }
+    return ids;
+  }
+
+  function encodeTextWithSpecials(text) {
+    const bosId = 256 + state.mergeList.length;
+    const eosId = bosId + 1;
+    const parts = text.split(/(<BOS>|<EOS>)/g).filter(Boolean);
+    const tokens = [];
+    for (const part of parts) {
+      if (part === '<BOS>') {
+        tokens.push({ id: bosId, special: '<BOS>' });
+      } else if (part === '<EOS>') {
+        tokens.push({ id: eosId, special: '<EOS>' });
+      } else {
+        const chunks = splitChunks(part, state.usePretoken);
+        for (const ch of chunks) {
+          const ids = encodeOrdinary(Array.from(encoder.encode(ch)));
+          for (const id of ids) tokens.push({ id: id, special: null });
+        }
+      }
+    }
+    return tokens;
+  }
+
+  function decodeTokens(tokens) {
+    let out = '';
+    let buf = [];
+    const flush = () => {
+      if (buf.length) {
+        out += decoder.decode(new Uint8Array(buf));
+        buf = [];
+      }
+    };
+    for (const t of tokens) {
+      if (t.special) {
+        flush();
+        out += t.special;
+      } else {
+        const b = state.vocab.get(t.id) || [];
+        for (let i = 0; i < b.length; i++) buf.push(b[i]);
+      }
+    }
+    flush();
+    return out;
+  }
+
+  const PALETTE = [
+    ['#eff6ff', '#bfdbfe', '#1d4ed8'],
+    ['#ecfdf5', '#a7f3d0', '#047857'],
+    ['#f5f3ff', '#ddd6fe', '#6d28d9'],
+    ['#fff7ed', '#fed7aa', '#c2410c'],
+    ['#fdf2f8', '#fbcfe8', '#be185d'],
+    ['#f0fdfa', '#99f6e4', '#0f766e'],
+  ];
+
+  function tokenChipHtml(id, special, idx) {
+    if (special) {
+      return '<span class="tok-chip special" data-tid="' + id + '">' +
+        escapeHtml(special) + ' <small>#' + id + '</small></span>';
+    }
+    const raw = state.vocab.get(id) || [id];
+    const disp = bytesToDisplay(raw);
+    const label = disp.validUtf8
+      ? visibleWhitespace(disp.text)
+      : raw.map(hexByte).join(' ');
+    const isMerged = id >= 256;
+    const pal = isMerged ? PALETTE[id % PALETTE.length] : ['#f1f5f9', '#cbd5e1', '#475569'];
+    const sel = state.selectedTokenId === id ? ' selected' : '';
+    const partialBadge = (!disp.validUtf8 && isMerged) ? ' partial' : '';
+    return '<span class="tok-chip' + sel + partialBadge + '" data-tid="' + id + '" '
+      + 'style="background:' + pal[0] + ';border-color:' + pal[1] + ';color:' + pal[2] + ';" '
+      + 'title="ID ' + id + ' | bytes: [' + raw.map(hexByte).join(' ') + ']">'
+      + escapeHtml(label) + ' <small>' + id + '</small></span>';
+  }
+
+  function renderInspector(id) {
+    if (id === null || id === undefined || !state.vocab.has(id)) {
+      inspectorEl.innerHTML = '👆 点击上方任意彩色 Token 胶囊，查看它的 <strong>Token ID、UTF-8 原始字节、以及合并谱系</strong>。';
+      return;
+    }
+    const raw = state.vocab.get(id);
+    const disp = bytesToDisplay(raw);
+    const rec = state.mergeList.find((m) => m.newId === id);
+    const lineage = rec
+      ? '由 <strong>ID ' + rec.a + '</strong> + <strong>ID ' + rec.b + '</strong> 在第 <strong>#' + rec.step + '</strong> 步合并生成（当时频次 = ' + rec.freq + '）'
+      : '基础原始 UTF-8 单字节（0 ~ 255 初始词表成员）';
+    const utf8Note = disp.validUtf8
+      ? '合法 UTF-8 文本：<code>' + escapeHtml(visibleWhitespace(disp.text)) + '</code>'
+      : '⚠️ <strong>跨字/半字 UTF-8 字节碎片</strong>（单独解码会显示 <code>' + escapeHtml(disp.text) + '</code>，需与相邻 token 拼回完整字节串再解码！）';
+    inspectorEl.innerHTML =
+      '🔍 <strong>选中 Token ID = ' + id + '</strong> ｜ ' + utf8Note
+      + '<br/>底层字节：<code>[' + raw.map(hexByte).join(' ') + ']</code>（共 ' + raw.length + ' 字节） ｜ 来源：' + lineage;
+  }
+
+  function renderBPE() {
+    const curTokens = state.chunks.reduce((acc, c) => acc + c.length, 0);
+    const ratio = curTokens > 0 ? (state.rawBytesCount / curTokens) : 0;
+    mVocab.textContent = String(256 + state.mergeList.length);
+    mMerges.textContent = String(state.mergeList.length);
+    mTokens.textContent = curTokens + ' / ' + state.rawBytesCount + 'B';
+    mRatio.textContent = ratio.toFixed(2) + ' B/tok';
+
+    // Preview next best pair
+    const nextBest = findBestPair(state.chunks);
+    if (nextBest) {
+      const bA = state.vocab.get(nextBest.a);
+      const bB = state.vocab.get(nextBest.b);
+      const dA = bytesToDisplay(bA);
+      const dB = bytesToDisplay(bB);
+      const dAB = bytesToDisplay(bA.concat(bB));
+      const lblA = dA.validUtf8 ? visibleWhitespace(dA.text) : bA.map(hexByte).join(' ');
+      const lblB = dB.validUtf8 ? visibleWhitespace(dB.text) : bB.map(hexByte).join(' ');
+      const lblAB = dAB.validUtf8 ? visibleWhitespace(dAB.text) : bA.concat(bB).map(hexByte).join(' ');
+      nextPairHintEl.innerHTML =
+        '⏭️ 下一步将合并最高频相邻对：<code>(' + nextBest.a + ', ' + nextBest.b + ')</code> '
+        + '[<code>' + escapeHtml(lblA) + '</code> + <code>' + escapeHtml(lblB) + '</code> → <strong>' + escapeHtml(lblAB) + '</strong>]'
+        + '（当前出现 <strong>' + nextBest.freq + '</strong> 次）';
+    } else {
+      nextPairHintEl.innerHTML = '✅ 语料中所有出现 ≥ 2 次的相邻对已全部合并完毕！';
+    }
+
+    // Corpus chips (grouped visually by pre-token chunks with subtle dividers)
+    const htmlParts = [];
+    state.chunks.forEach((chunk, ci) => {
+      if (ci > 0 && state.usePretoken) htmlParts.push('<span class="chunk-sep">|</span>');
+      chunk.forEach((id, ti) => htmlParts.push(tokenChipHtml(id, null, ti)));
+    });
+    corpusChipsEl.innerHTML = htmlParts.join('');
+
+    // Merge table (newest first so user sees latest step right away)
+    if (state.mergeList.length === 0) {
+      mergeBodyEl.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-3);">尚未执行合并：当前所有文本均处于 256 个原始 UTF-8 字节状态。点击「▶ 合并 1 步」观察演变！</td></tr>';
+    } else {
+      const rows = state.mergeList.slice().reverse().map((m) => {
+        const d = bytesToDisplay(m.bytes);
+        const textBadge = d.validUtf8
+          ? '<code>' + escapeHtml(visibleWhitespace(d.text)) + '</code>'
+          : '<span class="partial-tag">半字碎片 ' + escapeHtml(d.text) + '</span>';
+        return '<tr data-tid="' + m.newId + '" style="cursor:pointer;">'
+          + '<td>#' + m.step + '</td>'
+          + '<td>(' + m.a + ', ' + m.b + ') → <strong>' + m.newId + '</strong></td>'
+          + '<td>' + m.freq + '</td>'
+          + '<td>' + textBadge + '</td>'
+          + '<td><code>' + m.bytes.map(hexByte).join(' ') + '</code></td>'
+          + '</tr>';
+      });
+      mergeBodyEl.innerHTML = rows.join('');
+    }
+
+    renderInspector(state.selectedTokenId);
+
+    // Live unseen-text encode/decode
+    const testStr = testEl.value || '';
+    const encoded = encodeTextWithSpecials(testStr);
+    const decoded = decodeTokens(encoded);
+    const ok = decoded === testStr;
+    const rawTestBytes = encoder.encode(testStr).length;
+
+    testChipsEl.innerHTML = encoded.map((t, i) => tokenChipHtml(t.id, t.special, i)).join('');
+    testDecodeEl.innerHTML =
+      '<div><strong>编码结果：</strong>' + encoded.length + ' tokens（原始 UTF-8 为 ' + rawTestBytes + ' 字节） → IDs: <code>[' + encoded.map((t) => t.id).join(', ') + ']</code></div>'
+      + '<div style="margin-top:4px;"><strong>无损解码还原：</strong><code>' + escapeHtml(decoded) + '</code> '
+      + (ok ? '<span class="ok-pill">✓ 100% 无损往返 · 0 OOV</span>' : '<span class="err-pill">✗ 不一致</span>')
+      + '</div>';
+  }
+
+  // Preset buttons for Lab 2
+  const bpePresetRow = document.getElementById('bpePresetRow');
+  Object.keys(BPE_PRESETS).forEach((key, i) => {
+    const p = BPE_PRESETS[key];
+    const btn = document.createElement('button');
+    btn.className = 'btn' + (i === 0 ? ' active' : '');
+    btn.textContent = p.name;
+    btn.addEventListener('click', () => {
+      bpePresetRow.querySelectorAll('.btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      corpusEl.value = p.corpus;
+      testEl.value = p.test;
+      resetBPE();
+    });
+    bpePresetRow.appendChild(btn);
+  });
+
+  document.getElementById('btnStep1').addEventListener('click', () => stepMerge(1));
+  document.getElementById('btnStep5').addEventListener('click', () => stepMerge(5));
+  document.getElementById('btnTrainAll').addEventListener('click', () => stepMerge(40));
+  document.getElementById('btnResetBpe').addEventListener('click', resetBPE);
+  chkPretoken.addEventListener('change', resetBPE);
+  corpusEl.addEventListener('input', resetBPE);
+  testEl.addEventListener('input', renderBPE);
+
+  // Click token chip or merge row to inspect
+  document.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-tid]');
+    if (!chip) return;
+    const tid = Number(chip.dataset.tid);
+    if (!Number.isNaN(tid) && state.vocab.has(tid)) {
+      state.selectedTokenId = tid;
+      renderBPE();
+    }
+  });
+
+  // Init with Step 01 corpus & run 10 merges so the page opens with an immediately illuminating view
+  corpusEl.value = BPE_PRESETS.step01.corpus;
+  testEl.value = BPE_PRESETS.step01.test;
+  resetBPE();
+})();
+
+  </script>
+  <script defer src="../assets/sidebar-toggle.js"></script>
+</body>
+</html>

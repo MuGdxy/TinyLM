@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EXTRA 专题 #2：Scaling Law 实战（RTX 5090 中文故事智能涌现） · TinyLM</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-3: #64748b;
+      --accent: #059669;
+      --accent-2: #2563eb;
+      --opt: #6d28d9;
+      --warn: #d97706;
+      --err: #dc2626;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.78; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: var(--mono); font-size: 0.87em; background: #f1f5f9; padding: 1.5px 5px; border-radius: 5px; color: #0f172a; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1140px; margin: 0 auto; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14.5px; }
+    .brand-tag {
+      font-family: var(--mono); font-size: 11.5px; font-weight: 800;
+      padding: 3px 9px; border-radius: 6px; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe;
+    }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      font-size: 12.6px; font-weight: 650; padding: 5px 11px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--text-2);
+    }
+    .nav-btn:hover { border-color: var(--accent-2); color: var(--accent-2); text-decoration: none; }
+
+    .layout {
+      max-width: 1140px; margin: 26px auto 80px; padding: 0 20px;
+      display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 26px; align-items: start;
+    }
+    @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } .toc { display: none; } }
+    .toc {
+      position: sticky; top: 68px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 16px 14px; font-size: 13px;
+    }
+    .toc-title { font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); margin-bottom: 10px; }
+    .toc ol { list-style: none; margin: 0; padding: 0; }
+    .toc li { margin-bottom: 7px; }
+    .toc a { color: var(--text-2); font-weight: 600; display: block; padding: 2px 6px; border-radius: 6px; }
+    .toc a:hover { background: var(--surface-2); color: var(--accent-2); text-decoration: none; }
+
+    article {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 36px 40px 46px; box-shadow: 0 4px 20px rgba(15,23,42,0.045);
+    }
+    @media (max-width: 680px) { article { padding: 22px 18px 32px; } }
+
+    .hero-row {
+      display: grid; grid-template-columns: minmax(0, 1fr) 156px; gap: 22px; align-items: center;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 720px) { .hero-row { grid-template-columns: 1fr; } }
+    .mascot-card { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+    .mascot-card img {
+      width: 138px; height: 138px; object-fit: cover; border-radius: 18px;
+      border: 2px solid #ddd6fe; box-shadow: 0 8px 18px rgba(109,40,217,0.14);
+    }
+    .mascot-card span { font-size: 11.5px; font-weight: 700; color: #5b21b6; line-height: 1.4; }
+
+    .hero-pill {
+      display: inline-block; font-size: 12px; font-weight: 750; padding: 4px 11px;
+      border-radius: 999px; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 12px; font-size: clamp(23px, 3.1vw, 32px); line-height: 1.26; letter-spacing: -0.02em; }
+    h2 {
+      margin: 36px 0 14px; font-size: 20px; padding-bottom: 7px;
+      border-bottom: 2px solid var(--surface-2); display: flex; align-items: center; gap: 10px;
+    }
+    .sec-no {
+      font-family: var(--mono); font-size: 12.5px; font-weight: 800;
+      padding: 2px 8px; border-radius: 7px; background: #6d28d9; color: #fff;
+    }
+    h3 { margin: 22px 0 10px; font-size: 16.5px; color: var(--text); }
+    p { margin: 0 0 14px; color: var(--text-2); font-size: 15.2px; }
+    ul, ol { margin: 0 0 15px; padding-left: 22px; color: var(--text-2); font-size: 15px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); }
+
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0 22px;
+    }
+    @media (max-width: 780px) { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 13px; padding: 13px 14px;
+    }
+    .kpi .k-label { font-size: 11.8px; font-weight: 700; color: var(--text-3); margin-bottom: 4px; }
+    .kpi .k-val { font-size: 20px; font-weight: 850; color: var(--text); font-family: var(--mono); letter-spacing: -0.02em; }
+    .kpi .k-sub { font-size: 11.8px; color: var(--text-2); margin-top: 3px; }
+    .kpi.accent { background: #f5f3ff; border-color: #ddd6fe; }
+    .kpi.accent .k-val { color: #6d28d9; }
+
+    .math-block {
+      background: #f8fafc; border: 1px solid var(--border); border-left: 4px solid var(--opt);
+      border-radius: 10px; padding: 12px 16px; margin: 14px 0; text-align: center; overflow-x: auto;
+    }
+    .callout { border-radius: 13px; padding: 15px 18px; margin: 16px 0; font-size: 14.4px; }
+    .callout-title { font-weight: 800; margin-bottom: 7px; font-size: 14.8px; }
+    .callout.concrete { background: #f8fafc; border: 1px solid #cbd5e1; color: var(--text-2); }
+    .callout.concrete .callout-title { color: var(--text); }
+    .callout.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+    .callout.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .callout.ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; }
+
+    .table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.4px; min-width: 680px; }
+    th { background: var(--surface-2); padding: 9px 11px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 750; white-space: nowrap; }
+    td { padding: 9px 11px; border-bottom: 1px solid var(--border); color: var(--text-2); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr.hl { background: #f5f3ff; }
+    .sub-note { font-size: 11.6px; color: var(--text-3); margin-top: 2px; }
+    .tier-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+
+    /* Labs */
+    .lab-box {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 16px;
+      padding: 18px 20px 22px; margin: 18px 0 22px;
+    }
+    .lab-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .lab-title { font-size: 15.8px; font-weight: 800; color: var(--text); }
+    .lab-badge {
+      font-size: 11.5px; font-weight: 750; padding: 3px 9px; border-radius: 999px;
+      background: #ede9fe; color: #6d28d9;
+    }
+    .tab-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab-btn {
+      cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: var(--text-2);
+      font-size: 13px; font-weight: 700; padding: 7px 13px; border-radius: 10px; transition: all .15s;
+      font-family: var(--font);
+    }
+    .tab-btn:hover { border-color: #7c3aed; color: #6d28d9; }
+    .tab-btn.active { background: #6d28d9; color: #fff; border-color: #6d28d9; box-shadow: 0 4px 12px rgba(109,40,217,0.22); }
+
+    .chart-wrap {
+      background: #fff; border: 1px solid var(--border); border-radius: 13px;
+      padding: 14px 14px 10px; overflow-x: auto;
+    }
+    .chart-caption { font-size: 13px; color: var(--text-2); margin-top: 10px; line-height: 1.65; }
+    .legend-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: 12.4px; font-weight: 700; color: var(--text-2); }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-line { display: inline-block; width: 16px; height: 3px; border-radius: 2px; }
+
+    /* Story Comparator */
+    .story-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin-top: 14px;
+    }
+    @media (max-width: 780px) { .story-grid { grid-template-columns: 1fr; } }
+    .story-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 15px 16px;
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .story-card.featured {
+      grid-column: 1 / -1;
+      border: 2px solid #7c3aed;
+      background: linear-gradient(180deg, #faf5ff 0%, #ffffff 36%);
+    }
+    .story-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .story-tier { font-weight: 850; font-size: 14.5px; color: var(--text); display: flex; align-items: center; gap: 6px; }
+    .story-metrics { font-family: var(--mono); font-size: 11.8px; color: var(--text-3); background: #f1f5f9; padding: 2px 8px; border-radius: 6px; }
+    .story-tag {
+      display: inline-block; align-self: flex-start; font-size: 11.6px; font-weight: 750;
+      padding: 2px 9px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
+    }
+    .story-card.featured .story-tag { background: #ede9fe; color: #6d28d9; border-color: #c4b5fd; }
+    .story-text {
+      font-size: 14.2px; line-height: 1.82; color: #1e293b;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+      padding: 11px 13px; white-space: pre-wrap; word-break: break-word;
+    }
+    .story-prompt { font-weight: 800; color: #0f172a; background: #fef3c7; padding: 1px 3px; border-radius: 4px; }
+    .story-note { font-size: 12.6px; color: var(--text-3); line-height: 1.58; }
+
+    .term-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 14px 16px;
+      font-family: var(--mono); font-size: 12.6px; line-height: 1.68; overflow-x: auto;
+      margin: 12px 0; white-space: pre;
+    }
+    .term-box .cm { color: #94a3b8; }
+    .term-box .ok { color: #6ee7b7; }
+    .term-box .hi { color: #fde68a; }
+
+    .svg-box {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 14px 12px; margin: 16px 0 20px; overflow-x: auto;
+    }
+    .svg-caption { font-size: 12.8px; color: var(--text-3); text-align: center; margin-top: 8px; }
+
+    .diff-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0 22px;
+    }
+    @media (max-width: 820px) { .diff-grid { grid-template-columns: 1fr; } }
+    .diff-card {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 15px 16px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .diff-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .diff-tag {
+      font-family: var(--mono); font-size: 11.4px; font-weight: 800; padding: 2px 8px;
+      border-radius: 6px; background: #ede9fe; color: #6d28d9;
+    }
+    .diff-loc { font-family: var(--mono); font-size: 11.4px; color: var(--text-3); }
+    .diff-card h3 { margin: 2px 0 0; font-size: 15px; color: var(--text); }
+    .diff-card p { margin: 0; font-size: 13.5px; color: var(--text-2); line-height: 1.65; }
+    .diff-pre {
+      margin: 2px 0 0; background: #0f172a; color: #e2e8f0; border-radius: 9px;
+      padding: 10px 12px; font-family: var(--mono); font-size: 11.8px; line-height: 1.55;
+      overflow-x: auto; white-space: pre;
+    }
+    .diff-pre .add { color: #6ee7b7; }
+    .diff-pre .cm { color: #94a3b8; }
+    .diff-pre .hi { color: #fde68a; }
+
+    .token-strip { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
+    .tok-chip {
+      font-family: var(--mono); font-size: 12.5px; font-weight: 700;
+      padding: 3px 9px; border-radius: 7px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+    }
+
+    .sym-card {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 14px;
+      padding: 14px 16px; margin: 16px 0 22px;
+    }
+    .sym-title { font-size: 13.8px; font-weight: 800; color: var(--text); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .sym-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 600px) { .sym-grid { grid-template-columns: 1fr; } }
+    .sym-item {
+      background: #fff; border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px;
+      font-size: 12.5px; line-height: 1.5; color: var(--text-2);
+    }
+    .sym-item b {
+      display: inline-block; font-family: var(--mono); font-size: 12.6px; font-weight: 850;
+      color: #6d28d9; background: #f5f3ff; border: 1px solid #ddd6fe;
+      padding: 0 6px; border-radius: 5px; margin-right: 5px;
+    }
+    .sym-warn {
+      margin-top: 9px; font-size: 12.4px; color: #92400e; background: #fffbeb;
+      border: 1px solid #fde68a; border-radius: 8px; padding: 7px 10px; line-height: 1.55;
+    }
+
+    .paper-chip {
+      display: inline-block; font-size: 12.8px; font-weight: 650;
+      padding: 5px 12px; border-radius: 999px; margin: 4px 5px 4px 0;
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8;
+    }
+    .paper-chip:hover { background: #dbeafe; text-decoration: none; }
+
+    .footer-nav {
+      margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: 13.8px; font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-tag">EXTRA · 专题 #2</span>
+        <span>Scaling Law 实战：RTX 5090 中文故事智能涌现</span>
+      </div>
+      <nav class="nav-links">
+        <a class="nav-btn" href="../index.html">🏠 首页</a>
+        <a class="nav-btn" href="../03-end-to-end-lm/index.html">Step 03</a>
+        <a class="nav-btn" href="../04-roadmap/index.html">Step 04</a>
+        <a class="nav-btn" href="../extra-distillation/index.html">EXTRA #1 蒸馏</a>
+        <a class="nav-btn" href="https://github.com/MuGdxy/TinyLM/blob/main/extra-scaling-law/scaling_tinylm.py" target="_blank" rel="noopener noreferrer">🔥 PyTorch 源码</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc">
+      <div class="toc-title">本页目录</div>
+      <ol>
+        <li><a href="#s1">01 · 接续 Step 03：网络流程图 &amp; 4 处增量代码</a></li>
+        <li><a href="#s2">02 · 为什么要同步放大数据？Scaling Law</a></li>
+        <li><a href="#s3">03 · RTX 5090 实测账本 &amp; 交互曲线</a></li>
+        <li><a href="#s3-metrics" style="padding-left:14px;font-size:12.2px;color:var(--text-3);">↳ 指标翻译官：直通前沿大模型报告</a></li>
+        <li><a href="#s4">04 · 交互对比：同 Prompt 五档编故事</a></li>
+        <li><a href="#s5">05 · 为何会“一本正经胡说八道”？</a></li>
+        <li><a href="#s6">06 · 本地一键复现与自由续写</a></li>
+        <li><a href="#s7">07 · 经典论文与数据集原链</a></li>
+      </ol>
+    </aside>
+
+    <article>
+      <div class="hero-row">
+        <div>
+          <div class="hero-pill">EXTRA #2 · 紧接 Step 03 推荐阅读 · 本地 GPU 实跑驱动</div>
+          <h1>Scaling Law 实战：不改核心架构，纯靠规模让中文故事智能涌现</h1>
+          <p style="margin-bottom:0;">
+            学完 <strong>Step 01–03</strong> 并看懂 <code>e2e_tinylm.py</code> 后，很多同学会有同一个灵魂发问：<em>“我们写的单层 TinyLM 只会背 4 句‘小猫喜欢吃鱼’，离真正会写故事的语言模型还差什么神秘黑科技？”</em><br />
+            本页紧接 Step 03，<strong>一行不改核心 Transformer 数学原理</strong>，只带你定位代码里的 <strong>4 处规模化扩展</strong>，在本地 <strong>NVIDIA GeForce RTX 5090</strong> 上把层数堆到 10 层、喂进 35 万篇真实中文童话，亲眼看语言智能如何凭规模涌现！
+          </p>
+        </div>
+        <div class="mascot-card">
+          <img src="../assets/gemini-hakimi-study.jpg" alt="哈基米猫娘在 RTX 5090 上炼中文故事模型" />
+          <span>看懂 01–03 代码，只改 4 处就能炼故事大王喵~</span>
+        </div>
+      </div>
+
+      <div class="callout info" style="margin-top:4px;">
+        <div class="callout-title">🧭 阅读定位与说明（建议先完成 Step 01–03 再读本页）</div>
+        <ul style="margin-bottom:0;">
+          <li><strong>与 Step 03 零重复分工</strong>：如果你还没复习 Step 01–03 的逐行源码与公式，建议先回到 <a href="../03-end-to-end-lm/index.html"><strong>Step 03 端到端代码×公式精讲</strong></a>。本页不再复述 <code>RMSNorm</code>、<code>RoPE</code>、<code>Q/K/V</code> 与 <code>SiLU FFN</code> 的基础实现，而是只讲清：<strong>“在 <code>e2e_tinylm.py</code> 之上，到底扩展了哪 4 处？”</strong></li>
+          <li><strong>为什么本页没有“网页端一键训练按钮”？</strong>：Step 01 只有 740 个参数，浏览器 JS 1 秒就能算完；而本页最强的 <code>L+</code> 档达到 <strong>2,911 万参数 × 1.2 亿 Token（约 $2.1 \times 10^{16}$ 次浮点运算）</strong>，远超浏览器算力上限。因此本页直接呈现我们在本地 <strong>NVIDIA GeForce RTX 5090</strong> 上实跑采集的真实训练日志、交互曲线与五档故事原件，并把完整复现命令放在 <a href="#s6">§06</a>，欢迎你拉下代码在本地亲手跑一遍！</li>
+        </ul>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi">
+          <div class="k-label">实测硬件 &amp; 精度</div>
+          <div class="k-val">RTX 5090</div>
+          <div class="k-sub">BF16 + SDPA FlashAttention · 最高 2.59M tok/s</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">真实中文故事语料</div>
+          <div class="k-val">45.9M</div>
+          <div class="k-sub">349,991 篇故事 · V=8,192 中文 BPE</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">固定 40M 放大参数 (XS → L)</div>
+          <div class="k-val">-1.31</div>
+          <div class="k-sub">Val Loss 3.82 → 2.51（困惑度 PPL 45.4 → 12.28）</div>
+        </div>
+        <div class="kpi accent">
+          <div class="k-label">同架构 3× 数据解锁 (L → L+)</div>
+          <div class="k-val">-0.34</div>
+          <div class="k-sub">Val Loss 2.51 → <strong>2.17</strong>（困惑度 PPL → <strong>8.74</strong>）</div>
+        </div>
+      </div>
+
+      <div class="sym-card">
+        <div class="sym-title">
+          <span>🔤 本页符号速查卡（随时扫一眼，强化大模型字母直觉）</span>
+          <span style="font-size:11.6px;font-weight:650;color:var(--text-3);">形状习惯：<code>(B, L, D)</code> · <code>(B, H, L, d_h)</code></span>
+        </div>
+        <div class="sym-grid">
+          <div class="sym-item"><b>B</b><strong>Batch Size（批大小）</strong><br />单步并行喂给 GPU 的样本条数（本页 <code>64</code>）</div>
+          <div class="sym-item"><b>L</b><strong>Seq Len（序列长度）</strong><br />单条训练窗口的 Token 数（本页 <code>256</code>）</div>
+          <div class="sym-item"><b>V</b><strong>Vocab Size（词表大小）</strong><br />BPE 总词元编号数（本页 <code>8,192</code>）</div>
+          <div class="sym-item"><b>D / d_model</b><strong>隐层维度</strong><br />每个 Token 的向量宽度（<code>64 → 512</code>）</div>
+          <div class="sym-item"><b>H / d_h</b><strong>注意力头数与单头维</strong><br /><code>H</code> 个头并行，每头宽度 <code>d_h = D / H</code></div>
+          <div class="sym-item"><b>d_ff</b><strong>FFN 中间层宽度</strong><br />前馈网络先升维再降维（约 <code>2.7×D</code>）</div>
+          <div class="sym-item"><b>n_layers</b><strong>Transformer 层数</strong><br />堆叠的 Block 深度（<code>1 / 4 / 6 / 10</code> 层）</div>
+          <div class="sym-item"><b>N</b><strong>总参数量（Scaling Law）</strong><br />网络全部可训练浮点数（<code>0.56M → 29.1M</code>）</div>
+          <div class="sym-item"><b>C</b><strong>训练算力（FLOPs）</strong><br />前向+反向总乘加次数，近似 <code>6 × N × D_data</code></div>
+          <div class="sym-item"><b>PPL</b><strong>Perplexity（困惑度）</strong><br /><code>e<sup>Loss</sup></code>，等效于预测下词时在几面骰子里纠结（1 最笃定）</div>
+        </div>
+        <div class="sym-warn">
+          <strong>⚡ 论文阅读防混提醒（高频字母双义）：</strong>看代码张量时，<code>D</code> 常指隐层宽度 <code>d_model</code>、<code>L</code> 指序列长度（表中也常用 <code>10L</code> 简写“10 层”）；而看 Scaling Law 论文公式 <code>L(N, D)</code> 时，习惯用 <code>D</code> 指 <strong>Dataset/训练 Token 总量</strong>、<code>L</code> 指 <strong>Loss（交叉熵损失）</strong>——结合上下文一眼就能分清！
+        </div>
+      </div>
+
+      <!-- §01 -->
+      <h2 id="s1"><span class="sec-no">01</span> 接续 Step 03：网络流程图 &amp; 代码究竟扩展了哪 4 处？</h2>
+      <p>
+        如果你刚走查完 Step 03 的 <a href="../03-end-to-end-lm/index.html"><code>03-end-to-end-lm/e2e_tinylm.py</code></a>，打开本页的 <a href="https://github.com/MuGdxy/TinyLM/blob/main/extra-scaling-law/scaling_tinylm.py" target="_blank" rel="noopener noreferrer"><code>extra-scaling-law/scaling_tinylm.py</code></a> 会觉得无比眼熟：<strong>90% 的数学计算与 Step 03 一模一样</strong>（完全相同的 <code>RMSNorm</code>、<code>RoPE</code>、<code>QKV</code>、<code>SiLU FFN</code> 与自回归 <code>CrossEntropy</code>，零预训练权重、纯从随机初始化开始）。我们只做了下面图中 <strong>紫色标注的 4 处规模化扩展</strong>：
+      </p>
+
+      <div class="svg-box">
+        <svg viewBox="0 0 860 390" width="100%" style="display:block;min-width:650px;" role="img" aria-label="从 Step 03 单层 TinyLM 扩展到 EXTRA #2 多层 ScaledTinyLM 的网络与数据流程图">
+          <defs>
+            <marker id="arr-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+            </marker>
+            <marker id="arr-purp" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed" />
+            </marker>
+            <marker id="arr-purp-rev" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 10 1 L 0 5 L 10 9 z" fill="#7c3aed" />
+            </marker>
+          </defs>
+
+          <!-- Background Frame for BF16 + Cosine LR -->
+          <rect x="218" y="10" width="630" height="368" rx="16" fill="#faf5ff" stroke="#ddd6fe" stroke-width="1.6" stroke-dasharray="6,4" />
+          <text x="234" y="30" font-size="11.5" font-weight="800" fill="#6d28d9" font-family="ui-monospace,monospace">ScaledTinyLM（EXTRA #2 · 全程 torch.amp.autocast(bfloat16) + Cosine Warmup LR）</text>
+
+          <!-- Left Column: Step 03 Anchor -->
+          <rect x="12" y="42" width="186" height="304" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="105" y="64" text-anchor="middle" font-size="12" font-weight="800" fill="#334155">Step 03 已有骨架</text>
+          <text x="105" y="80" text-anchor="middle" font-size="10.5" fill="#64748b">e2e_tinylm.py（不再复述）</text>
+          <rect x="26" y="94" width="158" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="105" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">Dynamic Padding</text>
+          <text x="105" y="124" text-anchor="middle" font-size="10" fill="#64748b">补 &lt;PAD&gt; + ignore_index</text>
+          <rect x="26" y="142" width="158" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="105" y="158" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">独立 tok_emb / lm_head</text>
+          <text x="105" y="172" text-anchor="middle" font-size="10" fill="#64748b">两份词表矩阵（占 70.9%）</text>
+          <rect x="26" y="190" width="158" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="105" y="208" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">单层平铺 Block (L=1)</text>
+          <text x="105" y="224" text-anchor="middle" font-size="10" fill="#64748b">手写 q@k.T + 下三角 Mask</text>
+          <rect x="26" y="246" width="158" height="36" rx="8" fill="#ffffff" stroke="#cbd5e1" />
+          <text x="105" y="262" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">单个 kv_cache</text>
+          <text x="105" y="276" text-anchor="middle" font-size="10" fill="#64748b">FP32 · 4 句小语料</text>
+          <text x="105" y="312" text-anchor="middle" font-size="11" font-weight="800" fill="#059669">核心数学 100% 保留 →</text>
+          <text x="105" y="328" text-anchor="middle" font-size="10" fill="#64748b">RMSNorm / RoPE / SiLU FFN</text>
+
+          <!-- Connector Left -> Right -->
+          <line x1="198" y1="194" x2="230" y2="194" stroke="#7c3aed" stroke-width="2.4" marker-end="url(#arr-purp)" />
+
+          <!-- EXT ④: Sequence Packing (Top Row inside right box) -->
+          <rect x="236" y="44" width="594" height="54" rx="11" fill="#ffffff" stroke="#7c3aed" stroke-width="2" />
+          <rect x="244" y="51" width="58" height="20" rx="5" fill="#7c3aed" />
+          <text x="273" y="65" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff">扩展 ④</text>
+          <text x="312" y="65" font-size="12" font-weight="800" fill="#0f172a">Sequence Packing（0 &lt;PAD&gt; 连续张量流 · 35 万篇中文故事 → 4,592 万 uint16 Token）</text>
+          <text x="246" y="86" font-size="11" fill="#475569" font-family="ui-monospace,monospace">[故事1]&lt;EOS&gt;[故事2]&lt;EOS&gt;[故事3]...  ──►  O(1) 随机切片 x_ids (B=64, L=256), y_ids (B=64, L=256)</text>
+
+          <!-- Arrow Packing -> tok_emb -->
+          <line x1="330" y1="98" x2="330" y2="124" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)" />
+
+          <!-- tok_emb box -->
+          <rect x="236" y="128" width="188" height="48" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.5" />
+          <text x="330" y="148" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">tok_emb (V=8192, D)</text>
+          <text x="330" y="165" text-anchor="middle" font-size="10.5" fill="#64748b" font-family="ui-monospace,monospace">输出 h: (B, L, D)</text>
+
+          <!-- Arrow tok_emb -> Block Stack -->
+          <line x1="424" y1="152" x2="454" y2="152" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)" />
+
+          <!-- EXT ①: N-Layer Stack Box -->
+          <rect x="458" y="114" width="248" height="172" rx="13" fill="#ffffff" stroke="#7c3aed" stroke-width="2.2" />
+          <rect x="468" y="122" width="58" height="20" rx="5" fill="#7c3aed" />
+          <text x="497" y="136" text-anchor="middle" font-size="10.5" font-weight="800" fill="#ffffff">扩展 ①</text>
+          <text x="534" y="136" font-size="11.8" font-weight="800" fill="#0f172a">nn.ModuleList × N 层</text>
+          <text x="582" y="154" text-anchor="middle" font-size="10.5" fill="#6d28d9" font-family="ui-monospace,monospace">N = 1(XS) / 4(S) / 6(M) / 10(L)</text>
+
+          <!-- Inside Block: RMSNorm -> QKV+RoPE -> EXT ③ SDPA -> FFN -->
+          <rect x="472" y="164" width="220" height="32" rx="7" fill="#f8fafc" stroke="#cbd5e1" />
+          <text x="582" y="184" text-anchor="middle" font-size="10.8" font-weight="700" fill="#334155">Pre-RMSNorm → Q/K/V + RoPE</text>
+
+          <rect x="472" y="203" width="220" height="38" rx="7" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" />
+          <text x="582" y="219" text-anchor="middle" font-size="10.8" font-weight="800" fill="#5b21b6">扩展 ③ F.scaled_dot_product_attention</text>
+          <text x="582" y="233" text-anchor="middle" font-size="9.8" fill="#6d28d9" font-family="ui-monospace,monospace">FlashAttention 融合内核 · 省 L×L 显存</text>
+
+          <rect x="472" y="248" width="220" height="28" rx="7" fill="#f8fafc" stroke="#cbd5e1" />
+          <text x="582" y="266" text-anchor="middle" font-size="10.8" font-weight="700" fill="#334155">残差+ → Pre-RMSNorm → SiLU FFN → 残差+</text>
+
+          <!-- KV Cache List (Right side of Block Stack) -->
+          <rect x="724" y="128" width="106" height="142" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+          <text x="777" y="148" text-anchor="middle" font-size="11" font-weight="800" fill="#1d4ed8">逐层 KV Cache</text>
+          <rect x="734" y="158" width="86" height="22" rx="5" fill="#ffffff" stroke="#bfdbfe" />
+          <text x="777" y="173" text-anchor="middle" font-size="10" fill="#1e3a8a" font-family="ui-monospace,monospace">kv_caches[0]</text>
+          <rect x="734" y="186" width="86" height="22" rx="5" fill="#ffffff" stroke="#bfdbfe" />
+          <text x="777" y="201" text-anchor="middle" font-size="10" fill="#1e3a8a" font-family="ui-monospace,monospace">kv_caches[1]</text>
+          <text x="777" y="223" text-anchor="middle" font-size="11" fill="#64748b">⋮</text>
+          <rect x="734" y="232" width="86" height="22" rx="5" fill="#ffffff" stroke="#bfdbfe" />
+          <text x="777" y="247" text-anchor="middle" font-size="10" fill="#1e3a8a" font-family="ui-monospace,monospace">kv_caches[N-1]</text>
+          <line x1="706" y1="220" x2="722" y2="220" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="3,2" />
+
+          <!-- Arrow Block Stack -> Final Norm + LM Head (Bottom Row) -->
+          <path d="M 582 286 L 582 308 L 538 308" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)" />
+
+          <!-- Final Norm + lm_head -->
+          <rect x="316" y="302" width="218" height="58" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.5" />
+          <text x="425" y="323" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">RMSNorm → lm_head (D → V)</text>
+          <text x="425" y="341" text-anchor="middle" font-size="10.5" fill="#64748b" font-family="ui-monospace,monospace">logits: (B, L, 8192) → CrossEntropy</text>
+
+          <!-- Output Loss / Story box -->
+          <line x1="534" y1="331" x2="574" y2="331" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-dark)" />
+          <rect x="578" y="306" width="252" height="50" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.6" />
+          <text x="704" y="326" text-anchor="middle" font-size="11.6" font-weight="800" fill="#047857">训练：0 &lt;PAD&gt; 全位置算 Loss</text>
+          <text x="704" y="344" text-anchor="middle" font-size="10.8" fill="#14532d">推理：Prefill + 逐层 KV Decode 续写</text>
+
+          <!-- EXT ②: Weight Tying Fly-Wire between tok_emb and lm_head -->
+          <path d="M 278 178 L 278 331 L 312 331" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-dasharray="5,3" marker-start="url(#arr-purp-rev)" marker-end="url(#arr-purp)" />
+          <rect x="234" y="222" width="160" height="54" rx="9" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6" />
+          <text x="314" y="240" text-anchor="middle" font-size="10.8" font-weight="800" fill="#5b21b6">扩展 ② Weight Tying</text>
+          <text x="314" y="255" text-anchor="middle" font-size="9.8" fill="#6d28d9" font-family="ui-monospace,monospace">lm_head.weight =</text>
+          <text x="314" y="268" text-anchor="middle" font-size="9.8" fill="#6d28d9" font-family="ui-monospace,monospace">tok_emb.weight (省 4.19M)</text>
+        </svg>
+        <div class="svg-caption">图 1：从 Step 03 单层 <code>TinyLM</code> 到本页 <code>ScaledTinyLM</code> 的增量扩展全景——灰色部分沿用 Step 03，只需聚焦 4 处紫色扩展模块</div>
+      </div>
+
+      <h3>只看真正新增/改动的那 4 处源码（与 Step 03 零重合）</h3>
+      <div class="diff-grid">
+        <div class="diff-card">
+          <div class="diff-head">
+            <span class="diff-tag">扩展 ① · 堆叠 N 层 + 残差初始化缩放</span>
+            <span class="diff-loc">scaling_tinylm.py · L169–L206</span>
+          </div>
+          <h3>把单层平铺改成 <code>nn.ModuleList</code> 循环 + 逐层 <code>kv_caches[idx]</code></h3>
+          <p>把 Step 03 里的单层注意力 + FFN 打包成 <code>TransformerBlock</code>，按档位堆叠 1 / 4 / 6 / 10 层；同时按 GPT-2 经典经验将残差出口权重按 $1/\sqrt{2N}$ 缩放，防止 10 层残差连加后方差爆炸。</p>
+          <pre class="diff-pre"><span class="add">+ self.blocks = nn.ModuleList([</span>
+<span class="add">+     TransformerBlock(d_model, n_heads, d_ff) for _ in range(n_layers)</span>
+<span class="add">+ ])</span>
+<span class="cm"># 深层残差出口缩放初始化（稳住深层梯度）</span>
+<span class="add">+ scale = 0.02 / math.sqrt(2.0 * n_layers)</span>
+<span class="cm"># 前向逐层传递并各自维护 kv_caches[idx]</span>
+<span class="add">+ for idx, blk in enumerate(self.blocks):</span>
+<span class="add">+     past = kv_caches[idx] if kv_caches is not None else None</span>
+<span class="add">+     h, cache = blk(h, cos, sin, kv_cache=past)</span>
+<span class="add">+     new_caches.append(cache)</span></pre>
+        </div>
+
+        <div class="diff-card">
+          <div class="diff-head">
+            <span class="diff-tag">扩展 ② · Weight Tying（权重绑定）</span>
+            <span class="diff-loc">scaling_tinylm.py · L172–L174</span>
+          </div>
+          <h3>仅需 1 行，直接砍掉 Step 03 痛点里一半的词表参数</h3>
+          <p>Step 03 实测发现 <code>tok_emb</code> 与 <code>lm_head</code> 吃掉了 70.9% 的总参数。在 <code>V=8192, D=512</code> 下，绑定二者共享同一块显存指针，立刻省下 <strong>419 万参数</strong>，且输入与输出词向量空间天然对齐。</p>
+          <pre class="diff-pre">  self.tok_emb = nn.Embedding(vocab_size, d_model)
+  self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
+<span class="cm"># 仅此 1 行：让输出投影与输入词表共用同一块 (V, D) 权重！</span>
+<span class="add">+ self.lm_head.weight = self.tok_emb.weight</span>
+<span class="cm"># 参数量变化（L 档 D=512, V=8192）：</span>
+<span class="hi"># 独立词表：33.30M  ──►  Weight Tying：29.11M（立省 4.19M）</span></pre>
+        </div>
+
+        <div class="diff-card">
+          <div class="diff-head">
+            <span class="diff-tag">扩展 ③ · SDPA FlashAttention + BF16</span>
+            <span class="diff-loc">scaling_tinylm.py · L150 &amp; L451</span>
+          </div>
+          <h3>用 1 行融合内核替代手写 <code>q @ k.T</code> 掩码矩阵</h3>
+          <p>Step 03 为了教学手写了 <code>(B, H, L, L)</code> 注意力矩阵；放大后改调 PyTorch 原生 <strong>SDPA（Scaled Dot-Product Attention，缩放点积注意力）</strong> 配合 <strong>BF16（Brain Floating Point 16）</strong> 自动混合精度，自动路由到 GPU FlashAttention，RTX 5090 吞吐狂飙到 <strong>259 万 tok/s</strong>。</p>
+          <pre class="diff-pre"><span class="cm"># 替代 Step 03 的 scores = q @ k.T / sqrt(d_h) + causal_mask + softmax</span>
+<span class="add">+ attn_out = F.scaled_dot_product_attention(</span>
+<span class="add">+     q, k, v, is_causal=(L &gt; 1 and kv_cache is None)</span>
+<span class="add">+ )</span>
+<span class="cm"># 训练前向与 Loss 自动跑在 BF16 Tensor Core 上</span>
+<span class="add">+ with torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16):</span>
+<span class="add">+     logits, _ = model(x)</span>
+<span class="add">+     loss = F.cross_entropy(logits.reshape(-1, V), y.reshape(-1))</span></pre>
+        </div>
+
+        <div class="diff-card">
+          <div class="diff-head">
+            <span class="diff-tag">扩展 ④ · Sequence Packing（0 &lt;PAD&gt;）</span>
+            <span class="diff-loc">scaling_tinylm.py · L260–L280 &amp; L445</span>
+          </div>
+          <h3>告别 <code>&lt;PAD&gt;</code> 与 <code>ignore_index</code>，把 35 万篇故事串成连续张量流</h3>
+          <p>Step 03 短句补 <code>&lt;PAD&gt;</code> 会白白浪费 GPU 算力。现在我们用 <code>&lt;EOS&gt;</code> 把全部故事首尾拼成一条 4,592 万长的 <code>uint16</code> 一维传送带，每步随机切 64 段 <code>L=256</code> 窗口，<strong>有效 Token 利用率 100%</strong>，顺带配 5% Warmup + Cosine 学习率衰减。</p>
+          <pre class="diff-pre"><span class="cm"># 预处理：所有故事用 &lt;EOS&gt; 拼接为 1D uint16 张量 (45,915,649,)</span>
+<span class="cm"># 训练每步 O(1) 随机切片，无需 pad、无需 ignore_index！</span>
+<span class="add">+ starts = torch.randint(0, max_start, (batch_size,), generator=rng)</span>
+<span class="add">+ idx = starts[:, None] + torch.arange(seq_len + 1)[None, :]</span>
+<span class="add">+ chunk = train_tokens[idx].to(device="cuda", dtype=torch.long)</span>
+<span class="add">+ x, y = chunk[:, :-1], chunk[:, 1:]  # (64, 256) 全是真实中文！</span></pre>
+        </div>
+      </div>
+
+      <div class="callout concrete">
+        <div class="callout-title">🔍 中文大语料 BPE（V = 8,192）切分抽检</div>
+        <p style="margin-bottom:6px;">
+          顺带印证 Step 02 延伸笔记的结论：小语料需要严格单汉字正则，而面对 <code>RobinChen2001/TinyStories-Zh-2M</code> 的 80,000 篇真实故事，放开大语料正则 <code>p{L}+</code> 后，Rust BPE 只用 5 秒就自然学会了 <code>从前</code>、<code>有一只小猫</code>、<code>喜欢吃</code> 等高频中文短语，256 Token 窗口足以装下整篇完整短故事：
+        </p>
+        <div class="token-strip">
+          <span class="tok-chip">从前</span><span class="tok-chip">，</span><span class="tok-chip">有一只小猫</span><span class="tok-chip">，</span><span class="tok-chip">它</span><span class="tok-chip">特别</span><span class="tok-chip">喜欢吃</span><span class="tok-chip">鱼</span><span class="tok-chip">。</span>
+        </div>
+      </div>
+
+      <!-- §02 -->
+      <h2 id="s2"><span class="sec-no">02</span> 为什么不能只堆参数？—— Kaplan &amp; Chinchilla Scaling Law 精讲</h2>
+      <p>
+        把模型从 1 层放大到 10 层后，自然会遇到一个灵魂工程问题：<strong>“如果我只把模型越堆越大，却一直喂同样那点数据，模型会越来越聪明吗？”</strong> 不会！这正是过去五年彻底改写大模型训练范式的 <strong>Scaling Law（缩放定律）</strong> 的核心答案。
+      </p>
+      <p>
+        我们先对齐三个贯穿全章的硬指标（全部与 Step 01 无缝衔接）：
+      </p>
+      <ul>
+        <li><strong>验证集交叉熵损失 $L$ 与 PPL（Perplexity，困惑度）</strong>：$\text{PPL} = e^{L}$。为什么大家爱把 Loss 取个指数变成 PPL？因为对数 Loss 不好直观感受，而取指数后 <strong>PPL 的物理直觉就是“等效于掷几面公平骰子”</strong>——掷 6 面骰子每面概率 $1/6$，交叉熵是 $\ln 6 \approx 1.79$，取指数 $e^{\ln 6} = 6$；100% 确定下一个词时 $L=0,\;\text{PPL}=1$。本页词表 $V=8192$，第 0 步未训练模型像在掷 8,192 面骰子（$L \approx \ln 8192 \approx 9.01,\;\text{PPL} \approx 8200+$）；当 <code>L+</code> 把 PPL 压到 <strong>8.74</strong>，意味着模型在每个位置平均只需在 <strong>~9 个合情合理的中文词</strong>里做选择！</li>
+        <li><strong>训练总计算量 FLOPs（Floating-Point Operations，浮点运算次数）</strong>：对参数量为 $N$、共训练 $D$ 个 Token 的密集 Transformer，Kaplan et al. (2020) 给出经典一阶近似：前向矩阵乘约 $2ND$，反向传播算激活梯度与权重梯度各 $2ND$，合计：
+          <div class="math-block">$C \approx 6 N D$</div>
+        </li>
+      </ul>
+
+      <h3>Chinchilla 联合缩放公式：把 Loss 拆成“自然熵 + 容量缺口 + 数据缺口”</h3>
+      <p>
+        DeepMind 的 <strong>Chinchilla 论文（Hoffmann et al., 2022）</strong> 在 400 多次真实大模型训练上拟合出了一条极其优美的三项幂律方程：
+      </p>
+      <div class="math-block">$L(N, D) = E + \frac{A}{N^{\alpha}} + \frac{B}{D^{\beta}}$</div>
+      <ul>
+        <li>$E$（<strong>不可约香农熵下界</strong>）：自然语言固有的随机性。给定“从前，有一只小猫，有一天，”，后面接“它去河边钓鱼”或“它遇到一只松鼠”都完全合理，因此即使全知全能的模型，$L$ 也永远降不到 0（与 Step 01 的香农熵下界 <code>0.3466</code> 完全同源！）。</li>
+        <li>$A / N^{\alpha}$（<strong>参数容量瓶颈</strong>）：模型太小（比如我们的 <code>XS = 0.56M</code>），参数装不下足够多的中文语法与情节模板，哪怕喂再多数据也会卡在很高的平台。</li>
+        <li>$B / D^{\beta}$（<strong>训练数据瓶颈</strong>）：训练 Token 数 $D$ 不够（比如把 <code>L = 29.1M</code> 只喂 <code>40M</code> Token），大模型“空有大胃口却没吃饱”，第二项虽然变小了，但第三项 $B / D^{\beta}$ 卡住了总 Loss！</li>
+      </ul>
+
+      <div class="callout warn">
+        <div class="callout-title">⚖️ Chinchilla 黄金配比：算力最优大约满足 $D \approx 20 N$</div>
+        <p style="margin-bottom:0;">
+          在给定总算力预算 $C \approx 6ND$ 下对 $L(N, D)$ 做拉格朗日求极值，Chinchilla 发现 $\alpha \approx 0.34,\; \beta \approx 0.28$ 几乎对称——因此<strong>参数量 $N$ 和数据量 $D$ 必须同步同比例放大</strong>，算力最划算的配比大约是 <strong>每 1M 参数喂 ~20M 个 Token（$D/N \approx 20$）</strong>。<br />
+          紧接着看 §03 的 RTX 5090 实测：我们故意先把 <code>XS / S / M / L</code> 全固定在 <code>40M tokens</code>，让你亲眼看到 <code>L (29.1M)</code> 撞上 <code>D/N = 1.37×</code> 的<strong>数据饥饿墙</strong>；然后再加测一档 <strong><code>L+ (120M tokens)</code></strong>，一针扎破数据瓶颈！
+        </p>
+      </div>
+
+      <!-- §03 -->
+      <h2 id="s3"><span class="sec-no">03</span> RTX 5090 实测数据账本 &amp; 交互式 Scaling Law 曲线实验室</h2>
+      <p>
+        以下全部数据均由 <code>extra-scaling-law/scaling_tinylm.py</code> 在本地 <strong>NVIDIA GeForce RTX 5090</strong> 上实跑采集，所有 5 档模型均在<strong>完全相同的 2,000 篇独立验证故事（257,554 Token，从未参与训练）</strong>上评估 Val Loss 与 PPL：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>档位</th>
+              <th>网络规模（L / D / H）</th>
+              <th>总参数量 N</th>
+              <th>训练 Token D</th>
+              <th>近似算力 6ND</th>
+              <th>RTX 5090 耗时 / 吞吐 / 显存</th>
+              <th>最终 Val Loss</th>
+              <th>最终 PPL</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+    <td><span class="tier-dot" style="background:#94a3b8"></span><strong>XS</strong><div class="sub-note">XS · 单层微缩（Step 03 级）</div></td>
+    <td><code>1L / 64D / 4H</code><div class="sub-note">d_ff = 176</div></td>
+    <td><strong>0.56M</strong><div class="sub-note">主体占比 6.9%</div></td>
+    <td>40.0M<div class="sub-note">D/N = <strong>70.99×</strong></div></td>
+    <td>1.35 × 10<sup>14</sup></td>
+    <td>15.4s<div class="sub-note">2594k tok/s · 1.58 GB</div></td>
+    <td><strong>3.8155</strong></td>
+    <td><strong>45.40</strong></td>
+  </tr>
+<tr>
+    <td><span class="tier-dot" style="background:#3b82f6"></span><strong>S</strong><div class="sub-note">S · 4 层小模型</div></td>
+    <td><code>4L / 192D / 6H</code><div class="sub-note">d_ff = 512</div></td>
+    <td><strong>2.95M</strong><div class="sub-note">主体占比 46.7%</div></td>
+    <td>40.0M<div class="sub-note">D/N = <strong>13.55×</strong></div></td>
+    <td>7.08 × 10<sup>14</sup></td>
+    <td>35.1s<div class="sub-note">1140k tok/s · 2.09 GB</div></td>
+    <td><strong>2.8912</strong></td>
+    <td><strong>18.01</strong></td>
+  </tr>
+<tr>
+    <td><span class="tier-dot" style="background:#10b981"></span><strong>M</strong><div class="sub-note">M · 6 层涌现拐点</div></td>
+    <td><code>6L / 384D / 6H</code><div class="sub-note">d_ff = 1024</div></td>
+    <td><strong>11.41M</strong><div class="sub-note">主体占比 72.4%</div></td>
+    <td>40.0M<div class="sub-note">D/N = <strong>3.51×</strong></div></td>
+    <td>2.74 × 10<sup>15</sup></td>
+    <td>54s<div class="sub-note">740k tok/s · 3.23 GB</div></td>
+    <td><strong>2.6127</strong></td>
+    <td><strong>13.64</strong></td>
+  </tr>
+<tr>
+    <td><span class="tier-dot" style="background:#f59e0b"></span><strong>L (40M)</strong><div class="sub-note">L · 10 层故事大王</div></td>
+    <td><code>10L / 512D / 8H</code><div class="sub-note">d_ff = 1408</div></td>
+    <td><strong>29.11M</strong><div class="sub-note">主体占比 85.6%</div></td>
+    <td>40.0M<div class="sub-note">D/N = <strong>1.37×</strong></div></td>
+    <td>6.98 × 10<sup>15</sup></td>
+    <td>112s<div class="sub-note">357k tok/s · 5.35 GB</div></td>
+    <td><strong>2.5081</strong></td>
+    <td><strong>12.28</strong></td>
+  </tr>
+<tr class="hl">
+    <td><span class="tier-dot" style="background:#7c3aed"></span><strong>L+ (120M)</strong><div class="sub-note">L+ · 同架构 3× 数据（Chinchilla）</div></td>
+    <td><code>10L / 512D / 8H</code><div class="sub-note">d_ff = 1408</div></td>
+    <td><strong>29.11M</strong><div class="sub-note">主体占比 85.6%</div></td>
+    <td>120.0M<div class="sub-note">D/N = <strong>4.12×</strong></div></td>
+    <td>2.10 × 10<sup>16</sup></td>
+    <td>328s<div class="sub-note">366k tok/s · 5.35 GB</div></td>
+    <td><strong>2.1674</strong></td>
+    <td><strong>8.74</strong></td>
+  </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout ok">
+        <div class="callout-title">🔬 用真实数据读懂这两条核心规律</div>
+        <ol style="margin-bottom:0;">
+          <li><strong>固定数据 40M（XS → S → M → L）—— 参数放大带来平滑下降，但后期撞上数据墙</strong>：从 <code>XS (0.56M)</code> 到 <code>S (2.95M)</code>，参数扩大 5.2×，Val Loss 暴跌 <strong>0.9243</strong>（PPL 从 45.4 砍半再砍半到 18.01）；但从 <code>M (11.4M)</code> 到 <code>L (29.1M)</code>，参数扩大 2.55×，Val Loss 却只降了 <strong>0.1046</strong>——因为 <code>L</code> 的 <code>D/N</code> 只有 <strong>1.37×</strong>，连 1 遍语料都没读完，彻底陷入 Chinchilla 的 <strong>$B/D^\beta$ 数据饥饿区</strong>！</li>
+          <li><strong>Chinchilla 控制变量加测（L @ 40M → L+ @ 120M）—— 架构一字不改，喂饱 3× 数据立竿见影！</strong>：同一副 29.11M 参数的骨架，把训练 Token 从 40M 拉到 120M（<code>D/N</code> 升至 <strong>4.12×</strong>），Val Loss 从 <code>2.5081</code> 直接跳水到 <strong><code>2.1674</code></strong>（单靠加数据又砍掉 <strong>0.34</strong>，比 M→L 堆 2.55× 参数的收益高出 <strong>3.3 倍</strong>！）。</li>
+        </ol>
+      </div>
+
+      <div class="lab-box">
+        <div class="lab-header">
+          <div class="lab-title">📈 交互式 Scaling Law 曲线实验室（实测 JSON 驱动）</div>
+          <span class="lab-badge">可切换 3 种经典论文视角</span>
+        </div>
+        <div class="tab-row" id="chartTabs">
+          <button class="tab-btn active" data-mode="tokens">① 训练轨迹：Val Loss vs. Tokens</button>
+          <button class="tab-btn" data-mode="logN">② Log-Log 参数缩放：log N vs. log Loss</button>
+          <button class="tab-btn" data-mode="logC">③ 算力前沿：log(6ND) FLOPs vs. Loss</button>
+        </div>
+        <div class="chart-wrap">
+          <div id="chartMount"></div>
+          <div class="legend-row" id="chartLegend"></div>
+          <div class="chart-caption" id="chartCaption"></div>
+        </div>
+      </div>
+
+      <h3 id="s3-metrics">🧭 指标翻译官：看懂本页这 7 个指标，就能直接读懂前沿大模型技术报告</h3>
+      <p>
+        别小看上面那张 5 行实验表——它用到的<strong>全部 7 个核心指标，与 Meta LLaMA 3、DeepSeek-V3、Google Chinchilla 等顶级技术报告里完全是同一套语言</strong>！唯一的区别只是把后面的单位从 <code>M（百万）</code> 换成了 <code>B（十亿）</code> 或 <code>T（万亿）</code>。下表帮你直接把本页 <code>L+ (29.1M)</code> 翻译到工业级千亿大模型：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>指标</th>
+              <th>直觉含义（说人话）</th>
+              <th>本页 <code>L+</code> 实测值</th>
+              <th>真实前沿大模型对照（行业怎么看）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. 总参数量 $N$ 与主体占比</strong></td>
+              <td>模型的“脑容量”——权重张量里共有多少个可训练浮点数。去掉词表 <code>tok_emb</code> 后叫 <strong>Non-Embedding Params（非词表主体参数）</strong>，才真正决定推理思考能力。</td>
+              <td><code>29.11M</code><div class="sub-note">Transformer 主体占 85.6%（XS 档仅占 6.9%！）</div></td>
+              <td><strong>LLaMA 3 8B / 405B</strong>；<strong>DeepSeek-V3 671B 总参 / 37B 激活参</strong>（MoE 架构下更看重每个 Token 实际激活参数）。</td>
+            </tr>
+            <tr>
+              <td><strong>2. 训练词元数 $D$</strong></td>
+              <td>模型一共“读过多少书”——整个预训练过程中累计喂给模型的 Token 总量。</td>
+              <td><code>120M tokens</code><div class="sub-note">（约 2.6 遍 35 万篇中文故事）</div></td>
+              <td><strong>Chinchilla</strong>：<code>1.4T</code>；<strong>LLaMA 3</strong>：<code>15T</code>；<strong>DeepSeek-V3</strong>：<code>14.8T</code>（比我们大 ~12 万倍，但统计规律完全一样！）。</td>
+            </tr>
+            <tr>
+              <td><strong>3. 数据/参数比 $D / N$</strong></td>
+              <td>模型“吃得饱不饱”——平均每个参数分摊到多少训练 Token。Chinchilla 算力最省钱的甜点区在 <code>~20×</code>。</td>
+              <td><code>L: 1.37×</code>（严重欠训练）<br /><code>L+: 4.12×</code>（补粮立刻跳水）</td>
+              <td><strong>Chinchilla 70B</strong> 严守 <code>20×</code>；而 <strong>LLaMA 3 8B</strong> 故意超训到 <strong><code>1,875×</code></strong>（15T / 8B）——因为小模型上线后要被推理千亿次，宁可训练多花钱也要压榨推理性价比！</td>
+            </tr>
+            <tr>
+              <td><strong>4. 训练算力 $C \approx 6 N D$</strong></td>
+              <td>总共做了多少次乘加运算（FLOPs），直接对应电费和 GPU 卡时预算，也是横跨不同尺寸模型公平比拼的“通用货币”。</td>
+              <td><code>2.10 × 10<sup>16</sup> FLOPs</code><div class="sub-note">（单卡 RTX 5090 仅需 5.5 分钟）</div></td>
+              <td><strong>LLaMA 3 405B</strong>：<code>3.8 × 10<sup>25</sup> FLOPs</code>（约 16,384 张 H100 跑数月）；<strong>DeepSeek-V3</strong> 靠 FP8 + MoE 把预算压到 <code>278.8 万 H800 卡时</code>。</td>
+            </tr>
+            <tr>
+              <td><strong>5. Train Loss vs. Val Loss</strong></td>
+              <td><strong>Train Loss</strong> 像“刷题库得分”，可能靠死记硬背变低；<strong>Val Loss（验证集损失）</strong> 像“没见过的期末闭卷考”，才是真实泛化能力的黄金准绳！</td>
+              <td>Train <code>2.02</code> / Val <code>2.17</code><div class="sub-note">（两者贴得很紧，几乎无过拟合）</div></td>
+              <td>大模型预训练通常只读 1–4 遍海量数据，一旦 Val Loss 出现尖峰（<strong>Loss Spike</strong>）或与 Train Loss 明显劈叉，工程团队就会立刻排查脏数据或学习率爆炸。</td>
+            </tr>
+            <tr>
+              <td><strong>6. PPL（Perplexity，困惑度）</strong></td>
+              <td>$\text{PPL} = e^{\text{Val Loss}}$：预测下一个词时，模型平均在多少个等概率候选中犹豫。越接近 1 越笃定（随机盲猜 = 词表大小 $V$）。</td>
+              <td><code>8,200+ → 8.74</code><div class="sub-note">（从 8192 选 1 进化到 ~9 选 1）</div></td>
+              <td>论文里常作为预训练基座的语言流畅度快检，后续进入对话/推理阶段则主要改看 <strong>MMLU / GSM8K / HumanEval / LiveCodeBench</strong> 等下游基准。</td>
+            </tr>
+            <tr>
+              <td><strong>7. 吞吐（tok/s）与峰值显存（VRAM）</strong></td>
+              <td><strong>训练吞吐（Tokens/s）</strong>决定一张卡每秒能消化多少语料（除以显卡理论算力就是大厂最关心的 <strong>MFU，Model FLOPs Utilization，模型算力利用率</strong>）；<strong>Peak VRAM</strong> 决定会不会 OOM 爆显存。</td>
+              <td><code>366k tok/s</code> · <code>5.35 GB</code><div class="sub-note">（权重+优化器仅 ~0.5 GB，其余 ~4.8 GB 全是前向激活值！）</div></td>
+              <td>大厂千卡集群的核心 KPI 就是把 MFU 从 30% 抠到 50%+，并用 <strong>Activation Checkpointing（激活重计算）</strong>、<strong>ZeRO / FSDP</strong> 与 <strong>FP8</strong> 把激活值与优化器显存压下来。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="callout-title">⚠️ 读大模型论文必防的两个“指标陷阱”</div>
+        <ol style="margin-bottom:0;">
+          <li><strong>千万别拿不同分词器的 PPL 跨模型硬比！</strong> 本页 5 档模型全部共用同一份 <code>V=8,192</code> 中文 BPE，所以 PPL 可以严格比较；但如果换一个 <code>V=151,668</code> 的词表（如 Qwen2.5），单个 Token 包含更多汉字、单步更难猜，即便模型一样聪明，Token 级 PPL 也会偏高——跨词表对比必须换算成 <strong>BPB（Bits Per Byte，每字节比特数）</strong>：$\text{BPB} = \frac{\text{Loss} \times N_{\text{tokens}}}{N_{\text{bytes}} \times \ln 2}$。</li>
+          <li><strong>为什么 29M 参数只占 ~0.5 GB，峰值显存却高达 5.35 GB？</strong> 这是初学者最容易惊掉下巴的现象：在 <code>AdamW</code> 混合精度训练里，权重 + 梯度 + FP32 主权重与一/二阶动量大约占 <code>16–18 字节/参数</code>（29.1M ≈ 0.5 GB），真正吃掉剩下 <strong>4.8 GB</strong> 的是 <code>Batch=64, L=256</code> 下 10 层保留下来准备做反向传播的<strong>前向激活值（Activations）</strong>和巨大的 <code>(64, 256, 8192)</code> Logits 张量！这正是后续主线 C（训练显存账本）与 Step 05（注意力显存墙）要解决的头号大敌。</li>
+        </ol>
+      </div>
+
+      <!-- §04 -->
+      <h2 id="s4"><span class="sec-no">04</span> 交互对比器：同一句中文开头，5 档模型如何一步步涌现故事力？</h2>
+      <p>
+        Loss 数字很抽象，但<strong>把同一句中文开头喂给 5 档模型，看它们各自续写出什么故事</strong>，你立刻就能肉眼感知什么是“语言智能的涌现”！下面全部生成文本均为 <strong>真实 checkpoint 采样原件</strong>（统一采样参数 <code>temperature=0.8, top_k=40</code>，无任何人工润色，黄色高亮为输入的 Prompt 开头）：
+      </p>
+
+      <div class="lab-box">
+        <div class="lab-header">
+          <div class="lab-title">🎭 同 Prompt 五档中文故事涌现对比器</div>
+          <span class="lab-badge">XS (0.56M) → S (2.95M) → M (11.4M) → L (29.1M) → L+ (3×数据)</span>
+        </div>
+        <div class="tab-row" id="promptTabs"></div>
+        <div class="story-grid" id="storyGrid"></div>
+      </div>
+
+      <!-- §05 -->
+      <h2 id="s5"><span class="sec-no">05</span> 为什么小模型（甚至大模型）会“一本正经地胡说八道”？</h2>
+      <p>
+        读完 §04 里 <code>M</code> 档与 <code>L</code> 档生成的中文故事，你可能已经笑出声了：句法极其流利、标点引号完全规范、甚至有“起承转合”和温暖结局，但仔细一看细节——
+      </p>
+      <ul>
+        <li><strong><code>M (11.4M)</code> 的“辣味虫子”</strong>：小猫明明爱吃鱼，遇到虫子非要“帮虫子吃鱼”，接着笔锋一转抱怨“虫子很辣，很辣！牛、猫、狗都不喜欢辣”——中文句式流畅自然，逻辑却天马行空；</li>
+        <li><strong><code>L (29.1M @ 40M)</code> 的“自我救援”与“最勇敢的煎饼师”</strong>：松鼠杰瑞跟杰瑞自己赛跑，掉进池塘后“迅速抓住杰瑞救了出来，杰瑞并感谢杰瑞的帮助”；小狗豆豆走着走着变成“煎饼和豆子”，还要“用石头做一顿美味的晚餐”，最后成了“森林里最勇敢的煎饼师”；</li>
+        <li><strong><code>L+ (29.1M @ 120M)</code> 的质变与“小明松树”</strong>：喂饱 3× 数据后，小猫吃鱼与月亮故事已经拥有完整起承转合甚至绘本级暖句（<em>“它让地面闪闪发光，就像你一样”</em>），但遇到“小明”与“小松鼠”同时登场时，还是会偷偷把两个词揉成可爱的混合词 <strong>“小明松树 / 小精松树”</strong>！</li>
+      </ul>
+      <div class="callout info">
+        <div class="callout-title">💡 幻觉（Hallucination）不是 Bug，而是纯统计 Next-Token Prediction 的天然副产品</div>
+        <p style="margin-bottom:8px;">
+          回想 Step 01 的训练目标：整个训练过程中，模型从来没有学过“物理世界里石头不能煮汤”或“同一个人不能自己救自己”，它唯一优化的目标是：
+        </p>
+        <div class="math-block">$\max_{\theta} \sum_{t=1}^{T} \log P_{\theta}(x_t \mid x_{<t})$</div>
+        <p style="margin-bottom:0;">
+          当模型规模跨过 <strong>句法流畅阈值（S/M 档）</strong>、但还没跨过 <strong>长程实体一致与常识约束阈值</strong> 时，只要某一步采到了一个稍微偏移的词（比如把“豆豆”联想成“豆子”再联想成“煎饼”），后续的注意力头就会<strong>极其敬业地顺着这个新词，把整篇故事用最顺口的童话套话圆回来</strong>！<br />
+          这也是为什么工业界要沿着三条路继续往前走：① 继续沿 <strong>Scaling Law</strong> 放大 $N$ 与 $D$（你看 <code>L+</code> 喂到 3× 数据后实体漂移已明显收敛）；② 升级注意力与长上下文容量（<strong>下一站 Step 05：MHA → GQA → MLA</strong>）；③ 引入后训练对齐（<strong>SFT / RLHF / GRPO</strong>）与外部工具检索（<strong>RAG，Retrieval-Augmented Generation，检索增强生成</strong>）。
+        </p>
+      </div>
+
+      <!-- §06 -->
+      <h2 id="s6"><span class="sec-no">06</span> 本地一键复现 &amp; 用你自己写的中文开头让它续写！</h2>
+      <p>
+        全部代码已合入仓库的 <code>extra-scaling-law/</code> 目录，依赖已通过 <code>uv</code> 配置好 PyTorch CUDA（也自动兼容无独显 CPU 环境）。下载的数据集切片与模型权重保存在 gitignored 的本地目录中，不会污染仓库：
+      </p>
+      <pre class="term-box"><span class="cm"># 1. 一键下载中文故事语料、训练 V=8192 Rust BPE 并跑完 XS / S / M / L / L+ 全对比</span>
+uv run python extra-scaling-law/scaling_tinylm.py run-all
+
+<span class="cm"># 2. 只训最强的 L+ 档（29.1M 参数，120M tokens，RTX 5090 约 5 分钟）</span>
+uv run python extra-scaling-law/scaling_tinylm.py train --size L_3X --max-tokens 120000000
+
+<span class="cm"># 3. 自由续写！输入任何你脑洞大开的中文开头（可切换 --size XS / S / M / L / L_3X）</span>
+uv run python extra-scaling-law/scaling_tinylm.py infer --size L_3X --prompt <span class="hi">"从前，有一只爱写代码的橘猫，它打开电脑发现"</span>
+
+<span class="cm"># 4. 显存较小（如 6~8GB GPU）或仅 CPU 体验时，可调小 batch 与 token 预算：</span>
+uv run python extra-scaling-law/scaling_tinylm.py train --size S --batch-size 16 --max-tokens 8000000</pre>
+
+      <!-- §07 -->
+      <h2 id="s7"><span class="sec-no">07</span> 延伸论文与数据集原链</h2>
+      <div>
+        <a class="paper-chip" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener noreferrer">📄 Kaplan et al. (2020) · Scaling Laws for Neural Language Models</a>
+        <a class="paper-chip" href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">📄 Hoffmann et al. (2022) · Chinchilla: Training Compute-Optimal LLMs</a>
+        <a class="paper-chip" href="https://arxiv.org/abs/2305.07759" target="_blank" rel="noopener noreferrer">📄 Eldan &amp; Li (2023) · TinyStories: How Small Can LMs Be?</a>
+        <a class="paper-chip" href="https://arxiv.org/abs/2305.16264" target="_blank" rel="noopener noreferrer">📄 Muennighoff et al. (2023) · Scaling Data-Constrained LMs</a>
+        <a class="paper-chip" href="https://arxiv.org/abs/1608.05859" target="_blank" rel="noopener noreferrer">📄 Press &amp; Wolf (2017) · Weight Tying</a>
+        <a class="paper-chip" href="https://huggingface.co/datasets/RobinChen2001/TinyStories-Zh-2M" target="_blank" rel="noopener noreferrer">🗂️ HuggingFace · RobinChen2001/TinyStories-Zh-2M</a>
+      </div>
+
+      <div class="footer-nav">
+        <a href="../03-end-to-end-lm/index.html">← 回看 Step 03：端到端代码 × 公式精讲</a>
+        <a href="../04-roadmap/index.html">🗺️ 前往 Step 04：专题学习路线图 →</a>
+      </div>
+    </article>
+  </div>
+
+  <script defer src="../assets/sidebar-toggle.js"></script>
+  <script>
+  (function () {
+    const DATA = {"gpu":"NVIDIA GeForce RTX 5090","seq_len":256,"batch_size":64,"meta":{"dataset":"RobinChen2001/TinyStories-Zh-2M","vocab_size":8192,"eos_id":0,"train_stories":349991,"val_stories":2000,"train_tokens":45915649,"val_tokens":257554,"sample_probe":"从前，有一只小猫，它特别喜欢吃鱼。","sample_pieces":["从前","，","有一只小猫","，","它","特别","喜欢吃","鱼","。"],"prepare_sec":54.7},"order":["XS","S","M","L","L_3X"],"tierMeta":{"XS":{"short":"XS","badge":"0.56M · 1L","color":"#94a3b8","tag":"局部词频复读机","desc":"只有 1 层注意力、64 维隐层，几乎没有跨句工作记忆；虽已摆脱乱码，但频繁复读“猫/门门/获胜”，语病明显。"},"S":{"short":"S","badge":"2.95M · 4L","color":"#3b82f6","tag":"句法通顺 · 实体瞬间失忆","desc":"堆到 4 层后单句中文已经很顺口，引号对话成型；但写两句就忘了主角（开头小猫转眼变小鸟与虫子，小狗豆豆转眼变莉莉和南瓜）。"},"M":{"short":"M","badge":"11.41M · 6L","color":"#10b981","tag":"叙事拐点 · 荒诞萌感幻觉","desc":"6 层 × 384 维迎来明显涌现：能围绕同一场景展开问答互动（如“月亮在哪里”有问有答有结局），并出现可爱幻觉（“很辣的虫子”）。"},"L":{"short":"L (40M)","badge":"29.11M · 10L","color":"#f59e0b","tag":"起承转合初现 · 40M 欠训练","desc":"10 层 × 512 维已能编出“闪光钥匙→旧门→骑士”这类连贯奇幻情节；但 D/N 仅 1.37×（远低于 Chinchilla 20×），仍受数据饥饿制约。"},"L_3X":{"short":"L+ (120M)","badge":"29.11M · 3× 数据","color":"#7c3aed","tag":"Chinchilla 解锁 · 故事大王","desc":"一字未改 L 档的 29.11M 架构，只把训练语料加喂到 3 倍（120M tokens），Val Loss 立刻再次大幅跳水，角色追踪与情节收束明显升级！"}},"tiers":{"XS":{"name":"XS","label":"XS · 单层微缩（Step 03 级）","n_layers":1,"d_model":64,"n_heads":4,"d_ff":176,"total_params":563392,"non_emb_params":39104,"tokens_trained":39993344,"train_sec":15.4,"tokens_per_sec":2594072,"peak_vram_mb":1613.5,"final_val_loss":3.8155,"final_val_ppl":45.4,"approx_flops_6nd":135191580377088,"curve":[{"step":0,"tokens":0,"val_loss":9.0272,"val_ppl":8326.24},{"step":244,"tokens":3997696,"val_loss":5.3966,"val_ppl":220.66},{"step":488,"tokens":7995392,"val_loss":4.5433,"val_ppl":94},{"step":732,"tokens":11993088,"val_loss":4.2405,"val_ppl":69.44},{"step":976,"tokens":15990784,"val_loss":4.0765,"val_ppl":58.94},{"step":1220,"tokens":19988480,"val_loss":3.9886,"val_ppl":53.98},{"step":1464,"tokens":23986176,"val_loss":3.927,"val_ppl":50.75},{"step":1708,"tokens":27983872,"val_loss":3.8821,"val_ppl":48.53},{"step":1952,"tokens":31981568,"val_loss":3.8482,"val_ppl":46.91},{"step":2196,"tokens":35979264,"val_loss":3.8289,"val_ppl":46.01},{"step":2440,"tokens":39976960,"val_loss":3.8154,"val_ppl":45.4},{"step":2441,"tokens":39993344,"val_loss":3.8155,"val_ppl":45.4}],"samples":[{"prompt":"从前，有一只小猫，它特别喜欢吃鱼。有一天，","output":"从前，有一只小猫，它特别喜欢吃鱼。有一天，当猫玩耍时，一只顽皮的小鸟飞过。猫试图跳下来，但猫太深了。\n猫试图爬回头，但猫太重了。猫试了又试，还是够不着。最后，狗抓住了猫，猫开始追上。猫很害怕。\n猫决定帮助这只鸟。猫试图帮助猫。猫说：“我去找鸟的家。”猫想了想，说道：“我想为猫提供食物。”\n猫说：“不，这是我的！”但猫不听，但猫很害怕。猫很害怕了，逃跑了。\n猫很伤心。猫试图找到猫，猫跑掉了。猫又把猫夺走了。但猫和猫都安全了。猫知道树会永远关心猫。\n猫说：“谢谢你，猫！"},{"prompt":"在一个阳光明媚的早晨，小男孩小明背着书包走进森林，突然发现","output":"在一个阳光明媚的早晨，小男孩小明背着书包走进森林，突然发现发现就跑过去打开它。门门打开了，它开始摇晃。男人很害怕，但男孩却说：“别担心，莉莉。我做到了！我们会找到的。”男孩们同意了，他们都分享了他的玩具。孩子们很高兴，给男孩看了一头电影。男孩对这个男孩非常非常勇敢。男孩很高兴看到人们一起参加游戏。\n他们在公园里度过了很多美好的时光。他们甚至寻找很多有趣的事情。他们甚至有竞争力、获胜、获胜、获胜、获胜。"},{"prompt":"从前，有一只勇敢的小狗，名叫豆豆。它最喜欢和好朋友一起","output":"从前，有一只勇敢的小狗，名叫豆豆。它最喜欢和好朋友一起跑步和玩耍。有一天，米滕斯想学习如何跑得快，但她的朋友会赢，但她并没有更强。\n泰迪的比赛开始了，托托就赢得比赛。但速度太快了，但他却太重了。 Timy很伤心，但马说话，他有了一个主意。他想：“我可以先打打曲棍球杆，但是我要赢！”\n于是他尝试了，但距离越来越近，他却不小心踩到了球，他无法站起来。他摔倒了，被踩到了他的肌肉的轮胎。他绊倒了。\n幸运的是，他听到身后有声音。他被他了。他迅速，把他的轮胎撞了。他推到了山顶上，很快就消失了。他们很伤心，因为他无法离开。"},{"prompt":"夜深了，天上的月亮亮晶晶的。小女孩莉莉看着窗外，小声问妈妈：“","output":"夜深了，天上的月亮亮晶晶的。小女孩莉莉看着窗外，小声问妈妈：“我可以买冰淇淋吗？”\n妈妈微笑着说：“可以，我准备好了！”"}]},"S":{"name":"S","label":"S · 4 层小模型","n_layers":4,"d_model":192,"n_heads":6,"d_ff":512,"total_params":2950848,"non_emb_params":1377984,"tokens_trained":39993344,"train_sec":35.1,"tokens_per_sec":1140201,"peak_vram_mb":2137.4,"final_val_loss":2.8912,"final_val_ppl":18.01,"approx_flops_6nd":708085674934272,"curve":[{"step":0,"tokens":0,"val_loss":9.0505,"val_ppl":8522.49},{"step":244,"tokens":3997696,"val_loss":4.7624,"val_ppl":117.03},{"step":488,"tokens":7995392,"val_loss":3.8557,"val_ppl":47.26},{"step":732,"tokens":11993088,"val_loss":3.4714,"val_ppl":32.18},{"step":976,"tokens":15990784,"val_loss":3.2722,"val_ppl":26.37},{"step":1220,"tokens":19988480,"val_loss":3.1434,"val_ppl":23.18},{"step":1464,"tokens":23986176,"val_loss":3.06,"val_ppl":21.33},{"step":1708,"tokens":27983872,"val_loss":2.9902,"val_ppl":19.89},{"step":1952,"tokens":31981568,"val_loss":2.9439,"val_ppl":18.99},{"step":2196,"tokens":35979264,"val_loss":2.9109,"val_ppl":18.37},{"step":2440,"tokens":39976960,"val_loss":2.892,"val_ppl":18.03},{"step":2441,"tokens":39993344,"val_loss":2.8912,"val_ppl":18.01}],"samples":[{"prompt":"从前，有一只小猫，它特别喜欢吃鱼。有一天，","output":"从前，有一只小猫，它特别喜欢吃鱼。有一天，小鸟看到地上有一只又大又脏的虫子，就捡了起来。\n“嘿，小虫子，你在做什么？”小鸟问道。\n“我发现了一个，但它又小又黑，”虫子回答道。\n小鸟很好奇，问道：“什么样的？”\n“我想知道它们是怎么做的！”虫子回答道。\n小鸟环顾四周，发现地上有什么东西。声音是一个从洞里传来的仙女。\n“你好，小鸟，”小鸟说。 “你想成为我的朋友吗？”\n“是的，”小鸟回答道。 “不过你真的需要你的帮助。”\n于是，小鸟和虫子成了朋友。他们每天一起在花园里玩耍，小鸟会把虫子吓跑了它。"},{"prompt":"在一个阳光明媚的早晨，小男孩小明背着书包走进森林，突然发现","output":"在一个阳光明媚的早晨，小男孩小明背着书包走进森林，突然发现熊的栖息在那里。\n小男孩觉得熊很老，所以决定把熊赶走。小熊非常兴奋，他简直不敢相信自己的眼睛——已经准备好去冒险了！\n小男孩高兴极了，立刻就到外面去玩。他甚至向熊讲述了森林里的所有动物，并并希望它们能在那里。在熊的怀里充满了快乐的动作，他知道他很快就到达了探索森林，经历了一次有趣的冒险。"},{"prompt":"从前，有一只勇敢的小狗，名叫豆豆。它最喜欢和好朋友一起","output":"从前，有一只勇敢的小狗，名叫豆豆。它最喜欢和好朋友一起生活。有一天，一场大龙卷风来了，把豆豆吹走了。小姑娘很害怕，不知道该怎么办。\n她妈妈跑过来看到了南瓜。 “哦，不！我们必须逃走！”莉莉说。 “我们不能走出家，”她妈妈说。 “我们需要找到一种方法来帮助我们。”\n他们找啊找啊，直到太阳被雨淋湿了。暴风雨过后，小麦开始变得越来越大。 “哇！太酷了！我太小了！”妈妈惊呼道。 “妈妈，我太害怕了！”他们飞走了，很高兴能成为朋友。从那天起，他们再也没有爬过那棵老树。"},{"prompt":"夜深了，天上的月亮亮晶晶的。小女孩莉莉看着窗外，小声问妈妈：“","output":"夜深了，天上的月亮亮晶晶的。小女孩莉莉看着窗外，小声问妈妈：“那是什么声音？”\n她妈妈说：“那是一个巨人。巨人正在做梦。”莉莉觉得这太有趣了。她想到了巨人，但巨人却很紧张。\n莉莉说：“巨人先生，我害怕巨人。巨人可能会害怕你！”巨人微笑着，他们慢慢地离开了。"}]},"M":{"name":"M","label":"M · 6 层涌现拐点","n_layers":6,"d_model":384,"n_heads":6,"d_ff":1024,"total_params":11408256,"non_emb_params":8262528,"tokens_trained":39993344,"train_sec":54,"tokens_per_sec":740186,"peak_vram_mb":3310.4,"final_val_loss":2.6127,"final_val_ppl":13.64,"approx_flops_6nd":2737525839888384,"curve":[{"step":0,"tokens":0,"val_loss":9.0964,"val_ppl":8923.03},{"step":244,"tokens":3997696,"val_loss":4.3812,"val_ppl":79.93},{"step":488,"tokens":7995392,"val_loss":3.5658,"val_ppl":35.37},{"step":732,"tokens":11993088,"val_loss":3.225,"val_ppl":25.15},{"step":976,"tokens":15990784,"val_loss":3.0398,"val_ppl":20.9},{"step":1220,"tokens":19988480,"val_loss":2.8997,"val_ppl":18.17},{"step":1464,"tokens":23986176,"val_loss":2.8004,"val_ppl":16.45},{"step":1708,"tokens":27983872,"val_loss":2.7281,"val_ppl":15.3},{"step":1952,"tokens":31981568,"val_loss":2.6723,"val_ppl":14.47},{"step":2196,"tokens":35979264,"val_loss":2.6354,"val_ppl":13.95},{"step":2440,"tokens":39976960,"val_loss":2.6128,"val_ppl":13.64},{"step":2441,"tokens":39993344,"val_loss":2.6127,"val_ppl":13.64}],"samples":[{"prompt":"从前，有一只小猫，它特别喜欢吃鱼。有一天，","output":"从前，有一只小猫，它特别喜欢吃鱼。有一天，它看到了一只大虫子。虫子很小，有长长的尾巴。猫对虫子说：“你好，小虫子！我可以帮你吃鱼吗？”\n虫子不想吃鱼。它决定和它的朋友猫一起游泳。他们都去给虫子食物吃。但是，虫子很辣，很辣！猫不喜欢它，因为它太大了。\n牛、猫、狗都不喜欢辣。他们不喜欢辣的东西，但他们不想吃。于是，他们就一起游回家了。猫不喜欢辣，但她很高兴，因为她能帮助老鼠，而不仅仅是辣的东西。"},{"prompt":"在一个阳光明媚的早晨，小男孩小明背着书包走进森林，突然发现","output":"在一个阳光明媚的早晨，小男孩小明背着书包走进森林，突然发现书空了！他太兴奋了！他简直不敢相信自己的眼睛。现在已经很久以前了。"},{"prompt":"从前，有一只勇敢的小狗，名叫豆豆。它最喜欢和好朋友一起","output":"从前，有一只勇敢的小狗，名叫豆豆。它最喜欢和好朋友一起住在花园里。有一天，一只强大的老鼠来到花园看看他们发现了什么！\n老鼠很害怕，不知道该做什么。但后来，他看到一只小老鼠在哭泣。老鼠想帮助老鼠，所以他问：“小鸟，你为什么悲伤？”\n小鸟回答说：“我丢了我的家人，你能帮我找到他们吗？”\n老鼠想了一会儿，然后有了一个主意。他找到一棵长满叶子的树来筑巢。老鼠用他强壮的腿把树推到了安全的地方。老鼠很高兴，并感谢老鼠。从那天起，强大的老鼠知道，即使是一件好事，它也可以成为好朋友。"},{"prompt":"夜深了，天上的月亮亮晶晶的。小女孩莉莉看着窗外，小声问妈妈：“","output":"夜深了，天上的月亮亮晶晶的。小女孩莉莉看着窗外，小声问妈妈：“月亮在哪里？”她妈妈说：“我不知道，我们一起去找找。”他们东找西找，终于在一个又大又亮的夜晚找到了月亮。小女孩很高兴，说：“谢谢你，月亮。”"}]},"L":{"name":"L","label":"L · 10 层故事大王","n_layers":10,"d_model":512,"n_heads":8,"d_ff":1408,"total_params":29108736,"non_emb_params":24914432,"tokens_trained":39993344,"train_sec":112,"tokens_per_sec":356947,"peak_vram_mb":5478.1,"final_val_loss":2.5081,"final_val_ppl":12.28,"approx_flops_6nd":6984934153519104,"curve":[{"step":0,"tokens":0,"val_loss":9.1366,"val_ppl":9289.53},{"step":244,"tokens":3997696,"val_loss":4.355,"val_ppl":77.87},{"step":488,"tokens":7995392,"val_loss":3.5271,"val_ppl":34.03},{"step":732,"tokens":11993088,"val_loss":3.1692,"val_ppl":23.79},{"step":976,"tokens":15990784,"val_loss":2.9624,"val_ppl":19.34},{"step":1220,"tokens":19988480,"val_loss":2.8213,"val_ppl":16.8},{"step":1464,"tokens":23986176,"val_loss":2.7141,"val_ppl":15.09},{"step":1708,"tokens":27983872,"val_loss":2.6332,"val_ppl":13.92},{"step":1952,"tokens":31981568,"val_loss":2.5715,"val_ppl":13.09},{"step":2196,"tokens":35979264,"val_loss":2.5315,"val_ppl":12.57},{"step":2440,"tokens":39976960,"val_loss":2.5076,"val_ppl":12.28},{"step":2441,"tokens":39993344,"val_loss":2.5081,"val_ppl":12.28}],"samples":[{"prompt":"从前，有一只小猫，它特别喜欢吃鱼。有一天，","output":"从前，有一只小猫，它特别喜欢吃鱼。有一天，她遇到了一只友善的松鼠，名叫杰瑞。杰瑞问本尼：“你长大后想做什么？”\n本尼回答说：“我想知道生活是什么。”\n有一天，杰瑞决定为提米举办一场竞赛，因为他非常擅长赛跑。他练习又跑，很快他就能跑得尽可能快。比赛开始了，杰瑞和杰瑞尽可能快地跑着。\n比赛开始了，杰瑞尽可能快地跑着。他尽可能快地跑着，但杰瑞跑得太快，掉进了池塘里。他迅速抓住杰瑞，把他从池塘里救了出来。杰瑞很高兴回到家，并感谢杰瑞的帮助。"},{"prompt":"在一个阳光明媚的早晨，小男孩小明背着书包走进森林，突然发现","output":"在一个阳光明媚的早晨，小男孩小明背着书包走进森林，突然发现森林里有东西闪闪发光。那是一把钥匙！小男孩把钥匙插入锁孔。他一拉一拉，发现一扇他以前从未见过的旧门。\n他走近门，想看看门前有什么。门开了，打开了！里面，一位勇敢的骑士出现在他的面前。\n骑士说：“这个房间很神秘，是打开锁，门锁着，你能打开它吗？”\n小男孩笑道：“当然了，我会打开，看看里面有什么。”\n骑士打开了锁，里面是他的仿佛保守了咒语。他自豪地向城堡，向前走，感谢他的勇敢和冒险。\n然后他开门，向前挥手告别。\n最后，他挥手告别，各自回到了山洞"},{"prompt":"从前，有一只勇敢的小狗，名叫豆豆。它最喜欢和好朋友一起","output":"从前，有一只勇敢的小狗，名叫豆豆。它最喜欢和好朋友一起生活在森林里。有一天，煎饼和豆子在花园里玩耍时，发现了一块又大又硬的石头。\n煎饼对他们来说太重了，因为他们搬不动。但随后，大汉走过来，看着煎饼。他想用石头做一顿美味的晚餐。\n煎饼人知道该怎么做。他们把所有的材料混合在一起，制作了一大锅汤。当汤煮的时候，煎饼员们来了，大家一起吃。\n煎饼做好了，大家吃饱了，都感觉很幸福。从那天起，煎饼就被称为森林里最大、最勇敢的煎饼师。每周，煎饼都会变得勇敢，做自己自己所做的事情。"},{"prompt":"夜深了，天上的月亮亮晶晶的。小女孩莉莉看着窗外，小声问妈妈：“","output":"夜深了，天上的月亮亮晶晶的。小女孩莉莉看着窗外，小声问妈妈：“那是什么声音？”\n妈妈说：“这是一个发光的小星星，它会发光。”\n小女孩点点头，抬头仰望天空。她抬头看了看天空，看到了明亮的星星。她微笑着点点头。\n那年龄十月夜的天空充满了明亮的光芒。她微笑着，知道这是一颗真正的星星。"}]},"L_3X":{"name":"L_3X","label":"L+ · 同架构 3× 数据（Chinchilla）","n_layers":10,"d_model":512,"n_heads":8,"d_ff":1408,"total_params":29108736,"non_emb_params":24914432,"tokens_trained":119996416,"train_sec":328,"tokens_per_sec":365877,"peak_vram_mb":5477,"final_val_loss":2.1674,"final_val_ppl":8.74,"approx_flops_6nd":20957663965741056,"curve":[{"step":0,"tokens":0,"val_loss":9.1366,"val_ppl":9289.53},{"step":732,"tokens":11993088,"val_loss":3.2101,"val_ppl":24.78},{"step":1464,"tokens":23986176,"val_loss":2.77,"val_ppl":15.96},{"step":2196,"tokens":35979264,"val_loss":2.5785,"val_ppl":13.18},{"step":2928,"tokens":47972352,"val_loss":2.4651,"val_ppl":11.77},{"step":3660,"tokens":59965440,"val_loss":2.374,"val_ppl":10.74},{"step":4392,"tokens":71958528,"val_loss":2.3092,"val_ppl":10.07},{"step":5124,"tokens":83951616,"val_loss":2.2509,"val_ppl":9.5},{"step":5856,"tokens":95944704,"val_loss":2.2116,"val_ppl":9.13},{"step":6588,"tokens":107937792,"val_loss":2.184,"val_ppl":8.88},{"step":7320,"tokens":119930880,"val_loss":2.1674,"val_ppl":8.74},{"step":7324,"tokens":119996416,"val_loss":2.1674,"val_ppl":8.74}],"samples":[{"prompt":"从前，有一只小猫，它特别喜欢吃鱼。有一天，","output":"从前，有一只小猫，它特别喜欢吃鱼。有一天，她看到桌子上有一大块鱼，想吃它们。但桌子太高了，她够不着。她试了又试，但就是拿不到鱼。\n正当她准备放弃的时候，她的哥哥进来了，看到了她。他走到她面前说：“我来帮你拿鱼。”他从桌子底下爬了出来，给她拿了一个小盒子。他把盒子放在架子旁边，让莉莉在上面放一些鱼。\n莉莉很高兴，并感谢她的哥哥。她吃了鱼，感觉很饱。她吃饱了肚子，又睡着了。从那天起，莉莉就一直记得使用她心爱的技能，永不放弃。"},{"prompt":"在一个阳光明媚的早晨，小男孩小明背着书包走进森林，突然发现","output":"在一个阳光明媚的早晨，小男孩小明背着书包走进森林，突然发现森林里发生了意想不到的事情。天空中出现了一道巨大的彩虹！\n他惊恐地尖叫着，但随后他听到了一个声音。 “你在干什么？”一只小松鼠说道。小明松树回答道：“我想我只是好奇，想看看彩虹，但我不知道怎么去那里。”\n小明松树想了想，说道：“我们一起来看看吧！”于是小精松树和小松鼠踏上了寻找彩虹的冒险之旅。\n他们顺着彩虹的尽头走到了一起。小明松树慢慢地走着，向彩虹处走去。他简直不敢相信自己所看到的！\n小明松树和它的新朋友一起经历了一次奇妙的旅程，直到回到家。小明松树和新认识的新朋友很高兴再次聚在一起。"},{"prompt":"从前，有一只勇敢的小狗，名叫豆豆。它最喜欢和好朋友一起","output":"从前，有一只勇敢的小狗，名叫豆豆。它最喜欢和好朋友一起散步了。\n有一天，豆豆去散步。它看到了很多东西。豆子看到岩石、鲜花和大树。豆子非常高兴。\n但随后，豆子就累了。它打着哈欠，叹了口气。干了之后，豆子就躺在阳光下休息。豆子睡得很香，梦想着和它的朋友一起散步。"},{"prompt":"夜深了，天上的月亮亮晶晶的。小女孩莉莉看着窗外，小声问妈妈：“","output":"夜深了，天上的月亮亮晶晶的。小女孩莉莉看着窗外，小声问妈妈：“月亮是什么？”\n她妈妈微笑着告诉她：“月亮就像天空中的一道美丽的光。它让地面闪闪发光，就像你一样。”\n莉莉对这个月亮的光彩感到惊讶。她看着月亮，脸上露出灿烂的笑容。"}]}}};
+    const ORDER = DATA.order;
+    const META = DATA.tierMeta;
+
+    function escHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    // ==================== 1. Interactive SVG Scaling Charts ====================
+    const chartMount = document.getElementById("chartMount");
+    const chartLegend = document.getElementById("chartLegend");
+    const chartCaption = document.getElementById("chartCaption");
+    const chartTabs = document.getElementById("chartTabs");
+
+    function renderChart(mode) {
+      const W = 760, H = 340;
+      const pad = { l: 64, r: 30, t: 24, b: 48 };
+      const pw = W - pad.l - pad.r;
+      const ph = H - pad.t - pad.b;
+
+      let svgParts = [];
+      svgParts.push('<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="display:block;min-width:560px;" role="img" aria-label="Scaling Law 实测曲线图">');
+
+      if (mode === "tokens") {
+        const maxTokM = Math.max.apply(null, ORDER.map(function (k) { return DATA.tiers[k].tokens_trained / 1e6; }));
+        const yMin = 2.0, yMax = 5.8;
+        const sx = function (tokM) { return pad.l + (tokM / maxTokM) * pw; };
+        const sy = function (loss) {
+          const clamped = Math.max(yMin, Math.min(yMax, loss));
+          return pad.t + ((yMax - clamped) / (yMax - yMin)) * ph;
+        };
+
+        // Grid
+        for (let yv = 2.0; yv <= 5.51; yv += 0.5) {
+          const py = sy(yv);
+          svgParts.push('<line x1="' + pad.l + '" y1="' + py.toFixed(1) + '" x2="' + (W - pad.r) + '" y2="' + py.toFixed(1) + '" stroke="#e2e8f0" stroke-dasharray="3,3"/>');
+          svgParts.push('<text x="' + (pad.l - 9) + '" y="' + (py + 4).toFixed(1) + '" text-anchor="end" font-size="11.5" fill="#64748b" font-family="ui-monospace,monospace">' + yv.toFixed(1) + '</text>');
+        }
+        const xTicks = maxTokM > 60 ? [0, 20, 40, 60, 80, 100, 120] : [0, 10, 20, 30, 40];
+        xTicks.forEach(function (xv) {
+          if (xv > maxTokM + 1) return;
+          const px = sx(xv);
+          svgParts.push('<line x1="' + px.toFixed(1) + '" y1="' + pad.t + '" x2="' + px.toFixed(1) + '" y2="' + (H - pad.b) + '" stroke="#f1f5f9"/>');
+          svgParts.push('<text x="' + px.toFixed(1) + '" y="' + (H - pad.b + 18) + '" text-anchor="middle" font-size="11.5" fill="#64748b" font-family="ui-monospace,monospace">' + xv + 'M</text>');
+        });
+
+        // 40M reference line
+        const x40 = sx(40);
+        svgParts.push('<line x1="' + x40.toFixed(1) + '" y1="' + pad.t + '" x2="' + x40.toFixed(1) + '" y2="' + (H - pad.b) + '" stroke="#cbd5e1" stroke-width="1.3" stroke-dasharray="5,4"/>');
+        svgParts.push('<text x="' + (x40 + 5).toFixed(1) + '" y="' + (pad.t + 14) + '" font-size="11" fill="#64748b" font-weight="700">40M 同预算对照线</text>');
+
+        // Curves (skip step 0 at ~9.0 so 2.0-5.8 detail is crystal clear)
+        ORDER.forEach(function (k) {
+          const t = DATA.tiers[k];
+          const col = META[k].color;
+          const pts = t.curve.filter(function (pt) { return pt.tokens > 0; });
+          const d = pts.map(function (pt, idx) {
+            return (idx === 0 ? "M " : "L ") + sx(pt.tokens / 1e6).toFixed(1) + " " + sy(pt.val_loss).toFixed(1);
+          }).join(" ");
+          svgParts.push('<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + (k === "L_3X" ? "3.2" : "2.4") + '" stroke-linecap="round" stroke-linejoin="round"/>');
+          pts.forEach(function (pt, idx) {
+            const cx = sx(pt.tokens / 1e6).toFixed(1);
+            const cy = sy(pt.val_loss).toFixed(1);
+            const r = idx === pts.length - 1 ? 4.8 : 2.6;
+            svgParts.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + col + '"><title>' + META[k].short + ' @ ' + (pt.tokens / 1e6).toFixed(1) + 'M tokens: Val Loss = ' + pt.val_loss + ' (PPL ' + pt.val_ppl + ')</title></circle>');
+          });
+          const last = pts[pts.length - 1];
+          const lx = sx(last.tokens / 1e6);
+          const ly = sy(last.val_loss);
+          const anchor = lx > W - 95 ? "end" : "start";
+          const dx = anchor === "end" ? -8 : 8;
+          const dy = k === "L" ? 13 : (k === "M" ? -6 : 4);
+          svgParts.push('<text x="' + (lx + dx).toFixed(1) + '" y="' + (ly + dy).toFixed(1) + '" text-anchor="' + anchor + '" font-size="11.5" font-weight="800" fill="' + col + '">' + META[k].short + ' (' + last.val_loss.toFixed(2) + ')</text>');
+        });
+
+        svgParts.push('<text x="' + (pad.l + pw / 2) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">训练已见 Token 数 D（百万 Tokens，跳过第 0 步初始随机值 ~9.05）</text>');
+        svgParts.push('<text x="16" y="' + (pad.t + ph / 2) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#334155" transform="rotate(-90 16 ' + (pad.t + ph / 2) + ')">验证集 Loss（越低越好）</text>');
+
+        chartCaption.innerHTML = "<strong>看点：</strong>前 40M Tokens 内，更大模型每一步的验证集 Loss 都严格压制小模型；但到了 40M 处，<code>L (29.1M)</code> 远远没吃饱，继续喂到 120M（<code>L+</code> 紫线）后 Loss 一路再往下砸，直接拉大与 <code>M</code> 的代差！";
+
+      } else if (mode === "logN") {
+        const logNMin = Math.log10(4e5), logNMax = Math.log10(5e7);
+        const logLMin = Math.log10(2.0), logLMax = Math.log10(4.2);
+        const sx = function (n) { return pad.l + ((Math.log10(n) - logNMin) / (logNMax - logNMin)) * pw; };
+        const sy = function (l) { return pad.t + ((logLMax - Math.log10(l)) / (logLMax - logLMin)) * ph; };
+
+        [2.0, 2.3, 2.6, 3.0, 3.5, 4.0].forEach(function (yv) {
+          const py = sy(yv);
+          svgParts.push('<line x1="' + pad.l + '" y1="' + py.toFixed(1) + '" x2="' + (W - pad.r) + '" y2="' + py.toFixed(1) + '" stroke="#e2e8f0" stroke-dasharray="3,3"/>');
+          svgParts.push('<text x="' + (pad.l - 9) + '" y="' + (py + 4).toFixed(1) + '" text-anchor="end" font-size="11.5" fill="#64748b" font-family="ui-monospace,monospace">' + yv.toFixed(1) + '</text>');
+        });
+        [5e5, 1e6, 3e6, 1e7, 3e7].forEach(function (xv) {
+          const px = sx(xv);
+          const lbl = xv >= 1e6 ? (xv / 1e6) + "M" : (xv / 1e3) + "K";
+          svgParts.push('<line x1="' + px.toFixed(1) + '" y1="' + pad.t + '" x2="' + px.toFixed(1) + '" y2="' + (H - pad.b) + '" stroke="#f1f5f9"/>');
+          svgParts.push('<text x="' + px.toFixed(1) + '" y="' + (H - pad.b + 18) + '" text-anchor="middle" font-size="11.5" fill="#64748b" font-family="ui-monospace,monospace">' + lbl + '</text>');
+        });
+
+        // Fixed 40M line: XS -> S -> M -> L
+        const fixedKeys = ["XS", "S", "M", "L"].filter(function (k) { return DATA.tiers[k]; });
+        const dFixed = fixedKeys.map(function (k, idx) {
+          const t = DATA.tiers[k];
+          return (idx === 0 ? "M " : "L ") + sx(t.total_params).toFixed(1) + " " + sy(t.final_val_loss).toFixed(1);
+        }).join(" ");
+        svgParts.push('<path d="' + dFixed + '" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-dasharray="6,4"/>');
+
+        // Vertical arrow L -> L_3X if present
+        if (DATA.tiers.L && DATA.tiers.L_3X) {
+          const xL = sx(DATA.tiers.L.total_params);
+          const yL = sy(DATA.tiers.L.final_val_loss);
+          const yL3 = sy(DATA.tiers.L_3X.final_val_loss);
+          svgParts.push('<line x1="' + xL.toFixed(1) + '" y1="' + (yL + 7).toFixed(1) + '" x2="' + xL.toFixed(1) + '" y2="' + (yL3 - 8).toFixed(1) + '" stroke="#7c3aed" stroke-width="2.6" stroke-dasharray="4,3"/>');
+          svgParts.push('<text x="' + (xL - 10).toFixed(1) + '" y="' + ((yL + yL3) / 2 + 4).toFixed(1) + '" text-anchor="end" font-size="11.5" font-weight="800" fill="#7c3aed">同参数加喂 3× 数据 (-' + (DATA.tiers.L.final_val_loss - DATA.tiers.L_3X.final_val_loss).toFixed(2) + ')</text>');
+        }
+
+        ORDER.forEach(function (k) {
+          const t = DATA.tiers[k];
+          const col = META[k].color;
+          const cx = sx(t.total_params);
+          const cy = sy(t.final_val_loss);
+          svgParts.push('<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="6.5" fill="' + col + '" stroke="#fff" stroke-width="2"><title>' + META[k].short + ': N=' + (t.total_params / 1e6).toFixed(2) + 'M, D=' + (t.tokens_trained / 1e6).toFixed(1) + 'M, Val Loss=' + t.final_val_loss + '</title></circle>');
+          const dy = k === "L_3X" ? 19 : -11;
+          const anchor = cx > W - 110 ? "end" : "middle";
+          svgParts.push('<text x="' + cx.toFixed(1) + '" y="' + (cy + dy).toFixed(1) + '" text-anchor="' + anchor + '" font-size="11.5" font-weight="800" fill="' + col + '">' + META[k].short + ' (' + t.final_val_loss.toFixed(2) + ')</text>');
+        });
+
+        svgParts.push('<text x="' + (pad.l + pw / 2) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">总参数量 N（对数刻度 Log₁₀）</text>');
+        svgParts.push('<text x="16" y="' + (pad.t + ph / 2) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#334155" transform="rotate(-90 16 ' + (pad.t + ph / 2) + ')">最终验证集 Loss（对数刻度）</text>');
+
+        chartCaption.innerHTML = "<strong>看点（经典 Log-Log 弯曲）：</strong>如果数据无限充足，Log-Log 图会呈一条笔直向下的幂律直线；但在固定 40M 数据下，黑虚线在 <code>M → L</code> 处明显变平（撞上了 B/D<sup>β</sup> 数据瓶颈）。而把 <code>L</code> 加喂 3× 数据后，紫点垂直下坠，重新回到了幂律直线的延线上！";
+
+      } else {
+        // logC = log10(6 * N * D)
+        let allC = [];
+        ORDER.forEach(function (k) {
+          const t = DATA.tiers[k];
+          t.curve.forEach(function (pt) {
+            if (pt.tokens > 0) allC.push(6 * t.total_params * pt.tokens);
+          });
+        });
+        const logCMin = Math.floor(Math.log10(Math.min.apply(null, allC)) * 2) / 2;
+        const logCMax = Math.ceil(Math.log10(Math.max.apply(null, allC)) * 2) / 2;
+        const yMin = 2.0, yMax = 5.6;
+        const sx = function (c) { return pad.l + ((Math.log10(c) - logCMin) / (logCMax - logCMin)) * pw; };
+        const sy = function (l) {
+          const cl = Math.max(yMin, Math.min(yMax, l));
+          return pad.t + ((yMax - cl) / (yMax - yMin)) * ph;
+        };
+
+        for (let yv = 2.0; yv <= 5.51; yv += 0.5) {
+          const py = sy(yv);
+          svgParts.push('<line x1="' + pad.l + '" y1="' + py.toFixed(1) + '" x2="' + (W - pad.r) + '" y2="' + py.toFixed(1) + '" stroke="#e2e8f0" stroke-dasharray="3,3"/>');
+          svgParts.push('<text x="' + (pad.l - 9) + '" y="' + (py + 4).toFixed(1) + '" text-anchor="end" font-size="11.5" fill="#64748b" font-family="ui-monospace,monospace">' + yv.toFixed(1) + '</text>');
+        }
+        for (let e = Math.ceil(logCMin); e <= Math.floor(logCMax); e += 1) {
+          const px = sx(Math.pow(10, e));
+          svgParts.push('<line x1="' + px.toFixed(1) + '" y1="' + pad.t + '" x2="' + px.toFixed(1) + '" y2="' + (H - pad.b) + '" stroke="#f1f5f9"/>');
+          svgParts.push('<text x="' + px.toFixed(1) + '" y="' + (H - pad.b + 18) + '" text-anchor="middle" font-size="11.5" fill="#64748b" font-family="ui-monospace,monospace">10^' + e + '</text>');
+        }
+
+        ORDER.forEach(function (k) {
+          const t = DATA.tiers[k];
+          const col = META[k].color;
+          const pts = t.curve.filter(function (pt) { return pt.tokens > 0; });
+          const d = pts.map(function (pt, idx) {
+            return (idx === 0 ? "M " : "L ") + sx(6 * t.total_params * pt.tokens).toFixed(1) + " " + sy(pt.val_loss).toFixed(1);
+          }).join(" ");
+          svgParts.push('<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + (k === "L_3X" ? "3.2" : "2.4") + '" stroke-linecap="round"/>');
+          const last = pts[pts.length - 1];
+          const cx = sx(6 * t.total_params * last.tokens);
+          const cy = sy(last.val_loss);
+          svgParts.push('<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="5" fill="' + col + '"/>');
+          const anchor = cx > W - 95 ? "end" : "start";
+          svgParts.push('<text x="' + (cx + (anchor === "end" ? -8 : 8)).toFixed(1) + '" y="' + (cy + 4).toFixed(1) + '" text-anchor="' + anchor + '" font-size="11.5" font-weight="800" fill="' + col + '">' + META[k].short + '</text>');
+        });
+
+        svgParts.push('<text x="' + (pad.l + pw / 2) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">累计训练算力 C ≈ 6ND（FLOPs，对数刻度）</text>');
+        svgParts.push('<text x="16" y="' + (pad.t + ph / 2) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#334155" transform="rotate(-90 16 ' + (pad.t + ph / 2) + ')">验证集 Loss（越低越好）</text>');
+
+        chartCaption.innerHTML = "<strong>看点（Chinchilla 下包络线）：</strong>把不同模型画在同一条算力轴 <code>C ≈ 6ND</code> 上，你会发现每个算力区间都有各自的“最划算模型尺寸”：算力低时小模型更快到达低 Loss，算力充裕时大模型的下包络线才真正接管领先位置！";
+      }
+
+      // Axes
+      svgParts.push('<line x1="' + pad.l + '" y1="' + pad.t + '" x2="' + pad.l + '" y2="' + (H - pad.b) + '" stroke="#94a3b8" stroke-width="1.3"/>');
+      svgParts.push('<line x1="' + pad.l + '" y1="' + (H - pad.b) + '" x2="' + (W - pad.r) + '" y2="' + (H - pad.b) + '" stroke="#94a3b8" stroke-width="1.3"/>');
+      svgParts.push("</svg>");
+
+      chartMount.innerHTML = svgParts.join("");
+      chartLegend.innerHTML = ORDER.map(function (k) {
+        return '<span class="legend-item"><span class="legend-line" style="background:' + META[k].color + '"></span>' + META[k].short + " · " + META[k].badge + "</span>";
+      }).join("");
+    }
+
+    chartTabs.addEventListener("click", function (e) {
+      const btn = e.target.closest(".tab-btn");
+      if (!btn) return;
+      chartTabs.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      renderChart(btn.getAttribute("data-mode"));
+    });
+    renderChart("tokens");
+
+    // ==================== 2. Interactive 5-Tier Story Comparator ====================
+    const promptTabs = document.getElementById("promptTabs");
+    const storyGrid = document.getElementById("storyGrid");
+    const promptLabels = [
+      "🐱 1. 小猫爱吃鱼（致敬 Step 01）",
+      "🌲 2. 小明走进森林",
+      "🐶 3. 勇敢的小狗豆豆",
+      "🌙 4. 窗外的月亮与妈妈",
+    ];
+
+    promptTabs.innerHTML = promptLabels.map(function (lbl, idx) {
+      return '<button class="tab-btn' + (idx === 0 ? " active" : "") + '" data-pidx="' + idx + '">' + escHtml(lbl) + "</button>";
+    }).join("");
+
+    function renderStories(pidx) {
+      storyGrid.innerHTML = ORDER.map(function (k) {
+        const t = DATA.tiers[k];
+        const m = META[k];
+        const sample = t.samples[pidx] || { prompt: "", output: "" };
+        const p = sample.prompt || "";
+        const full = sample.output || "";
+        const rest = full.indexOf(p) === 0 ? full.slice(p.length) : full;
+        const featured = k === "L_3X" ? " featured" : "";
+        return (
+          '<div class="story-card' + featured + '">' +
+            '<div class="story-head">' +
+              '<div class="story-tier"><span class="tier-dot" style="background:' + m.color + '"></span>' + escHtml(m.short) + ' · ' + escHtml(m.badge) + '</div>' +
+              '<div class="story-metrics">Loss ' + t.final_val_loss.toFixed(2) + ' · PPL ' + t.final_val_ppl.toFixed(1) + '</div>' +
+            '</div>' +
+            '<span class="story-tag">' + escHtml(m.tag) + '</span>' +
+            '<div class="story-text"><span class="story-prompt">' + escHtml(p) + '</span>' + escHtml(rest) + '</div>' +
+            '<div class="story-note">' + escHtml(m.desc) + '</div>' +
+          '</div>'
+        );
+      }).join("");
+    }
+
+    promptTabs.addEventListener("click", function (e) {
+      const btn = e.target.closest(".tab-btn");
+      if (!btn) return;
+      promptTabs.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      renderStories(Number(btn.getAttribute("data-pidx")));
+    });
+    renderStories(0);
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,347 @@
+      <!-- Section 6 -->
+      <h2 id="sec6"><span class="sec-no">06</span>输出头、文字接龙答案与交叉熵 Loss</h2>
+      <p>
+        <strong>单纯在内部完成理解足够了吗？还不够——走出 Transformer Block 的 8 维向量 $h_t \in \mathbb{R}^8$ 对人类而言全是黑箱数字，怎么把它解码成人类能看懂的语言？</strong>像人说话一样，<strong>一个词一个词往外吐</strong>是最简单的方式！下一个吐出的词一定落在词表里，怎么选出是哪一个？给词表上每个词算一个<strong>概率</strong>，取概率最高的词。我们缺少的只是一个把内部理解向量映射到词表打分的变换——它可能是非线性的，但<strong>毕竟线性最简单，我们就先猜一层线性映射（LM Head）</strong>：
+      </p>
+      <ol>
+        <li><strong>输出头（LM Head，Language Modeling Head 语言模型输出头）</strong>：乘以一个 $8 \times 12$ 的矩阵 $W_{\text{out}}$ 并加偏置 $b_{\text{out}}$，得到 12 个实数得分（称为 <strong>Logits</strong> $z_t \in \mathbb{R}^{12}$）。分数越高代表模型越觉得这个词该出现。</li>
+        <li><strong>Softmax 变概率</strong>：$\hat{p}_t(v) = \frac{e^{z_{t,v}}}{\sum_{u=0}^{11} e^{z_{t,u}}}$，把 12 个得分转成和为 1 的概率分布。</li>
+      </ol>
+      <p style="font-size:13.5px;color:var(--text-3);margin-top:-6px;">
+        ⚖️ <em>工程妥协选读：把 $h_t$ 映射到词表得分只用了一层纯线性矩阵 $W_{\text{out}}$，它并非理论最优（ICLR 2018 证明线性输出头存在低秩 <strong>Softmax Bottleneck</strong>，且有过 Mixture of Softmaxes 等非线性探索）；主流大模型坚持纯线性，是为了在超大词表（如 128k）下控住显存与算力、把非线性预算留给主干 FFN，并支持与词嵌入共享权重：</em>
+        <a class="paper-chip" href="lm-head-linear.html">⚖️ 延伸阅读：线性 LM Head 的理论瓶颈与工程妥协 →</a>
+        <a class="paper-chip" href="https://arxiv.org/abs/1711.03953" target="_blank" rel="noopener noreferrer">📄 Softmax Bottleneck 论文 (arXiv:1711.03953) ↗</a>
+      </p>
+
+      <h3>6.1 训练时的标准答案从哪来？—— 一句话天然拆出 5 道“文字接龙”题！</h3>
+      <p>
+        现在自然会产生一个问题：模型每个位置都给出了一套预测概率，那<strong>拿什么当“标准答案”来给它打分纠错呢？</strong>
+      </p>
+      <p>
+        语言模型学的本领是<strong>文字接龙（给定上文、猜下一个词）</strong>。拿一句完整的语料 <code>&lt;BOS&gt; 小猫 喜欢 吃 鱼 &lt;EOS&gt;</code>，它本身就自带 5 道现成的填空题：
+      </p>
+      <ul>
+        <li>第 0 题：只看 <code>&lt;BOS&gt;</code> → 应该接 <strong>小猫</strong></li>
+        <li>第 1 题：只看 <code>&lt;BOS&gt; 小猫</code> → 应该接 <strong>喜欢</strong></li>
+        <li>第 2 题：只看 <code>&lt;BOS&gt; 小猫 喜欢</code> → 应该接 <strong>吃</strong></li>
+        <li>第 3 题：只看 <code>&lt;BOS&gt; 小猫 喜欢 吃</code> → 应该接 <strong>鱼</strong></li>
+        <li>第 4 题：只看 <code>&lt;BOS&gt; 小猫 喜欢 吃 鱼</code> → 应该接 <strong>&lt;EOS&gt;</strong></li>
+      </ul>
+      <p>
+        多亏了第 03 节的<strong>因果掩码（Causal Mask）</strong>——位置 0 看不到后面、位置 1 只看前 2 个词、位置 3 只看前 4 个词……所以我们<strong>不需要把句子拆成 5 条分别喂进模型</strong>！只需要把前 5 个词 <code>[&lt;BOS&gt;, 小猫, 喜欢, 吃, 鱼]</code> 一次性送进去，5 个位置的输出就恰好同时在做上面 5 道题！把 5 道题的标准答案排成一行，就是 <code>[小猫, 喜欢, 吃, 鱼, &lt;EOS&gt;]</code>——也就是把输入整体往后错开一位（代码里写起来就是极其简洁的 <code>x = seq[:-1]</code>、<code>y = seq[1:]</code>）：
+      </p>
+
+      <div class="lab-box">
+        <div class="lab-header">
+          <div class="lab-title">🧪 交互感知 2：一句话如何一次并行变成 5 道“文字接龙”填空题</div>
+          <span class="lab-badge">点击切换句子</span>
+        </div>
+        <div class="btn-row" id="shiftSentBtns"></div>
+        <div style="font-size:13px;font-weight:750;color:var(--text-3);margin-bottom:4px;">一次喂给模型的输入 <code>x = seq[:-1]</code>（靠因果掩码，每个位置只能看见自己和左边）：</div>
+        <div class="tok-row" id="tokInputRow"></div>
+        <div style="font-size:13px;font-weight:750;color:#15803d;margin:10px 0 4px;">每个位置对应的接龙标准答案 <code>y = seq[1:]</code>（正好是原句紧跟在后面的那个词）：</div>
+        <div class="tok-row" id="tokTargetRow"></div>
+        <p style="font-size:13px;color:var(--text-3);margin:10px 0 0;">
+          💡 <strong>为什么大模型不需要人工标注就能读完整个互联网？</strong>因为任何一段人类写好的文章，天然就能像这样自动切成无数对 <code>(前文 x, 下一个词 y)</code>——这就是所谓<strong>自监督预训练（Self-Supervised Pre-training）</strong>！
+        </p>
+      </div>
+
+      <h3>6.2 交叉熵 Loss 的直觉从哪来？—— 说有意义的话本质上是一场「熵减」</h3>
+      <p>
+        胡言乱语就像热力学里的<strong>布朗运动</strong>：词表里每个词乱撞一气、混乱度（熵）拉满，毫无信息价值；而<strong>说出有逻辑、有意义的话，本质上就是不断「熵减」</strong>——让正确答案的概率越来越笃定、分布越来越有序。交叉熵正是这把衡量“距离说人话还有多混乱”的尺子：
+      </p>
+      <p>
+        很多初学者第一次见到“交叉熵（Cross-Entropy）”都会发怵：好端端的训练，为什么偏要对概率取个负对数 $-\log \hat{p}_t(y_t)$？其实它的直觉非常朴素——<strong>一切都从“条件概率”出发</strong>，只需三步就能自然推出来：
+      </p>
+      <div class="callout concrete">
+        <div class="callout-title">🎲 直觉从哪来？从「条件概率」一步步推到交叉熵</div>
+        <ol style="margin:0;padding-left:20px;">
+          <li style="margin-bottom:8px;">
+            <strong>第一步：整句话出现的概率 = 一连串「条件概率」的连乘（链式法则）</strong><br/>
+            训练语言模型最直白的心愿，就是<strong>让语料里每一句真实人话在模型眼里出现的概率越大越好</strong>（极大似然估计，MLE）。由于语言模型每次只根据前文预测下一个词，位置 $t$ 给正确答案 $y_t$ 打出的概率 $\hat{p}_t(y_t)$，本质上就是<strong>条件概率</strong> $P_\theta(y_t \mid x_0, \dots, x_t)$。由概率论链式法则，整句话 <code>&lt;BOS&gt; 小猫 喜欢 吃 鱼 &lt;EOS&gt;</code> 连续接对的概率，就是 5 步条件概率相乘：
+            <div class="math-block">$$P_\theta(\text{小猫},\text{喜欢},\text{吃},\text{鱼},\text{<EOS>} \mid \text{<BOS>}) = \underbrace{\hat{p}_0(\text{小猫})}_{P(\text{小猫}\mid\text{<BOS>})} \times \underbrace{\hat{p}_1(\text{喜欢})}_{P(\text{喜欢}\mid\text{<BOS> 小猫})} \times \cdots \times \underbrace{\hat{p}_4(\text{<EOS>})}_{P(\text{<EOS>}\mid\text{…鱼})} = \prod_{t=0}^{4} \hat{p}_t(y_t)$$</div>
+          </li>
+          <li style="margin-bottom:8px;">
+            <strong>第二步：为什么取 $-\log$？（连乘变连加 + 变成“惊讶度/惩罚分”）</strong><br/>
+            直接连乘一大串小数会带来两个工程灾难：1000 个词的 $0.1^{1000}$ 会立刻<strong>浮点下溢成 0</strong>，且连乘求导极难。因为 $\log$ 是严格单调递增函数，最大化 $\prod_t \hat{p}_t(y_t)$ 与最大化 $\sum_t \log \hat{p}_t(y_t)$ <strong>完全等价</strong>，瞬间把连乘拆成每个位置独立的连加！再加个负号变成正的“损失”（信息论称为<strong>惊讶度 Surprisal</strong>）：
+            <br/>• 模型猜得很准（$\hat{p}_t(y_t)=0.99$）：$-\log 0.99 \approx 0.01$（几乎不罚）；
+            <br/>• 刚初始化瞎蒙（12 个词均分 $1/12$）：$-\log(1/12) = \ln 12 \approx 2.48$（正好对应下节开训时的初始 Loss ~2.5！）；
+            <br/>• 自信猜错（只给正确答案 $0.001$）：$-\log 0.001 \approx 6.91$（重罚，强迫梯度猛烈纠偏！）。
+          </li>
+          <li style="margin-bottom:0;">
+            <strong>第三步：为什么它正好叫「交叉熵」？（打通概率论与信息论）</strong><br/>
+            把单句 5 个位置的负对数条件概率求平均（不让长句天然比短句 Loss 大），就得到<strong>负对数似然（NLL）</strong>，也就是单样本的<strong>交叉熵损失</strong>：
+            <div class="math-block">$$\mathcal{L} = -\frac{1}{5}\sum_{t=0}^{4} \log \hat{p}_t(y_t) = -\frac{1}{5}\sum_{t=0}^{4} \sum_{v=0}^{11} q_t(v)\log \hat{p}_t(v)$$</div>
+            这里 $q_t$ 是标准答案的 <strong>One-Hot 分布</strong>（只有正确答案 $q_t(y_t)=1$，其余 11 个词全为 0），所以内层求和自动塌缩成 $-\log \hat{p}_t(y_t)$。当我们在整个语料库上对所有句子求平均时，相同前缀的不同后继会自然汇总出真实条件分布 $P_{\text{data}}(\cdot \mid x_{\le t})$，交叉熵恒等于：
+            <div class="math-block">$$H(P_{\text{data}}, P_\theta) = \underbrace{H(P_{\text{data}})}_{\text{语料固有随机性（不可约下界）}} + \underbrace{D_{\text{KL}}(P_{\text{data}} \| P_\theta)}_{\text{模型条件分布与真实分布的差距} \ge 0}$$</div>
+            这瞬间点破本质：<strong>最小化交叉熵 $\iff$ 最小化 KL 散度</strong>，逼着模型输出的条件分布 $P_\theta(\cdot \mid x_{\le t})$ 贴近真实语言的条件分布 $P_{\text{data}}(\cdot \mid x_{\le t})$（从信息论看，等价于用模型的预测概率去无损压缩整套语料所需的平均编码长度！）。
+          </li>
+        </ol>
+      </div>
+
+      <div class="callout concrete">
+        <div class="callout-title">📦 实操追问：推理时还要算交叉熵吗？训练时一个 Batch 的 Loss 怎么算？</div>
+        <ul style="margin:0;padding-left:18px;">
+          <li style="margin-bottom:7px;">
+            <strong>只在「训练与评测」出场，推理时直接退场：</strong>交叉熵在 LLM 流水线里的唯一职责，就是把“预测分布 $\hat{p}_t$”与“标准答案 $y_t$”压缩成一个可求导的标量 Loss（评测阶段常取指数 $\text{PPL} = e^{\mathcal{L}}$，称为<strong>困惑度（Perplexity，简称 PPL）</strong>，直观含义是“预测下一个词时平均等效于在多少个等概率选项里纠结（掷几面骰子）”——完全笃定则 <code>PPL = 1</code>，在 12 个词里盲猜则 <code>PPL = 12</code>）。到了真正聊天生成（推理）时，没有标准答案，算完 Softmax 拿到概率分布就直接采样吐词，<strong>完全不计算交叉熵</strong>。
+          </li>
+          <li style="margin-bottom:7px;">
+            <strong>为什么 Softmax + 交叉熵是天作之合？</strong>两者合在一起对 Logits 求导时，指数与对数相互抵消，梯度美得像魔术：$\frac{\partial \mathcal{L}_t}{\partial z_t} = \hat{p}_t - q_t$（即<strong>「预测概率 − 真实 One-Hot」</strong>）——正确答案一栏的梯度是 $\hat{p}_t(y_t)-1 < 0$（把它的分往上拉），其余错词的梯度是 $\hat{p}_t(v) > 0$（把它们的分往下压），完全不会像均方误差（MSE）那样陷入饱和区梯度消失。
+          </li>
+          <li style="margin-bottom:0;">
+            <strong>训练时的 Batch 与 Loss 到底怎么算？</strong>在 TinyLM 里，我们把全部 4 句语料一次性打包成一个 <strong>Batch</strong>（批量大小 $B=4$，序列长 $L=5$）：输入 <code>x_train</code> 与答案 <code>y_train</code> 形状都是 <code>(4, 5)</code>，模型并行输出 <code>logits</code> 形状 <code>(4, 5, 12)</code>。算 Loss 时只需把前两维<strong>展平</strong>成 <code>(20, 12)</code>（也就是 $4 \times 5 = 20$ 道并排的 12 选 1 填空题），逐题算 $-\log \hat{p}_{b,t}(y_{b,t})$ 再对 20 道题求平均，得到<strong>唯一的 1 个标量</strong>做反向传播：
+            <div class="math-block">$$\mathcal{L}_{\text{batch}} = -\frac{1}{B \cdot L} \sum_{b=0}^{B-1} \sum_{t=0}^{L-1} \log \hat{p}_{b,t}(y_{b,t})$$</div>
+            <span style="font-size:13.5px;color:var(--text-3);">💡 <em>代码对照与工业界放大：</em><code>tinylm_torch.py</code> 把 4 句话一次性打包成 GPU 批量张量 <code>(4, 5)</code> 并行前向；本页 JS 演示则逐句算梯度再乘 $1/4$ 累加，两者数学 100% 等价——这正是大模型<strong>梯度累积（Gradient Accumulation）</strong>的原理！真实大模型无法一次装下几万亿语料，每步抽一个 <strong>Mini-Batch</strong>（常靠多卡并行 + 梯度累积凑出单步数百万 tokens），对所有有效 token 交叉熵求平均，更新一次参数后立刻换下一批。</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="callout opt">
+        <div class="callout-title">🟣 凸优化/信息论彩蛋：为什么这台 TinyLM 的 Loss 永远不可能降到 0，而是精准停在 0.2773？</div>
+        <p>算一笔一眼看穿的账！看回我们的 4 句语料：</p>
+        <p>• 位置 0（看到 <code>&lt;BOS&gt;</code>）：2 句接「小猫」、2 句接「小狗」——上帝也只能猜 50%/50%，最优损失 = $-\log 0.5 = \ln 2 \approx 0.6931$。</p>
+        <p>• 位置 1（看到「小猫」或「小狗」）：一半接「喜欢」、一半接「正在」——最优损失也是 $\ln 2 \approx 0.6931$。</p>
+        <p>• 位置 2、3、4（<code>喜欢→吃</code>、<code>小猫…吃→鱼</code>、<code>鱼→&lt;EOS&gt;</code>）：100% 确定，最优损失 = <strong>0</strong>！</p>
+        <p>所以全句平均的<strong>理论贝叶斯下界（语料不可约香农熵 $H(P_{\text{data}})$）</strong>精确等于：</p>
+        <p style="text-align:center;font-weight:700;margin:6px 0;">$H^* = \frac{\ln 2 + \ln 2 + 0 + 0 + 0}{5} = \frac{2\ln 2}{5} \approx \mathbf{0.27726}$</p>
+        <p>下一节你点击「一键训到收敛」时，会亲眼看到我们手造的 740 参数 TinyLM 把 Loss 从随机初始化的 <strong>2.5+</strong> 精准压到 <strong>0.2773</strong>——此时模型的条件分布与真实数据分布的 <strong>KL 散度（Kullback-Leibler Divergence）</strong> $D_{\text{KL}}(P_{\text{data}} \| P_\theta)$ 已经归零！</p>
+      </div>
+
+      <h3 id="sec6-recap">🧭 数学全部落地后回头看：用一条 7 步故事线串联整台大模型</h3>
+      <p>
+        走完第 01～06 节的全部数学与结构细节后，再回过头把整条「撞墙 → 解法」的因果脉络一口气重讲一遍——你会发现整台 Transformer 里<strong>没有任何一个多余的零件</strong>：
+      </p>
+      <div style="display:flex;flex-direction:column;gap:9px;margin:14px 0 24px;">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:10px;padding:10px 14px;">
+          <div style="font-weight:800;font-size:14px;color:#1e3a8a;margin-bottom:3px;">① 先定义最小单元的表示（Representation） → <a href="#sec2">词向量 Embedding</a>（$E[\text{id}] \in \mathbb{R}^8$）</div>
+          <p style="margin:0;font-size:13.4px;line-height:1.66;color:#334155;">词之所以为词，是因为它本身就带着含义；先给每个孤立词分配一条 8 维浮点向量表达其含义（起初并不知道该填多少，留给最后学出来），然后再谈操作。</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #7c3aed;border-radius:10px;padding:10px 14px;">
+          <div style="font-weight:800;font-size:14px;color:#5b21b6;margin-bottom:3px;">② 连词成句：两个词的不对称关系与语境远近 → <a href="#sec3">关系空间 $Q, K$</a> + <a href="#sec3-rope">RoPE 相对位置</a></div>
+          <p style="margin:0;font-size:13.4px;line-height:1.66;color:#334155;">「猫吃鱼」≠「鱼吃猫」，先用独立投影 $Q, K$ 刻画两词间有方向、不对称的紧密程度；再因长文里距离近的「猫–睡觉」才真正处于同一语境，在 $Q/K$ 空间里旋转向量（RoPE），用夹角自然度量相对距离 $t - s$。</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #0ea5e9;border-radius:10px;padding:10px 14px;">
+          <div style="font-weight:800;font-size:14px;color:#0369a1;margin-bottom:3px;">③ 配对之后怎么真正「获取信息」？ → <a href="#sec3">关系含义投影 $W_V$ + 查表矩阵（Hardmax → Softmax）</a></div>
+          <p style="margin:0;font-size:13.4px;line-height:1.66;color:#334155;">关系分数只是指标、没有带来新信息；且<strong>「词本身含义 $x_s$」</strong>与<strong>「两两关系带来的含义 $v_s = x_s W_V$」</strong>不同（「猫–吃」与「狗–吃」下「吃」的含义截然不同）；先由 $W_V$ 抽出对外传递的语义表 $V$，再用因果掩码 + Softmax 算出的查表矩阵 $A$ 按行搬运（$A V$）。</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #8b5cf6;border-radius:10px;padding:10px 14px;">
+          <div style="font-weight:800;font-size:14px;color:#5b21b6;margin-bottom:3px;">④ 分立两两关系 → 短句语义：<a href="#sec4">多头注意力 + 输出投影 $W_O$</a></div>
+          <p style="margin:0;font-size:13.4px;line-height:1.66;color:#334155;">像「猫吃鱼」里，「猫–吃」是主谓、「猫–鱼」是主宾，不同维度各自查表（切开 Softmax 分出 $H$ 个头）；随后由 $W_O$ 把分立在各头「两两关系」子空间里的主谓、主宾信息<strong>耦合汇总</strong>回统一词节点（如同仿真中 SPH/FEM/MPM 把局部作用汇回节点），合成出<strong>短句（短语）级别的理解</strong>。</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #ea580c;border-radius:10px;padding:10px 14px;">
+          <div style="font-weight:800;font-size:14px;color:#9a3412;margin-bottom:3px;">⑤ 短句理解 → 三段论逻辑推理与稳定堆叠 → <a href="#sec5">MLP / FFN + 残差连接 + RMSNorm</a></div>
+          <p style="margin:0;font-size:13.4px;line-height:1.66;color:#334155;">拿到短句线索后，像三段论「动物都要睡觉；猫是动物；所以猫要睡觉」需要非线性逻辑组合——接一层 FFN（$W_2\,\mathrm{SiLU}(W_1 h)$）完成与/或/非推理（如「猫 AND 吃 ⇒ 鱼」），再配残差连接与 RMSNorm 守住主干身份与数值稳定。</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #16a34a;border-radius:10px;padding:10px 14px;">
+          <div style="font-weight:800;font-size:14px;color:#166534;margin-bottom:3px;">⑥ 黑箱数字怎么解码成人类语言？ → <a href="#sec6">逐词吐字 + 线性输出头 LM Head + 概率</a></div>
+          <p style="margin:0;font-size:13.4px;line-height:1.66;color:#334155;">像说话一样一个词一个词往外吐；用最简单的线性映射 $z_t = h_t W_{\text{out}} + b$ 投到词表维度，再过 Softmax 变成概率分布，挑概率最高的词输出。</p>
+        </div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #e11d48;border-radius:10px;padding:10px 14px;">
+          <div style="font-weight:800;font-size:14px;color:#9f1239;margin-bottom:3px;">⑦ 全流程打通了，靠什么打分来学会所有未知浮点数？ → <a href="#sec6">交叉熵 Loss（熵减）</a></div>
+          <p style="margin:0;font-size:13.4px;line-height:1.66;color:#334155;">胡乱说话像热力学布朗运动（最大熵、毫无意义），<strong>说有意义的话本身就是熵减</strong>；不断压低交叉熵 $\mathcal{L} = -\frac{1}{L}\sum \log \hat{p}_t(y_t)$，就能顺着梯度把第 ①～⑥ 步里全部 740 个未知浮点数一次性学成！</p>
+        </div>
+      </div>
+
+      <h3 id="sec6-deepdive">🔬 沿着故事继续追问：5 个直击本质的问题，与现代论文的回答</h3>
+      <p>
+        把上面 7 步故事里的每一个“暂时猜测”反过来追问一句<strong>“如果不这样会怎样？还能更极致吗？”</strong>，你会惊喜地发现——你随口问出的思考盲区，几乎一比一对应着近几年大模型领域的里程碑论文！
+      </p>
+
+      <div style="display:flex;flex-direction:column;gap:12px;margin:14px 0 24px;">
+        <!-- Q1: V vs X -->
+        <div style="background:#ffffff;border:1px solid #cbd5e1;border-top:3px solid #7c3aed;border-radius:12px;padding:13px 16px;">
+          <div style="font-weight:800;font-size:14.4px;color:#4c1d95;margin-bottom:6px;">追问 ①（来自第 ③ 步）：词向量 $x_s$ 和 Value 向量 $v_s$ 如果直接一样（省掉 $W_V$）会怎样？</div>
+          <p style="margin:0 0 7px;font-size:13.5px;line-height:1.7;color:#334155;">
+            <strong>本质剖析：</strong>正如 §4.1 所说，单头下 $W_V$ 与 $W_O$ 可合并；但进入<strong>多头注意力</strong>后，原始词向量 $x_s$ 是混杂了词性、语义、领域等几十种属性的“原胚”，独立 $W_V^{(h)}$ 负责<strong>按头从原胚中切出不同侧面的干货</strong>（如头 1 切“水果/可食用”，头 2 切“单数主语”），随后再交由 $W_O^{(h)}$ 耦合写回主干；若省掉按头提取，各头只能搬同一团未经筛选的原胚，信息会严重打架。
+          </p>
+          <p style="margin:0;font-size:13.2px;line-height:1.68;color:#475569;">
+            <strong>论文如何回答？</strong>现代架构既要保留“按头提干货”的表达力，又要省掉海量缓存与带宽：
+            <a class="paper-chip" href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener noreferrer">📄 DeepSeek-V2 MLA (2405.04434)</a> 把所有头的 $K, V$ 联合压缩进低秩潜向量再按头解压，省下 93.3% KV 显存；
+            <a class="paper-chip" href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener noreferrer">📄 FlashAttention (2205.14135)</a> 则用片上 SRAM 分块算完查表与 $A V$，避免把巨大的 $L\times L$ 矩阵写回显存。
+          </p>
+        </div>
+
+        <!-- Q2: Nonlinear / Pairwise Value -->
+        <div id="sec6-deepdive-wv" style="background:#ffffff;border:1px solid #cbd5e1;border-top:3px solid #0284c7;border-radius:12px;padding:13px 16px;">
+          <div style="font-weight:800;font-size:14.4px;color:#0369a1;margin-bottom:6px;">追问 ②（来自第 ③ 步）：线性算子 $v_s = x_s W_V$ 是最优的吗？偏导能否随 $x_s$ 或双方 $(x_t, x_s)$ 动态变化？</div>
+          <p style="margin:0 0 7px;font-size:13.5px;line-height:1.7;color:#334155;">
+            <strong>本质剖析：</strong>标准注意力做了两重线性简化——既把 $x_t$ 从 $V(x_t, x_s)$ 中剥离出去，又让 $\frac{\partial v}{\partial x_s}=W_V$ 成为与输入无关的常数矩阵（导致 $W_V W_O$ 仍是纯线性低秩映射）。这绝非理论最优，只是为 $O(L)$ 缓存做出的权衡；现代研究沿两条路线打破它——最巧妙的莫过于利用<strong>分配律</strong>，在不破坏 KV Cache 的前提下把 $x_t$ 的非线性调制塞回每一项 Value：
+          </p>
+          <div class="math-block" style="margin:6px 0 8px;padding:8px 12px;">$$\sigma(x_t W_\theta) \odot \sum_s a_{t,s}\, v_s = \sum_s a_{t,s}\,\bigl[\sigma(x_t W_\theta) \odot (x_s W_V)\bigr]$$</div>
+          <p style="margin:0;font-size:13.2px;line-height:1.68;color:#475569;">
+            <strong>论文如何回答？</strong>
+            <a class="paper-chip" href="https://arxiv.org/abs/2505.06708" target="_blank" rel="noopener noreferrer">📄 Gated Attention / Qwen3-Next (2505.06708)</a> 正是凭上式打破 $W_V W_O$ 纯线性低秩瓶颈、并消除 Attention Sink（NeurIPS 2025）；
+            <a class="paper-chip" href="https://arxiv.org/abs/2611.02145" target="_blank" rel="noopener noreferrer">📄 GatedV (2611.02145)</a> 与 <a class="paper-chip" href="https://arxiv.org/abs/2406.05816" target="_blank" rel="noopener noreferrer">📄 HYLA (2406.05816)</a> 直接在聚合前给 Value 施加非线性（$\widetilde{V} = \operatorname{SiLU}(V)$，利用 $A\phi(V) \neq \phi(AV)$ 让偏导随 $x_s$ 变化）；
+            若更进一步不剥离 $x_t$，则有显式建模 Query-Value 耦合的 <a class="paper-chip" href="https://arxiv.org/abs/2010.03766" target="_blank" rel="noopener noreferrer">📄 QVI (2010.03766)</a>、给 Value 加相对边向量的 <a class="paper-chip" href="https://arxiv.org/abs/1803.02155" target="_blank" rel="noopener noreferrer">📄 Relation-Aware Attention (1803.02155)</a>，以及直接维护 $O(L^2)$ 边表示的 <a class="paper-chip" href="https://arxiv.org/abs/2112.00578" target="_blank" rel="noopener noreferrer">📄 Edge Transformers (2112.00578)</a> 与 AlphaFold 2 Evoformer。
+          </p>
+        </div>
+
+        <!-- Q3: MLP / FFN -->
+        <div style="background:#ffffff;border:1px solid #cbd5e1;border-top:3px solid #ea580c;border-radius:12px;padding:13px 16px;">
+          <div style="font-weight:800;font-size:14.4px;color:#9a3412;margin-bottom:6px;">追问 ③（来自第 ⑤ 步）：MLP 既做逻辑推理又存事实记忆，越做越胖怎么办？</div>
+          <p style="margin:0 0 7px;font-size:13.5px;line-height:1.7;color:#334155;">
+            <strong>本质剖析：</strong>普通 MLP 往往占整台大模型约 2/3 的参数，但回答「小猫喜欢吃什么」根本用不到写 Rust 代码的神经元——每个词都把整张巨型 MLP 全激活一遍，算力极其浪费。
+          </p>
+          <p style="margin:0;font-size:13.2px;line-height:1.68;color:#475569;">
+            <strong>论文如何回答？</strong>
+            <a class="paper-chip" href="https://arxiv.org/abs/2002.05202" target="_blank" rel="noopener noreferrer">📄 SwiGLU (2002.05202)</a> 给 MLP 加上门控乘法开关提升逻辑表达力；
+            <a class="paper-chip" href="https://arxiv.org/abs/2401.06066" target="_blank" rel="noopener noreferrer">📄 DeepSeekMoE (2401.06066)</a> 与 <a class="paper-chip" href="https://arxiv.org/abs/2408.15664" target="_blank" rel="noopener noreferrer">📄 无辅助损失均衡 (2408.15664)</a> 把巨型 MLP 拆成上百个细粒度专家，每个词只激活最相关的几个；
+            <a class="paper-chip" href="https://arxiv.org/abs/2601.07372" target="_blank" rel="noopener noreferrer">📄 Engram (2601.07372)</a> 更把静态知识记忆剥离成 $O(1)$ 查表，让 MLP 专心做逻辑推理。
+          </p>
+        </div>
+
+        <!-- Q4: Linear LM Head & 1-token-at-a-time -->
+        <div style="background:#ffffff;border:1px solid #cbd5e1;border-top:3px solid #16a34a;border-radius:12px;padding:13px 16px;">
+          <div style="font-weight:800;font-size:14.4px;color:#166534;margin-bottom:6px;">追问 ④（来自第 ⑥ 步）：输出头“先猜最简单的线性映射”够用吗？只能一次吐 1 个词吗？</div>
+          <p style="margin:0 0 7px;font-size:13.5px;line-height:1.7;color:#334155;">
+            <strong>本质剖析：</strong>第 ① 步的 Embedding 把「词 → 向量」，第 ⑥ 步的 LM Head 把「向量 → 词表打分」，一进一出互为逆过程；同时，“单层线性映射”在 $d \ll V$ 时存在低秩瓶颈，而“逐词串行吐字”也让推理受限于显存带宽墙。
+          </p>
+          <p style="margin:0;font-size:13.2px;line-height:1.68;color:#475569;">
+            <strong>论文如何回答？</strong>
+            <a class="paper-chip" href="https://arxiv.org/abs/1608.05859" target="_blank" rel="noopener noreferrer">📄 Weight Tying (1608.05859)</a> 直接让输出头与输入词表共享权重（详见 EXTRA #2）；
+            <a class="paper-chip" href="https://arxiv.org/abs/1711.03953" target="_blank" rel="noopener noreferrer">📄 Softmax Bottleneck (1711.03953)</a> 严格剖析了线性输出头的低秩极限（详见 §06 选读 <a href="lm-head-linear.html"><code>lm-head-linear.html</code></a>）；
+            <a class="paper-chip" href="https://arxiv.org/abs/2412.19437" target="_blank" rel="noopener noreferrer">📄 DeepSeek-V3 MTP (2412.19437)</a> 则引入原生<strong>多 Token 预测</strong>，打破“一次只看/只吐 1 个词”的局限。
+          </p>
+        </div>
+
+        <!-- Q5: Truth = P(Y|X)=1 -> Cross-Entropy = 0 -->
+        <div style="background:#ffffff;border:1px solid #cbd5e1;border-top:3px solid #e11d48;border-radius:12px;padding:13px 16px;">
+          <div style="font-weight:800;font-size:14.4px;color:#9f1239;margin-bottom:6px;">追问 ⑤（来自第 ⑦ 步）：什么是最「有价值」的话？把「真理」↔「条件概率 = 1」↔「交叉熵 = 0」打通！</div>
+          <p style="margin:0 0 8px;font-size:13.5px;line-height:1.7;color:#334155;">
+            <strong>信息论本质：</strong>既然“说有意义的话 = 熵减”，那么最极致的「有价值的话」是什么？正是<strong>「真理」——在给定充分条件下，它为真的条件概率等于 100%（$P(y^* \mid X) = 1$）！</strong>把三种语言状态排成一张对照表，条件概率与交叉熵的关系瞬间贯通：
+          </p>
+          <div class="table-wrap" style="margin:6px 0 9px;">
+            <table style="font-size:12.8px;">
+              <thead>
+                <tr>
+                  <th style="width:20%;">语言状态</th>
+                  <th style="width:26%;">条件概率 $P(y^* \mid X)$</th>
+                  <th style="width:22%;">交叉熵 $-\ln P(y^* \mid X)$</th>
+                  <th style="width:32%;">物理 / 信息论直觉</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>胡言乱语</strong></td>
+                  <td>均匀瞎猜 $1/V$</td>
+                  <td>$\ln V$（最大）</td>
+                  <td>热力学<strong>布朗运动</strong>：完全无序，信息量 = 0</td>
+                </tr>
+                <tr>
+                  <td><strong>开放分支</strong></td>
+                  <td>如 <code>小猫 → 喜欢(0.5)/正在(0.5)</code></td>
+                  <td>$\ln 2 \approx 0.693$</td>
+                  <td>条件尚不充分，真实世界存在多重合法可能</td>
+                </tr>
+                <tr style="background:#fff1f2;">
+                  <td><strong>必然规律 /「真理」</strong></td>
+                  <td><strong>特定条件下 $100\% = 1$</strong></td>
+                  <td><strong>$-\ln 1 = 0$（归零！）</strong></td>
+                  <td><strong>极致熵减</strong>：如 <code>1+1= → 2</code>、<code>小猫 喜欢 吃 → 鱼</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="margin:0;font-size:13.2px;line-height:1.68;color:#475569;">
+            <strong>论文如何回答“光靠预训练交叉熵够不够逼近深层真理？”</strong>
+            <a class="paper-chip" href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener noreferrer">📄 Scaling Laws (2001.08361)</a> 与 <a class="paper-chip" href="https://arxiv.org/abs/2203.15556" target="_blank" rel="noopener noreferrer">📄 Chinchilla (2203.15556)</a> 证明按幂律放大参数与数据会让交叉熵稳步逼近自然语言的不可约熵下界；而对于复杂数学/代码里的深层「真理」（一步直接猜答案的条件概率极低），<a class="paper-chip" href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener noreferrer">📄 DeepSeek-R1 (2501.12948)</a> 用强化学习（GRPO + 可验证奖励）教会模型主动拉长思维链——<strong>本质上就是把一道“一步猜不准的难题”，拆解成一连串每步条件概率都趋近 100% 的确定性推理步骤！</strong>
+          </p>
+        </div>
+      </div>
+
+      <!-- Section 6.5: TRAINABLE PARAMETERS INVENTORY -->
+      <h2 id="secParams"><span class="sec-no">6.5</span>开训前盘点：哪 740 个数是我们要训练的参数？</h2>
+      <p>
+        马上就要按下第 7 节的「训练」按钮了。动手前先看清一件事：<strong>“训练模型”到底在改哪些数字？</strong>整台 TinyLM 从头到尾只有下面这 <strong>11 个数组、合计 740 个浮点数</strong>是<strong>可学习参数（Learnable Parameters / Weights）</strong>——初始时全是随机噪声，训练每走一步，反向传播算出 Loss 对这 740 个数的梯度，Adam 优化器微调它们；训练结束后存盘部署的“模型文件”，装的完完全全就是这 740 个数：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>所属模块</th>
+              <th>参数符号（代码变量）</th>
+              <th>张量形状</th>
+              <th>参数量</th>
+              <th>它代表什么意义（训练后学会了什么）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>① 词嵌入</strong><br/><span style="font-size:11.5px;color:var(--text-3);">§02 Embedding</span></td>
+              <td>$E$ &nbsp;<code>(E)</code></td>
+              <td><code>12 × 8</code></td>
+              <td><strong>96</strong></td>
+              <td>12 个词各自的 8 维语义坐标字典；训练会把语法/语义角色相近的词（如「小猫/小狗」、「鱼/骨头/蝴蝶/飞盘」）拉近成簇。</td>
+            </tr>
+            <tr>
+              <td rowspan="4"><strong>② 多头注意力</strong><br/><span style="font-size:11.5px;color:var(--text-3);">§03–04 MHA</span></td>
+              <td>$W_Q$ &nbsp;<code>(Wq)</code></td>
+              <td><code>8 × 8</code></td>
+              <td><strong>64</strong></td>
+              <td><strong>提问投影</strong>：决定每个词该往什么方向发问（例如让位置 3 的「吃」在 Head 1 里专门去问“主语是谁”）。</td>
+            </tr>
+            <tr>
+              <td>$W_K$ &nbsp;<code>(Wk)</code></td>
+              <td><code>8 × 8</code></td>
+              <td><strong>64</strong></td>
+              <td><strong>标签投影</strong>：决定每个词亮出什么检索身份（例如让「小猫 / 小狗」贴上“我是主语”的标签，与「吃」的 $q$ 对齐点积）。</td>
+            </tr>
+            <tr>
+              <td>$W_V$ &nbsp;<code>(Wv)</code></td>
+              <td><code>8 × 8</code></td>
+              <td><strong>64</strong></td>
+              <td><strong>干货读取</strong>：决定被选中后真正递出什么信息（例如「小猫」递出“猫科特征”，「小狗」递出“犬科特征”，彼此截然不同）。</td>
+            </tr>
+            <tr>
+              <td>$W_O$ &nbsp;<code>(Wo)</code></td>
+              <td><code>8 × 8</code></td>
+              <td><strong>64</strong></td>
+              <td><strong>写回融合</strong>：把 2 个头各自搬回的 4 维上下文 $c_t^{(1)}, c_t^{(2)}$ 翻译回统一的 8 维残差流坐标系并线性相加。</td>
+            </tr>
+            <tr>
+              <td rowspan="2"><strong>③ 前馈网络</strong><br/><span style="font-size:11.5px;color:var(--text-3);">§05 FFN / MLP</span></td>
+              <td>$W_1, b_1$ &nbsp;<code>(W1, b1)</code></td>
+              <td><code>8×16 + 16</code></td>
+              <td><strong>144</strong></td>
+              <td><strong>升维探测</strong>：把 8 维语境向量展开到 16 维并过 SiLU，构造非线性“条件触发器”（例如某个神经元只在「小猫 ∧ 吃」同时成立时亮起）。</td>
+            </tr>
+            <tr>
+              <td>$W_2, b_2$ &nbsp;<code>(W2, b2)</code></td>
+              <td><code>16×8 + 8</code></td>
+              <td><strong>136</strong></td>
+              <td><strong>降维写回</strong>：把 16 个非线性触发器的判断结果压回 8 维推理增量 $f_t$，叠加回残差流。</td>
+            </tr>
+            <tr>
+              <td><strong>④ 输出头</strong><br/><span style="font-size:11.5px;color:var(--text-3);">§06 LM Head</span></td>
+              <td>$W_{\text{out}}, b_{\text{out}}$ &nbsp;<code>(Wout, bout)</code></td>
+              <td><code>8×12 + 12</code></td>
+              <td><strong>108</strong></td>
+              <td><strong>终审打分器</strong>：把最终 8 维表征 $h_t$ 映射到 12 个候选词的得分（Logits），偏置 $b_{\text{out}}$ 校准各词的基础出场倾向。</td>
+            </tr>
+            <tr style="background:#f0fdf4;font-weight:700;">
+              <td><strong>合计</strong></td>
+              <td><strong>11 个参数数组</strong></td>
+              <td><code>—</code></td>
+              <td><strong>740</strong></td>
+              <td>全部由反向传播 + Adam 共同更新：Embedding 96 + Attention 256 + FFN 280 + LM Head 108 = <strong>740</strong>。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout concrete">
+        <div class="callout-title">🚫 划清界线：哪些东西看起来像“参数”，但其实 0 个待训参数？</div>
+        <ul style="margin:0;padding-left:18px;">
+          <li style="margin-bottom:5px;"><strong>固定数学规则（写死在代码里）</strong>：RoPE 旋转频率 $\theta_k = 10000^{-2k/d}$、因果掩码 $M_{\text{causal}}$、以及 TinyLM 里省略缩放向量的无参 RMSNorm（工业大模型通常会额外给每层 RMSNorm 加 1 条 $d$ 维可学习增益向量 $\gamma$）。</li>
+          <li style="margin-bottom:0;"><strong>临时激活张量（Activations）</strong>：$X, Q, K, V, A, C, O, x^{(1)}, f, h, z, \hat{p}$ 都是<strong>喂进某句话后现场算出来的草稿纸中间结果</strong>——换一句话它们就全变了，训练时只为反向传播暂存，并不会作为“模型权重”保存下来。</li>
+        </ul>
+      </div>
+
+      <!-- Section 7: REAL INTERACTIVE TRAINING LAB -->

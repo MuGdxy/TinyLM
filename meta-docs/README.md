@@ -4,5 +4,6 @@
 
 > **Agent 接手新任务前，请先阅读本目录：**
 > 1. [`AGENT_GUIDE.md`](AGENT_GUIDE.md) — 核心原则、教学写作规范、符号约定与技术红线（**必读**）
-> 2. [`ROADMAP.md`](ROADMAP.md) — 课程总路线图、各章节当前状态与后续候选主题
-> 3. [`SESSION_SUMMARY.md`](SESSION_SUMMARY.md) — 阶段性迭代复盘与已确立的关键共识记录
+> 2. [`DOCS_BUILD_GUIDE.md`](DOCS_BUILD_GUIDE.md) — `docs-src/` 源码架构、原生 LaTeX / 短组件语法与 `scripts/build-docs.mjs` 一键构建指南（**改网页必读**）
+> 3. [`ROADMAP.md`](ROADMAP.md) — 课程总路线图、各章节当前状态与后续候选主题
+> 4. [`SESSION_SUMMARY.md`](SESSION_SUMMARY.md) — 阶段性迭代复盘与已确立的关键共识记录

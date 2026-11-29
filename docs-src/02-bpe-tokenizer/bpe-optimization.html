@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>延伸阅读：把 BPE 写成显式优化问题（K×2 整数矩阵 vs Unigram 连续概率） · TinyLM</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-3: #64748b;
+      --accent: #059669;
+      --accent-2: #2563eb;
+      --opt: #6d28d9;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.78; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: var(--mono); font-size: 0.87em; background: #f1f5f9; padding: 1.5px 5px; border-radius: 5px; color: #0f172a; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 920px; margin: 0 auto; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14.5px; }
+    .brand-tag {
+      font-family: var(--mono); font-size: 11.5px; font-weight: 800;
+      padding: 3px 9px; border-radius: 6px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;
+    }
+    .nav-btn {
+      font-size: 12.8px; font-weight: 650; padding: 5px 11px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--text-2);
+    }
+    .nav-btn:hover { border-color: var(--accent-2); color: var(--accent-2); text-decoration: none; }
+
+    .wrap { max-width: 920px; margin: 26px auto 80px; padding: 0 20px; }
+    article {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 36px 40px 44px; box-shadow: 0 4px 20px rgba(15,23,42,0.045);
+    }
+    @media (max-width: 680px) { article { padding: 22px 18px 32px; } }
+
+    .hero-pill {
+      display: inline-block; font-size: 12px; font-weight: 750; padding: 4px 11px;
+      border-radius: 999px; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 14px; font-size: clamp(23px, 3.2vw, 31px); line-height: 1.28; letter-spacing: -0.02em; }
+    h2 {
+      margin: 32px 0 13px; font-size: 19.5px; padding-bottom: 7px;
+      border-bottom: 2px solid var(--surface-2); display: flex; align-items: center; gap: 10px;
+    }
+    .sec-no {
+      font-family: var(--mono); font-size: 12px; font-weight: 800;
+      padding: 2px 8px; border-radius: 7px; background: var(--accent); color: #fff;
+    }
+    p { margin: 0 0 14px; color: var(--text-2); font-size: 15.2px; }
+    ul, ol { margin: 0 0 15px; padding-left: 22px; color: var(--text-2); font-size: 15px; }
+    li { margin-bottom: 7px; }
+    strong { color: var(--text); }
+
+    .math-block {
+      background: #f8fafc; border: 1px solid var(--border); border-left: 4px solid var(--opt);
+      border-radius: 10px; padding: 12px 16px; margin: 14px 0; text-align: center; overflow-x: auto;
+    }
+    .callout { border-radius: 13px; padding: 15px 18px; margin: 16px 0; font-size: 14.4px; }
+    .callout-title { font-weight: 800; margin-bottom: 7px; font-size: 14.8px; }
+    .callout.concrete { background: #f8fafc; border: 1px solid #cbd5e1; color: var(--text-2); }
+    .callout.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+    .callout.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .callout.ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; }
+
+    .table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 540px; }
+    th { background: var(--surface-2); padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 750; }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--text-2); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr.hl { background: #f5f3ff; }
+
+    .paper-chip {
+      display: inline-block; font-size: 12.8px; font-weight: 650;
+      padding: 4px 11px; border-radius: 999px; margin: 3px 4px 3px 0;
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8;
+    }
+    .paper-chip:hover { background: #dbeafe; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-tag">STEP 02 · 延伸阅读</span>
+        <span>BPE 的显式参数化与离散优化</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="nav-btn" href="index.html">← 返回 Step 02 主教程</a>
+        <a class="nav-btn" href="../index.html">学习路线首页</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <article>
+      <div class="hero-pill">Step 02 延伸笔记 · 优化建模视角 · BPE vs Unigram LM</div>
+      <h1>合词规则如何显式参数化？把 BPE 写成严格的数学优化问题</h1>
+
+      <div style="display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#faf5ff,#ecfdf5);border:1px solid #ddd6fe;border-radius:14px;padding:12px 16px;margin:0 0 18px;">
+        <img src="../assets/gemini-hakimi-study.jpg" alt="哈基米放大镜学伴" style="width:62px;height:62px;border-radius:50%;object-fit:cover;border:2px solid #c4b5fd;flex-shrink:0;" />
+        <div style="font-size:13.6px;line-height:1.6;color:#334155;">
+          <strong style="color:#5b21b6;">🔍 来自学习者的极棒追问：</strong>
+          「“任意结构”的规则是没法优化的——只要说它是优化问题，就必须把<strong>可优化参数</strong>和<strong>可行域</strong>显式写出来！这一页就专门把 BPE 规则脱掉外壳，露出它底层的 <strong><code>K × 2</code> 离散整数矩阵</strong>！」
+        </div>
+      </div>
+
+      <!-- Section 1 -->
+      <h2 id="sec1"><span class="sec-no">01</span>显式参数化：BPE 的合词规则其实是一个 $K \times 2$ 整数矩阵！</h2>
+      <p>
+        在主教程里我们把合并规则写成 $\mathcal{M} = ((a_1,b_1)\to c_1, \dots, (a_K,b_K)\to c_K)$。仔细一看你会发现：第 $k$ 步新造出的 Token ID 其实<strong>是写死的</strong>——永远是 $c_k = 255 + k$（第 1 步造 <code>256</code>，第 2 步造 <code>257</code>，……），根本不需要当变量去猜！
+      </p>
+      <p>
+        真正需要决策的，仅仅是每一步挑哪两个旧 ID 来合并。因此，整套 BPE 分词规则可以<strong>100% 无损地参数化为一个 $K \times 2$ 的离散整数矩阵</strong>（共 $2K$ 个整数参数）：
+      </p>
+      <div class="math-block">$$\mathbf{M} = \begin{bmatrix} a_1 & b_1 \\ a_2 & b_2 \\ \vdots & \vdots \\ a_K & b_K \end{bmatrix} \in \mathbb{Z}^{K \times 2}$$</div>
+
+      <div class="callout concrete">
+        <div class="callout-title">🧩 具体例子：把「小猫」（6 个 UTF-8 字节）合出来的 5×2 整数矩阵长什么样？</div>
+        <p style="margin-bottom:8px;">
+          汉字 <code>"小"</code> 的 UTF-8 字节是 <code>[229, 176, 143]</code>，<code>"猫"</code> 是 <code>[231, 140, 171]</code>。下面这张只有 <strong>5 行 × 2 列（共 10 个整数！）</strong> 的矩阵 $\mathbf{M}$，就是一份完全显式、可直接填进 <code>tokenizer.json</code> 里 <code>"merges"</code> 字段的 BPE 参数：
+        </p>
+        <div class="table-wrap" style="margin:6px 0 0;">
+          <table>
+            <thead>
+              <tr>
+                <th>行号（步数 $k$）</th>
+                <th>可优化参数 $(a_k, b_k)$</th>
+                <th>固定产出新 ID $c_k = 255 + k$</th>
+                <th>第 $k$ 行的合法取值范围（可行域）</th>
+                <th>合并后的语义含义</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>k = 1</code></td><td><code>(229, 176)</code></td><td><code>256</code></td><td>$\{0, \dots, 255\}^2$</td><td>「小」的前 2 个字节</td></tr>
+              <tr><td><code>k = 2</code></td><td><code>(256, 143)</code></td><td><code>257</code></td><td>$\{0, \dots, 256\}^2$</td><td>完整汉字 <strong>「小」</strong>（用上了第 1 行的 <code>256</code>！）</td></tr>
+              <tr><td><code>k = 3</code></td><td><code>(231, 140)</code></td><td><code>258</code></td><td>$\{0, \dots, 257\}^2$</td><td>「猫」的前 2 个字节</td></tr>
+              <tr><td><code>k = 4</code></td><td><code>(258, 171)</code></td><td><code>259</code></td><td>$\{0, \dots, 258\}^2$</td><td>完整汉字 <strong>「猫」</strong></td></tr>
+              <tr class="hl"><td><code>k = 5</code></td><td><code>(257, 259)</code></td><td><code>260</code></td><td>$\{0, \dots, 259\}^2$</td><td>完整双字词 <strong>「小猫」</strong>（6 字节 → 1 Token！）</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 2 -->
+      <h2 id="sec2"><span class="sec-no">02</span>显式可行域（三角依赖约束）与确定性目标函数</h2>
+      <p>
+        注意到上表第 4 列了吗？第 $k$ 行参数不能随便填一个还没诞生的未来 ID，它必须落在前 $k-1$ 行已经造出来的词表里——这就是 BPE 参数矩阵的<strong>显式「三角形可行域」$\Omega$</strong>：
+      </p>
+      <div class="math-block">$$\Omega = \left\{\, \mathbf{M} \in \mathbb{Z}^{K \times 2} \;\Big|\; (a_k, b_k) \in \{0, 1, \dots, 255 + k - 1\}^2,\; \forall k = 1, \dots, K \,\right\}$$</div>
+      <p>
+        只要给出任意一个合法矩阵 $\mathbf{M} \in \Omega$，编码过程就是完全确定、无歧义的函数 $\operatorname{Encode}_{\mathbf{M}}(s)$：把字符串 $s$ 转成 UTF-8 字节数组后，按行号 $k = 1 \to K$ 依次扫描数组，每遇到相邻的 $(a_k, b_k)$ 就替换为 $255 + k$。于是优化问题就被严丝合缝地写出来了：
+      </p>
+      <div class="math-block">$$\min_{\mathbf{M} \in \Omega} \; J(\mathbf{M}) \;:=\; \sum_{s \in \mathcal{D}} \big|\operatorname{Encode}_{\mathbf{M}}(s)\big|$$</div>
+
+      <div class="callout warn">
+        <strong>💥 算一笔可行域有多大？—— 为什么绝不能穷举，也不能梯度下降！</strong><br/>
+        哪怕只是我们 <code>hf_tokenizer_demo.py</code> 里极小的 <code>V = 320</code>（仅 $K = 61$ 行）：
+        <div class="math-block">$$|\Omega| = \prod_{k=1}^{61} (255 + k)^2 \;>\; 256^{122} \;\approx\; 10^{293}$$</div>
+        而整个可观测宇宙的原子总数也才约 $10^{80}$！更麻烦的是，参数全是<strong>离散整数</strong>且存在强烈的<strong>跨行耦合</strong>（改第 1 行的 2 个整数会瞬间改变后面所有行的序列状态），因此 $J(\mathbf{M})$ 完全不可导，求全局最优解在理论上已被证明是 <strong>NP-hard</strong> 问题。
+      </div>
+
+      <div class="callout info">
+        <div class="callout-title">🎓 归入「形式语言与自动机」：最小文法问题（Smallest Grammar Problem）</div>
+        <p style="margin-bottom:8px;">
+          从形式语言理论来看，上面那张满足三角形约束的 $K \times 2$ 矩阵 $\mathbf{M}$，等价于一棵<strong>无环的乔姆斯基范式上下文无关文法（Acyclic CNF CFG）</strong>：以 256 个字节为终结符 $\Sigma$，以 $c_k = 255 + k$ 为非终结符，每行就是一条二元产生式 $c_k \to a_k\,b_k$，编码即按照 Merge Rank 优先级做<strong>自底向上规约</strong> $a_k\,b_k \Rightarrow c_k$。
+        </p>
+        <p style="margin-bottom:0;">
+          因此，最小化总编码长度 $J(\mathbf{M})$ 正是数据压缩与理论计算机科学中著名的<strong>基于文法的压缩（Grammar-Based Compression，Kieffer &amp; Yang 2000）</strong>与<strong>最小文法问题（Smallest Grammar Problem，Charikar et al. 2005）</strong>的固定规则数变体——该问题已被严格证明为 <strong>NP-hard</strong>！顺着这条视角也能一眼看穿第 4 节的对比：<strong>BPE = 确定性优先级的 CFG 自底向上规约</strong>，而 <strong>Unigram LM = 概率分词格（Lattice）+ Viterbi 求最大概率解析树</strong>。
+        </p>
+      </div>
+
+      <!-- Section 3 -->
+      <h2 id="sec3"><span class="sec-no">03</span>BPE 的解法：逐行贪心近似（附 1 行反例看懂为何非全局最优）</h2>
+      <p>
+        面对 $10^{293}$ 规模的离散可行域，BPE 放弃一次性联合优化全部 $K$ 行，改为<strong>逐行固定、单行精确求解（Greedy Sequential Optimization）</strong>：
+      </p>
+      <ol>
+        <li>假设前 $k-1$ 行已经拍板固定，把它们作用在语料上，得到确定的中间语料状态 $\mathcal{D}^{(k-1)}$；</li>
+        <li>此时只优化第 $k$ 行的那 2 个整数 $(a_k, b_k)$：把相邻对 $(a,b)$ 合并后，总长度精确减少 $\Delta J = -f^{(k-1)}(a,b)$（$f^{(k-1)}$ 是该相邻对在当前中间语料里出现的次数）；</li>
+        <li>因此第 $k$ 行的<strong>单步精确最优解</strong>无需试错，扫描一遍统计频次取最大即可：$(a_k^*, b_k^*) = \arg\max_{(a,b)} f^{(k-1)}(a, b)$；然后固定第 $k$ 行，进入第 $k+1$ 行。</li>
+      </ol>
+
+      <div class="callout concrete">
+        <div class="callout-title">⚡ 1 个极简反例：为什么“逐行贪心”不一定是“全局最优”？</div>
+        <p style="margin-bottom:6px;">
+          假设训练语料里只有两串字母：<code>"ab"</code> 出现 4 次、<code>"bc"</code> 出现 3 次、<code>"abc"</code> 出现 3 次（预算只给 <strong>$K = 2$ 步合并</strong>）：
+        </p>
+        <ul style="margin:0;padding-left:20px;">
+          <li><strong>BPE 逐行贪心</strong>：第 1 步统计 <code>f(a,b) = 4+3 = 7</code> 最高，先合并 <code>(a,b)→X</code>（省 7 个）；此时 <code>"abc"</code> 变成 <code>"Xc"</code>，<code>f(b,c)</code> 只剩 3、<code>f(X,c)</code> 也只有 3，第 2 步无论合谁最多再省 3 个 → <strong>2 步共省 10 个 Token</strong>；</li>
+          <li><strong>换一种局部“短视亏损”的合并顺序</strong>：如果语料构造得让两个长高频块共享中间字符（如 <code>"xab"</code> 与 <code>"aby"</code>），第 1 步贪心先把公共的 <code>(a,b)</code> 吞掉，有时会破坏原本可一次性合并出两个更长结构的组合。不过在真实自然语言里，学者证明 BPE 的压缩收益具备近似次模性，贪心解通常已经非常逼近全局最优，且速度比全局搜索快无数个数量级！</li>
+        </ul>
+      </div>
+
+      <!-- Section 4 -->
+      <h2 id="sec4"><span class="sec-no">04</span>另一条路：能不能把分词器变成「连续参数优化」？—— Unigram LM 完整拆解</h2>
+      <p>
+        你可能会顺着刚才的思路再追问一句：<em>“既然 BPE 是因为把参数选成了离散的 $K \times 2$ 整数矩阵才没法做连续优化，那能不能换一种参数化方式，把分词器变成<strong>连续实数参数</strong>来优化？”</em>
+      </p>
+      <p>
+        <strong>能！Google 的 Unigram LM（集成于 SentencePiece，<a href="https://arxiv.org/abs/1804.10959" target="_blank" rel="noopener noreferrer">Kudo 2018</a>）走的就是这条路！</strong>与 BPE「从 256 个字节自底向上一步步合并」完全相反，Unigram LM 走的是<strong>「先建超大候选池 → EM 算法连续优化概率 → 自顶向下按损失剪枝」</strong>的路线。下面把每一个容易云里雾里的工程细节彻底拆开讲透：
+      </p>
+
+      <h3>4.1 高频子串怎么取？超大候选词池 $\mathcal{V}_{\text{seed}}$ 是怎么选出来的？</h3>
+      <p>
+        假设目标词表大小是 $V = 32{,}000$，Unigram LM 会先建一个大得多的初始候选词池 $\mathcal{V}_{\text{seed}}$（SentencePiece 默认 <code>seed_sentencepiece_size = 1,000,000</code>，约 100 万个候选子词）。长度为 $N$ 的语料共有 $O(N^2)$ 个子串，显然不可能两两暴力枚举。真实工业实现靠三步在<strong>线性时间 $O(N)$</strong>内完成选池：
+      </p>
+      <ol>
+        <li>
+          <strong>第一步：强制预装全部单字符（保底防 OOV）</strong><br />
+          把训练语料中所有出现过的单个 Unicode 字符（若开启 Byte-Fallback 模式，还会补上 256 个基础 UTF-8 字节）全部加入 $\mathcal{V}_{\text{seed}}$，并打上<strong>「永久锁定、禁止剪枝」</strong>标记，确保任何句子至少能按单字符/单字节无损切分。
+        </li>
+        <li>
+          <strong>第二步：增强后缀数组（ESA，Enhanced Suffix Array）线性捞高频子串</strong><br />
+          把所有句子（先按空格、标点等边界隔开，禁止跨词边界）拼成长串，构建<strong>后缀数组（Suffix Array）+ 最长公共前缀数组（LCP，Longest Common Prefix）</strong>。在后缀数组里，相同的子串一定会紧挨在一起变成连续区间——只需顺序扫描一遍，就能在 $O(N)$ 时间内一次性枚举出所有「长度 $2 \le |w| \le L_{\max}$（默认上限 16 字符）、出现频次 $c(w) \ge 2$」的高频候选子串及其精确频次 $c(w)$！
+        </li>
+        <li>
+          <strong>第三步：按压缩贡献打分截断 Top-100 万，并初始化概率</strong><br />
+          单看频次容易全捞出 2 字符短串，单看长度又容易捞出只出现 2 次的整句。SentencePiece 用<strong>频次与长度的乘积</strong>（粗略衡量该子串的压缩潜力）给所有高频子串排序，截断保留得分最高的约 100 万个，连同单字符兜底组成 $\mathcal{V}_{\text{seed}}$，再按频次归一化给出初始概率向量：
+          <div class="math-block">$$p_w^{(0)} = \frac{c(w)}{\sum_{u \in \mathcal{V}_{\text{seed}}} c(u)}, \qquad \sum_{v \in \mathcal{V}_{\text{seed}}} p_v^{(0)} = 1$$</div>
+        </li>
+      </ol>
+      <div class="callout concrete">
+        <div class="callout-title">🔍 微型具体例子：看 1 句话如何长出候选词池</div>
+        <p style="margin:0;">
+          假设微型语料只有 1 个词 <code>"ababa"</code>：单字符保底先放进 <code>{"a", "b"}</code>；后缀数组扫出频次 $\ge 2$、长度 $\ge 2$ 的所有重复子串为 <code>"ab"(2次)</code>、<code>"ba"(2次)</code>、<code>"aba"(2次)</code>。于是初始种子词池就是 $\mathcal{V}_{\text{seed}} = \{\text{"a"}, \text{"b"}, \text{"ab"}, \text{"ba"}, \text{"aba"}\}$，一共 5 个连续概率参数 $\mathbf{p} = (p_{\text{a}}, p_{\text{b}}, p_{\text{ab}}, p_{\text{ba}}, p_{\text{aba}})$！
+        </p>
+      </div>
+
+      <h3>4.2 为什么不能直接数词频？—— 分词格（Lattice）与隐变量</h3>
+      <p>
+        Unigram LM（一元语言模型）假设：给定一种切分方案 $x = (w_1, w_2, \dots, w_m)$，每个子词彼此独立生成，所以该切分路径的概率就是各子词概率的连乘：
+      </p>
+      <div class="math-block">$$P_{\mathbf{p}}(x) = \prod_{i=1}^{m} p_{w_i}$$</div>
+      <p>
+        <strong>核心难点来了：同一句话往往有多种合法切法！</strong>拿字符串 <code>s = "aba"</code> 和当前概率 <code>{"a": 0.3, "b": 0.2, "ab": 0.2, "ba": 0.1, "aba": 0.2}</code> 为例，所有合法切法构成一张<strong>有向无环图（DAG / 分词格 Lattice）</strong>，足足有 4 条路径：
+      </p>
+
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin:12px 0;overflow-x:auto;">
+        <svg viewBox="0 0 740 165" width="100%" style="display:block;min-width:560px;" role="img" aria-label="字符串 aba 的 Unigram LM 分词格 DAG">
+          <defs>
+            <marker id="uarr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+            </marker>
+            <marker id="uarr-hi" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#6d28d9" />
+            </marker>
+          </defs>
+          <!-- Nodes 0, 1, 2, 3 -->
+          <circle cx="70" cy="105" r="18" fill="#0f172a" /><text x="70" y="110" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">0</text>
+          <circle cx="270" cy="105" r="18" fill="#0f172a" /><text x="270" y="110" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">1</text>
+          <circle cx="470" cy="105" r="18" fill="#0f172a" /><text x="470" y="110" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">2</text>
+          <circle cx="670" cy="105" r="18" fill="#059669" /><text x="670" y="110" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">3</text>
+          <!-- Single-char edges -->
+          <line x1="88" y1="105" x2="250" y2="105" stroke="#475569" stroke-width="1.8" marker-end="url(#uarr)" />
+          <text x="170" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">"a" (p=0.3)</text>
+          <line x1="288" y1="105" x2="450" y2="105" stroke="#475569" stroke-width="1.8" marker-end="url(#uarr)" />
+          <text x="370" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">"b" (p=0.2)</text>
+          <line x1="488" y1="105" x2="650" y2="105" stroke="#475569" stroke-width="1.8" marker-end="url(#uarr)" />
+          <text x="570" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">"a" (p=0.3)</text>
+          <!-- 2-char edges -->
+          <path d="M 82 91 Q 270 30 458 91" fill="none" stroke="#2563eb" stroke-width="1.8" marker-end="url(#uarr)" />
+          <text x="270" y="53" text-anchor="middle" font-size="12" font-weight="800" fill="#1d4ed8">"ab" (p=0.2)</text>
+          <path d="M 282 119 Q 470 172 658 119" fill="none" stroke="#d97706" stroke-width="1.8" marker-end="url(#uarr)" />
+          <text x="470" y="158" text-anchor="middle" font-size="12" font-weight="800" fill="#b45309">"ba" (p=0.1)</text>
+          <!-- 3-char edge -->
+          <path d="M 80 88 Q 370 -16 660 88" fill="none" stroke="#6d28d9" stroke-width="2.4" marker-end="url(#uarr-hi)" />
+          <text x="370" y="20" text-anchor="middle" font-size="12.5" font-weight="800" fill="#6d28d9">"aba" (p=0.2)  ← 单条最优路径</text>
+        </svg>
+      </div>
+
+      <ul>
+        <li>路径 ① <code>["aba"]</code>：$P = 0.200$</li>
+        <li>路径 ② <code>["ab", "a"]</code>：$P = 0.2 \times 0.3 = 0.060$</li>
+        <li>路径 ③ <code>["a", "ba"]</code>：$P = 0.3 \times 0.1 = 0.030$</li>
+        <li>路径 ④ <code>["a", "b", "a"]</code>：$P = 0.3 \times 0.2 \times 0.3 = 0.018$</li>
+      </ul>
+      <p>
+        句子 $s$ 的总边缘概率是所有合法切分集合 $\mathcal{S}(s)$ 的概率之和，优化目标是最大化全语料对数似然：
+      </p>
+      <div class="math-block">$$\max_{\mathbf{p} \in \Delta} \; \mathcal{L}(\mathbf{p}) = \sum_{s \in \mathcal{D}} \log P_{\mathbf{p}}(s) = \sum_{s \in \mathcal{D}} \log \left(\sum_{x \in \mathcal{S}(s)} \prod_{w \in x} p_w\right)$$</div>
+      <p>
+        注意：训练语料只给了原始文本 $s$，<strong>没标出到底应该用哪一条切分路径 $x$</strong>（切法 $x$ 是「隐变量」），而且 $\log$ 里面套着求和号 $\sum_{x}$ 没法直接求闭式解——这正是 <strong>EM 算法（Expectation-Maximization，期望最大化）</strong> 的标准主场！
+      </p>
+
+      <h3>4.3 EM 算法如何交替更新连续概率向量 $\mathbf{p}$？（手算 1 轮全过程）</h3>
+      <p>
+        EM 算法把棘手的「含隐变量最大似然」拆成两步循环，每迭代一轮严格保证总似然 $\mathcal{L}(\mathbf{p})$ 单调不降：
+      </p>
+      <ol>
+        <li>
+          <strong>E-step（Expectation，期望步 —— 用前向-后向算法算「软期望计数」）</strong><br />
+          固定当前概率 $\mathbf{p}^{(t)}$，算出每一条合法切法在给定句子下的后验权重 $P(x\mid s) = P(x) / P(s)$，再对所有路径加权统计每个词 $w$ 的<strong>期望出现次数</strong>：
+          <div class="math-block">$$\mathbb{E}[c(w)] = \sum_{s \in \mathcal{D}} \sum_{x \in \mathcal{S}(s)} \frac{P_{\mathbf{p}^{(t)}}(x)}{P_{\mathbf{p}^{(t)}}(s)} \cdot \#(w \in x)$$</div>
+          长句的切法数量会呈指数爆炸，不能一条条列举。SentencePiece 用动态规划的<strong>前向-后向算法（Forward-Backward）</strong>在 $O(|s|\cdot L_{\max})$ 线性时间内精确算出上式：
+          <ul style="margin-top:6px;">
+            <li><strong>前向值 $\alpha(i)$</strong>：从位置 $0$ 走到位置 $i$ 的所有路径概率总和，$\alpha(0)=1,\; \alpha(j)=\sum_{w=s[i:j]\in\mathcal{V}} \alpha(i)\,p_w$（最后 $\alpha(|s|)=P(s)$）；</li>
+            <li><strong>后向值 $\beta(j)$</strong>：从位置 $j$ 走到句尾 $|s|$ 的所有路径概率总和，$\beta(|s|)=1,\; \beta(i)=\sum_{w=s[i:j]\in\mathcal{V}} p_w\,\beta(j)$；</li>
+            <li>于是 DAG 上任意一条边 $w = s[i:j]$ 被经过的精确后验概率，直接就是<strong>「前面所有路 × 这条边 × 后面所有路 ÷ 总概率」</strong>：
+              <div class="math-block">$$P\big(w \text{ 覆盖 } [i, j] \mid s\big) = \frac{\alpha(i) \cdot p_w \cdot \beta(j)}{\alpha(|s|)}$$</div>
+              把同一子词 $w$ 在全语料所有位置上的后验概率累加，就得到精确的 $\mathbb{E}[c(w)]$！
+            </li>
+          </ul>
+        </li>
+        <li>
+          <strong>M-step（Maximization，最大化步 —— 闭式归一化更新 $\mathbf{p}$）</strong><br />
+          把刚才算出的软期望计数 $\mathbb{E}[c(w)]$ 当作“真实词频”，在约束 $\sum_v p_v = 1$ 下求拉格朗日驻点，一步得到新的连续概率向量：
+          <div class="math-block">$$p_w^{(t+1)} = \frac{\mathbb{E}[c(w)]}{\sum_{u \in \mathcal{V}} \mathbb{E}[c(u)]}$$</div>
+          <span style="font-size:13.6px;color:#475569;">（注：SentencePiece 工程实现在 M-step 额外引入了稀疏狄利克雷先验的变分贝叶斯近似，实际用双伽马函数 $p_w \propto \exp(\psi(\mathbb{E}[c(w)]))$，能把极低频垃圾子词更快压向 0。）</span>
+        </li>
+      </ol>
+
+      <div class="callout concrete">
+        <div class="callout-title">🧮 紧接 <code>"aba"</code> 手算 1 轮 EM（总概率 $Z = \alpha(3) = 0.200+0.060+0.030+0.018 = 0.308$）</div>
+        <div class="table-wrap" style="margin:8px 0 0;">
+          <table>
+            <thead>
+              <tr><th>候选词 $w$</th><th>初始 $p_w^{(0)}$</th><th>E-step 期望计数 $\mathbb{E}[c(w)]$</th><th>M-step 更新后 $p_w^{(1)}$</th><th>变化解读</th></tr>
+            </thead>
+            <tbody>
+              <tr class="hl">
+                <td><code>"aba"</code></td><td><code>0.200</code></td>
+                <td>$0.200 / 0.308 = \mathbf{0.649}$</td>
+                <td>$0.649 / 1.408 = \mathbf{0.461}$</td>
+                <td>单步吞整串概率最高，权重暴涨！</td>
+              </tr>
+              <tr>
+                <td><code>"a"</code></td><td><code>0.300</code></td>
+                <td>$(0.060+0.030+2\times 0.018)/0.308 = \mathbf{0.409}$</td>
+                <td>$0.409 / 1.408 = \mathbf{0.291}$</td>
+                <td>在路径 ②③④ 中共出现 4 次</td>
+              </tr>
+              <tr>
+                <td><code>"ab"</code></td><td><code>0.200</code></td>
+                <td>$0.060 / 0.308 = \mathbf{0.195}$</td>
+                <td>$0.195 / 1.408 = \mathbf{0.138}$</td>
+                <td>被更优的 <code>"aba"</code> 抢走部分份额</td>
+              </tr>
+              <tr>
+                <td><code>"ba"</code></td><td><code>0.100</code></td>
+                <td>$0.030 / 0.308 = \mathbf{0.097}$</td>
+                <td>$0.097 / 1.408 = \mathbf{0.069}$</td>
+                <td>边缘化，准备进入剪枝名单</td>
+              </tr>
+              <tr>
+                <td><code>"b"</code></td><td><code>0.200</code></td>
+                <td>$0.018 / 0.308 = \mathbf{0.058}$</td>
+                <td>$0.058 / 1.408 = \mathbf{0.041}$</td>
+                <td>单字符永久保护，不参与剪枝</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h3>4.4 自顶向下剪枝（Top-Down Pruning）：如何精准决定每轮砍掉哪 20%~25%？</h3>
+      <p>
+        每跑完 2 轮 E-step / M-step 校准概率后，词表依然庞大（比如还剩 100 万），接下来要按预算一步步剪枝到目标大小 $V$。<strong>关键思想：绝对不能简单删除概率 $p_w$ 最小的词，而是要删「删掉之后对语料总对数似然伤害最小」的词！</strong>
+      </p>
+      <ul>
+        <li>
+          <strong>为什么要看「似然损失 $\Delta\mathcal{L}(w)$」而非 $p_w$？</strong><br />
+          如果一个长词 <code>"ab"</code> 删掉后，拆成 <code>"a"+"b"</code> 的概率乘积 $p_{\text{a}}p_{\text{b}}$ 与原本的 $p_{\text{ab}}$ 几乎一样大，说明它<strong>高度可替代</strong>，删掉几乎无损；反之，如果某个词删掉后被迫拆成一堆极低概率碎片，它的 $\Delta\mathcal{L}(w)$ 就会很大，必须保留！
+        </li>
+        <li>
+          <strong>如何不用对 100 万个词各重跑一遍全语料？—— 局部 Viterbi 替代近似！</strong><br />
+          先用当前词表跑一遍 <strong>Viterbi 动态规划</strong>（见 4.5），统计每个词 $w$ 在最优切分中被真正用到的次数 $n_w$（若 $n_w = 0$ 说明完全没人选它，直接优先淘汰）。对 $n_w > 0$ 的词，只对<strong>这个词本身</strong>求一次「禁用 $w$ 后的最优替代切分」$\hat{x}_{\setminus w}(w)$，即可快速估算删掉它的似然损失：
+          <div class="math-block">$$\Delta\mathcal{L}(w) \;\approx\; n_w \cdot \left(\log p_w - \sum_{u \in \hat{x}_{\setminus w}(w)} \log p_u\right)$$</div>
+        </li>
+        <li>
+          <strong>批量裁词 + 重跑 EM 循环直到达到 $V$</strong><br />
+          把所有<strong>非单字符候选词</strong>按 $\Delta\mathcal{L}(w)$ 从小到大排序，保留损失最大的前 <strong>75%~80%</strong>（SentencePiece 默认 <code>shrinking_factor = 0.75</code>，即每轮砍掉最不重要的 25%；单字符/基础字节永久免死）。砍完一轮后，剩余词表的概率不再和为 1，立刻回到 <strong>4.3 步再跑 EM 重新校准概率</strong>——如此「EM 校准 ↔ 剪枝 25%」循环约 12 轮，词表便从 100 万精准收敛到目标大小 $V = 32{,}000$！
+        </li>
+      </ul>
+
+      <h3>4.5 极易混淆的一对概念：Forward-Backward（训练 EM） vs Viterbi 动态规划（推理 Encode）</h3>
+      <p>
+        很多资料会把「EM + Viterbi」写在同一句话里，让读者误以为 E-step 也是用 Viterbi 算的。其实两者在同一个 DAG 分词格上跑着几乎一模一样的动态规划框架，<strong>唯一的差别在于把 <code>Sum（所有路径求和）</code> 换成 <code>Max（只取最优单条路径）</code></strong>：
+      </p>
+      <div class="math-block">$$\text{推理 Encode（Viterbi DP）:}\quad \mathrm{dp}[0]=0,\qquad \mathrm{dp}[j] = \max_{\substack{0 \le i < j \\ s[i:j] \in \mathcal{V}}} \Big(\mathrm{dp}[i] + \log p_{s[i:j]}\Big)$$</div>
+      <p>
+        推理编码字符串 $s$ 时，只需从左到右按上式填完一维数组 $\mathrm{dp}[0..|s|]$ 并记下每步取最大值的前驱位置 $\mathrm{prev}[j] = i^*$，最后从句尾 $|s|$ 倒推回 $0$，就能在 $O(|s|\cdot L_{\max})$ 时间内吐出全局概率最大的唯一切分 $x^*(s)$！（更妙的是，Unigram LM 在训练大模型时还可以开启 <strong>Subword Regularization</strong>：不取唯一 $\arg\max$，而是按前向-后向概率随机采样切法，让模型同时见过一个词的多种切分形态，天然防过拟合。）
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>算法</th>
+              <th>用在哪个环节？</th>
+              <th>DAG 上的核心运算</th>
+              <th>输出结果</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>前向-后向（Forward-Backward）</strong></td>
+              <td>训练阶段 <strong>E-step</strong></td>
+              <td><strong>求和（Sum / LogSumExp）</strong>汇总所有合法切法</td>
+              <td>每个候选词的连续期望计数 $\mathbb{E}[c(w)]$</td>
+            </tr>
+            <tr>
+              <td><strong>Viterbi 动态规划</strong></td>
+              <td><strong>推理阶段 Encode</strong> &amp; 剪枝阶段求替代切分 $\hat{x}_{\setminus w}(w)$</td>
+              <td><strong>取最大（Max）</strong>寻找对数概率之和最高的单条路径</td>
+              <td>唯一最优 Token 序列 $x^*(s) = \arg\max_{x}\sum_{w\in x}\log p_w$</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>4.6 终极横向总对照：神经网络 vs BPE vs Unigram LM</h3>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>终极对比</th>
+              <th>Step 01：TinyLM 神经网络</th>
+              <th>Step 02：Byte-Level BPE</th>
+              <th>Step 02 延伸：Unigram LM (SentencePiece)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>显式可优化参数</strong></td>
+              <td>连续浮点权重 $\theta \in \mathbb{R}^{740}$</td>
+              <td><strong>离散整数矩阵 $\mathbf{M} \in \mathbb{Z}^{K \times 2}$</strong></td>
+              <td><strong>连续概率向量 $\mathbf{p} \in \Delta^{|\mathcal{V}|-1}$</strong> + 词表子集</td>
+            </tr>
+            <tr>
+              <td><strong>优化目标</strong></td>
+              <td>最小化交叉熵 $\mathcal{L}_{\text{CE}}(\theta)$</td>
+              <td>最小化编码总 Token 数 $J(\mathbf{M})$</td>
+              <td>最大化语料对数似然 $\sum \log P_{\mathbf{p}}(s)$</td>
+            </tr>
+            <tr>
+              <td><strong>构建方向与算法</strong></td>
+              <td>反向传播 + Adam 梯度下降</td>
+              <td><strong>自底向上</strong>：逐行贪心精确选最大频次对</td>
+              <td><strong>自顶向下</strong>：EM 连续更新概率 + 按似然损失剪枝</td>
+            </tr>
+            <tr class="hl">
+              <td><strong>当代代表模型</strong></td>
+              <td>所有 Transformer LLM</td>
+              <td>GPT-4 / DeepSeek-V3 / Qwen / Llama 3</td>
+              <td>T5 / ALBERT / XLNet（SentencePiece 亦支持 BPE）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout ok">
+        <strong>📚 本延伸阅读配套论文直链：</strong><br/>
+        <span style="display:inline-block;margin-top:6px;">
+          <a class="paper-chip" href="index.html">← 返回 Step 02 主教程 &amp; BPE 实验室</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener noreferrer">📄 Sennrich et al. 2016: BPE (arXiv:1508.07909) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/1804.10959" target="_blank" rel="noopener noreferrer">📄 Kudo 2018: Unigram LM (arXiv:1804.10959) ↗</a>
+          <a class="paper-chip" href="https://arxiv.org/abs/1808.06226" target="_blank" rel="noopener noreferrer">📄 Kudo &amp; Richardson 2018: SentencePiece (arXiv:1808.06226) ↗</a>
+        </span>
+      </div>
+    </article>
+  </div>
+</body>
+</html>

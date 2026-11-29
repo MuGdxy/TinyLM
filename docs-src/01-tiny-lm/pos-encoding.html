@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>延伸笔记：绝对位置表 P[t] 为何被 RoPE 取代？ · TinyLM</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-2: #334155;
+      --text-3: #64748b;
+      --accent: #2563eb;
+      --opt: #6d28d9;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.78; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: var(--mono); font-size: 0.88em; background: #f1f5f9; padding: 1.5px 5px; border-radius: 5px; }
+    pre {
+      background: #0f172a; color: #e2e8f0; padding: 14px 16px; border-radius: 10px;
+      font-family: var(--mono); font-size: 13px; overflow-x: auto; line-height: 1.65;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 880px; margin: 0 auto; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .nav-btn {
+      font-size: 13px; font-weight: 650; padding: 6px 12px; border-radius: 8px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--text-2);
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+    .wrap { max-width: 880px; margin: 26px auto 70px; padding: 0 20px; }
+    article {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 34px 38px 42px; box-shadow: 0 4px 18px rgba(15,23,42,0.05);
+    }
+    @media (max-width: 640px) { article { padding: 22px 18px 30px; } }
+    .badge {
+      display: inline-block; font-size: 12px; font-weight: 750; padding: 3px 10px;
+      border-radius: 999px; background: #f5f3ff; color: var(--opt); margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 12px; font-size: clamp(22px, 3vw, 29px); line-height: 1.3; }
+    h2 { margin: 30px 0 12px; font-size: 19px; padding-bottom: 6px; border-bottom: 2px solid var(--surface-2); }
+    p { margin: 0 0 13px; color: var(--text-2); font-size: 15px; }
+    ul { margin: 0 0 15px; padding-left: 22px; color: var(--text-2); font-size: 15px; }
+    li { margin-bottom: 8px; }
+    strong { color: var(--text); }
+    .math-block {
+      background: #f8fafc; border: 1px solid var(--border); border-left: 4px solid var(--opt);
+      border-radius: 10px; padding: 12px 16px; margin: 14px 0; text-align: center; overflow-x: auto;
+    }
+    .table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 560px; }
+    th { background: var(--surface-2); padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); color: var(--text-2); }
+    tr:last-child td { border-bottom: none; }
+    tr.hl { background: #f0fdf4; }
+    .callout {
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+      border-radius: 12px; padding: 14px 16px; margin: 16px 0; font-size: 14.2px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>🕰️ 延伸笔记 · 历史上的绝对位置编码 vs 现代 RoPE</strong>
+      <div style="display:flex;gap:8px;">
+        <a class="nav-btn" href="index.html#sec3-rope">← 返回 Step 01 §3.2 RoPE</a>
+        <a class="nav-btn" href="../index.html">学习路线首页</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <article>
+      <span class="badge">选读 · 历史演进与对比</span>
+      <h1>为什么现代模型不再用早期的绝对位置表 <code>P[t]</code>，而是换成了 RoPE？</h1>
+      <p>
+        在主课 §02 中，TinyLM 直接采用了现代大语言模型（LLaMA、DeepSeek、Qwen 等）通用的 <strong>RoPE（Rotary Position Embedding，旋转位置编码）</strong>。原因很直观：每个词进入模型时，词的内容与位置本来都是输入，相当于一个二元组 <code>(Token: int, Position: int)</code>——用 RoPE 可以在注意力计算时直接把相对距离注入进去，不需要维护一张额外的位置表。
+      </p>
+      <p>
+        而在 RoPE（2021）普及之前，2017–2020 年的早期模型（原始 Transformer、BERT、GPT-2）普遍采用的是<strong>加性绝对位置编码（Absolute Position Encoding）</strong>。这份笔记把它简明梳理出来，方便你读早期论文时一眼认出。
+      </p>
+
+      <h2>1. 早期做法 A：可学习绝对位置表 <code>P[t]</code>（GPT-2 / BERT 采用）</h2>
+      <p>
+        它的想法和词嵌入表 <code>E</code> 一模一样，只是把键从「词 ID」换成了「<strong>位置下标 <code>t = 0, 1, …, L_max - 1</code></strong>」——初始化时全是随机浮点数，训练时跟着梯度下降一起学：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>位置下标 <code>t</code> (int)</th>
+              <th>句子里的槽位</th>
+              <th><code>P[t]</code>（对应的 8 维可学习浮点数）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>0</code></td><td>位置 0（如 <code>&lt;BOS&gt;</code>）</td><td><code>[p00, p01, p02, p03, p04, p05, p06, p07]</code></td></tr>
+            <tr><td><code>1</code></td><td>位置 1（如 小猫）</td><td><code>[p10, p11, p12, p13, p14, p15, p16, p17]</code></td></tr>
+            <tr><td><code>2</code></td><td>位置 2（如 喜欢）</td><td><code>[p20, p21, p22, p23, p24, p25, p26, p27]</code></td></tr>
+            <tr><td><code>3</code></td><td>位置 3（如 吃）</td><td><code>[p30, p31, p32, p33, p34, p35, p36, p37]</code></td></tr>
+            <tr><td><code>4</code></td><td>位置 4（如 鱼）</td><td><code>[p40, p41, p42, p43, p44, p45, p46, p47]</code></td></tr>
+            <tr><td><code>5</code></td><td>位置 5（如 <code>&lt;EOS&gt;</code>）</td><td><code>[p50, p51, p52, p53, p54, p55, p56, p57]</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>进入网络前，把词向量与位置向量<strong>逐元素相加</strong>（$x_t = E[\text{id}_t] + P[t]$）：</p>
+      <pre>位置 1（0 起算）的词「小猫」(ID=2)：
+  E[2] = [ 0.41, -0.28,  0.75, -0.13,  0.52, -0.09,  0.33, -0.47]   ← “我是小猫”
++ P[1] = [-0.08,  0.19, -0.04,  0.22, -0.15,  0.11, -0.21,  0.09]   ← “我在位置 1”
+-----------------------------------------------------------------
+= x_1  = [ 0.33, -0.09,  0.71,  0.09,  0.37,  0.02,  0.12, -0.38]   ← “在位置 1 的小猫”</pre>
+
+      <p>
+        <strong>为什么直接相加不会把词义和位置糊在一起？</strong> 在高维空间里，优化器会自动把词义信号 <code>E</code> 和位置信号 <code>P</code> 推向近似正交的子空间，所以相加通常互不覆盖，同时省去了拼接带来的维度翻倍。
+      </p>
+
+      <h2>2. 早期做法 B：固定正弦/余弦公式（2017 Transformer 原论文）</h2>
+      <p>
+        为了摆脱可学习表的长度上限，Vaswani 等人（2017）改为用不同频率的三角函数直接算出位置向量，再同样加到词向量上：
+      </p>
+      <div class="math-block">$$P[t, 2k] = \sin\!\left(\frac{t}{10000^{2k/d}}\right), \qquad P[t, 2k+1] = \cos\!\left(\frac{t}{10000^{2k/d}}\right)$$</div>
+
+      <h2>3. 为什么它们已成为历史，现代模型统一用 RoPE？</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>对比维度</th>
+              <th>早期加性绝对位置编码（<code>P[t]</code> / 正弦）</th>
+              <th>现代 RoPE（TinyLM 主线采用）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>注入位置</strong></td>
+              <td>直接加在输入 $x_t$ 上（同时混入语义与 Value）</td>
+              <td><strong>只旋转注意力的 Query 和 Key</strong>，Value 保持纯净</td>
+            </tr>
+            <tr class="hl">
+              <td><strong>几何本质</strong></td>
+              <td>编码<strong>绝对坐标</strong>（位置 1、位置 3）；句子前插一个词整体漂移</td>
+              <td><strong>天然编码相对距离 $t - s$</strong>：$(R_t q)^\top (R_s k) = q^\top R_{s-t} k$</td>
+            </tr>
+            <tr>
+              <td><strong>长文本外推</strong></td>
+              <td>可学习表 <code>P</code> 超过 $L_{\max}$ 直接越界；正弦加性外推性能骤降</td>
+              <td>零可学习参数，任意位置 $t$ 可直接算旋转角，易扩窗至 128K / 1M</td>
+            </tr>
+            <tr>
+              <td><strong>参数开销</strong></td>
+              <td>额外维护 $L_{\max} \times d$ 张位置表</td>
+              <td><strong>0 个额外参数</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        💡 <strong>一句话带回主课</strong>：你不需要把精力浪费在早期的位置表上。在主课里只需记住每个输入就是二元组 <code>(Token: int, Position: int)</code>——<code>Token</code> 查表变向量，<code>Position</code> 在注意力打分时通过 <strong>RoPE 旋转</strong>注入相对距离！
+      </div>
+    </article>
+  </div>
+</body>
+</html>
