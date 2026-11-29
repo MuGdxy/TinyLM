@@ -3,10 +3,21 @@ name = "tinylm"
 version = "0.1.0"
 description = "从具体数字到抽象架构：最直观的大语言模型（LLM）渐进式入门学习库"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.10,<3.14"
 dependencies = [
     "torch>=2.5.0",
     "tokenizers>=0.21.0",
+    "pyarrow>=15.0.0",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 
 [dependency-groups]

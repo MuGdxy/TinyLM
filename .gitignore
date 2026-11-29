@@ -10,3 +10,5 @@ build/
 .DS_Store
 Thumbs.db
 03-end-to-end-lm/checkpoint/
+extra-scaling-law/data/
+extra-scaling-law/checkpoints/

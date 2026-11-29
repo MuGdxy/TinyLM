@@ -25,7 +25,8 @@
 | **Step 02** | **手造 Byte-Level BPE 分词器** | 为什么不能按词或按字节切？UTF-8 256 字节如何零 OOV 迭代合并成子词？预分词正则、Merge Rank 编码与流式乱码 `` 怎么来的？ | [在线交互教程](https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/)（[`docs/02-bpe-tokenizer/index.html`](docs/02-bpe-tokenizer/index.html)） | [`02-bpe-tokenizer/`](02-bpe-tokenizer/) | ✅ 已上线 |
 | **Step 03** | **端到端完整闭环（HF BPE + TinyLM 代码×公式精讲）** | 如何把 Rust BPE 与 Step 01 `TinyLM` 真正接成解耦的 `train`（三件套落盘）+ `infer`（Prefill/KV Cache 流式解码）？逐行对照源码、公式与张量形状总复习 Step 01/02！ | [在线代码精讲](https://mugdxy.github.io/TinyLM/03-end-to-end-lm/)（[`docs/03-end-to-end-lm/index.html`](docs/03-end-to-end-lm/index.html)） | [`03-end-to-end-lm/`](03-end-to-end-lm/) | ✅ 已上线 |
 | **Step 04** | **专题学习路线图（轻量总览）** | 明确“一切专题必须从 Step 01–03 的代码/张量出发”的延展原则，划出 5 条前沿主线（注意力/架构/训练/推理/后训练） | [在线路线总览](https://mugdxy.github.io/TinyLM/04-roadmap/)（[`docs/04-roadmap/index.html`](docs/04-roadmap/index.html)） | [`04-roadmap/`](04-roadmap/) | ✅ 已上线 |
-| **EXTRA（未编号专题）** | **模型蒸馏（Model Distillation）** | 为什么 Google 在推模型蒸馏服务？如何把任意大模型蒸馏进 Step 01 的 **740 参数 TinyLM**？暗知识、温度 $T$、黑盒/白盒/OPD 与 GPU 显存账本？ | [在线交互教程](https://mugdxy.github.io/TinyLM/extra-distillation/)（[`docs/extra-distillation/index.html`](docs/extra-distillation/index.html)） | [`extra-distillation/`](extra-distillation/) | ✅ 已上线 |
+| **EXTRA #1（未编号专题）** | **模型蒸馏（Model Distillation）** | 为什么 Google 在推模型蒸馏服务？如何把任意大模型蒸馏进 Step 01 的 **740 参数 TinyLM**？暗知识、温度 $T$、黑盒/白盒/OPD 与 GPU 显存账本？ | [在线交互教程](https://mugdxy.github.io/TinyLM/extra-distillation/)（[`docs/extra-distillation/index.html`](docs/extra-distillation/index.html)） | [`extra-distillation/`](extra-distillation/) | ✅ 已上线 |
+| **EXTRA #2（未编号专题）** | **Scaling Law 实战（RTX 5090 中文故事涌现）** | 不改 Step 01–03 核心架构，只放大层数与宽度并验证 Chinchilla 3× 数据定律，看 0.56M → 29.1M 模型在 35 万篇中文童话上如何涌现讲故事能力！ | [在线交互教程](https://mugdxy.github.io/TinyLM/extra-scaling-law/)（[`docs/extra-scaling-law/index.html`](docs/extra-scaling-law/index.html)） | [`extra-scaling-law/`](extra-scaling-law/) | ✅ 已上线 |
 | **Step 05** | **MHA → GQA → MLA 与注意力显存墙** | 从 Step 01/03 的 `kv_cache` 出发，改写注意力层对比 MHA / GQA / DeepSeek MLA（低秩压缩与矩阵吸收） | — | — | 🔥 下一站 |
 
 > 欢迎直接提 Issue / 修改笔记，把“哪里突然变抽象了”“哪个概念还需要更具体的例子”记录下来，持续打磨这条路径。
@@ -42,7 +43,8 @@
 - 🧩 Step 02 手造 Byte-Level BPE 分词器：[https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/](https://mugdxy.github.io/TinyLM/02-bpe-tokenizer/)
 - 📘 Step 03 代码×公式精讲（HF BPE + TinyLM 端到端闭环）：[https://mugdxy.github.io/TinyLM/03-end-to-end-lm/](https://mugdxy.github.io/TinyLM/03-end-to-end-lm/)
 - 🗺️ Step 04 专题学习路线图（轻量总览）：[https://mugdxy.github.io/TinyLM/04-roadmap/](https://mugdxy.github.io/TinyLM/04-roadmap/)
-- ✨ EXTRA 未编号专题 · 模型蒸馏：[https://mugdxy.github.io/TinyLM/extra-distillation/](https://mugdxy.github.io/TinyLM/extra-distillation/)
+- ✨ EXTRA #1 · 模型蒸馏：[https://mugdxy.github.io/TinyLM/extra-distillation/](https://mugdxy.github.io/TinyLM/extra-distillation/)
+- 📈 EXTRA #2 · Scaling Law 中文故事实战：[https://mugdxy.github.io/TinyLM/extra-scaling-law/](https://mugdxy.github.io/TinyLM/extra-scaling-law/)
 
 也可以用 Python 启动本地静态服务离线阅读：
 
@@ -71,8 +73,12 @@ uv run python 02-bpe-tokenizer/hf_tokenizer_demo.py
 uv run python 03-end-to-end-lm/e2e_tinylm.py demo
 uv run python 03-end-to-end-lm/e2e_tinylm.py infer --prompt "小猫喜欢吃" --verify-kv-cache
 
-# EXTRA 专题：复用 Step 01 的 740 参数 TinyLM 做模型蒸馏（配置 TEACHER_API_KEY 可实时连任意真实大模型）
+# EXTRA #1：复用 Step 01 的 740 参数 TinyLM 做模型蒸馏（配置 TEACHER_API_KEY 可实时连任意真实大模型）
 uv run python extra-distillation/distill_torch.py
+
+# EXTRA #2：Scaling Law 中文故事实战（RTX 5090 BF16 + SDPA，一键对比 XS/S/M/L/L+）
+uv run python extra-scaling-law/scaling_tinylm.py run-all
+uv run python extra-scaling-law/scaling_tinylm.py infer --size L_3X --prompt "从前，有一只小猫，它特别喜欢吃鱼。"
 ```
 
 ---
@@ -104,7 +110,9 @@ TinyLM/
 │   └── 03-end-to-end-lm/
 │       └── index.html        # Step 03：代码×公式精讲（HF BPE + TinyLM 端到端闭环 + 5 步走查器）
 │   └── extra-distillation/
-│       └── index.html        # EXTRA 未编号专题：模型蒸馏 + 740 参数 TinyLM 蒸馏实验室
+│       └── index.html        # EXTRA #1：模型蒸馏 + 740 参数 TinyLM 蒸馏实验室
+│   └── extra-scaling-law/
+│       └── index.html        # EXTRA #2：Scaling Law 实战（RTX 5090 中文故事曲线 + 五档故事对比器）
 ├── 01-tiny-lm/               # Step 01 PyTorch / GPU 极简代码实现
 │   ├── README.md             # 本步导读与运行说明
 │   └── tinylm_torch.py       # 极简 PyTorch 实现 + 显式 KV Cache 推理
@@ -115,9 +123,13 @@ TinyLM/
 ├── 03-end-to-end-lm/         # Step 03 端到端闭环：HF Rust BPE + Step 01 TinyLM
 │   ├── README.md             # 本步导读与 train/infer 运行说明
 │   └── e2e_tinylm.py         # 解耦 train（落盘三件套）+ infer（Prefill/KV Cache 流式推理）
-├── extra-distillation/       # EXTRA 未编号专题：复用 Step 01 的 740 参数 TinyLM 跑模型蒸馏
+├── extra-distillation/       # EXTRA #1：复用 Step 01 的 740 参数 TinyLM 跑模型蒸馏
 │   ├── README.md             # 专题导读与对接真实大模型 API 说明
 │   └── distill_torch.py      # 序列级黑盒 KD + 软标签 Logit KD + 128k 词表 GPU 显存账本
+├── extra-scaling-law/        # EXTRA #2：Scaling Law 实战（不改架构，放大到 29M 中文故事小模型）
+│   ├── README.md             # 专题导读与 RTX 5090 复现命令
+│   ├── scaling_tinylm.py     # PyTorch CUDA BF16 + SDPA + Weight Tying + Sequence Packing 训练与续写
+│   └── scaling_results.json  # RTX 5090 实测五档曲线与中文故事生成快照
 ├── meta-docs/                # 面向 Agent 与协作者的元文档（生成规范 / 路线图 / 复盘）
 │   ├── README.md             # 元文档索引
 │   ├── AGENT_GUIDE.md        # 教程写作铁律、PyTorch/GPU 视角与验证清单

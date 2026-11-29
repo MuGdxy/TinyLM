@@ -244,7 +244,7 @@
     </article>
 
     <article class="step-card extra">
-      <div class="step-num">EXTRA · 专题</div>
+      <div class="step-num">EXTRA · #1</div>
       <div class="step-body">
         <h2>热点专题：模型蒸馏（把任意大模型蒸馏进 740 参数 TinyLM）</h2>
         <p>
@@ -254,6 +254,21 @@
           <a class="chip hot" href="extra-distillation/index.html">🧪 打开模型蒸馏专题 &amp; 740 参数蒸馏实验室</a>
           <a class="chip" href="https://github.com/MuGdxy/TinyLM/blob/main/extra-distillation/distill_torch.py" target="_blank" rel="noopener noreferrer">🔥 PyTorch 复用 740 参数蒸馏（支持连真实 API）</a>
           <a class="chip" href="https://github.com/MuGdxy/TinyLM/blob/main/extra-distillation/README.md" target="_blank" rel="noopener noreferrer">📘 专题导读</a>
+        </div>
+      </div>
+    </article>
+
+    <article class="step-card extra">
+      <div class="step-num">EXTRA · #2</div>
+      <div class="step-body">
+        <h2>实跑专题：Scaling Law 实战（不改核心架构，RTX 5090 中文故事智能涌现）</h2>
+        <p>
+          一行不改 Step 01–03 的核心 Transformer 骨架，只在 <strong>RTX 5090</strong> 上把层数从 <code>1 → 10</code>、宽度从 <code>64 → 512</code>，喂进 35 万篇真实中文童话（<code>TinyStories-Zh-2M</code>）：同台对比 <strong>XS (0.56M) → S (2.95M) → M (11.4M) → L (29.1M) → L+ (3× 数据 Chinchilla 验证)</strong>，内置 <strong>3 视角 Scaling Law 交互曲线</strong> 与 <strong>同 Prompt 五档中文故事涌现对比器</strong>！
+        </p>
+        <div class="step-links">
+          <a class="chip hot" href="extra-scaling-law/index.html">📈 打开 Scaling Law 实战 &amp; 中文故事对比器</a>
+          <a class="chip" href="https://github.com/MuGdxy/TinyLM/blob/main/extra-scaling-law/scaling_tinylm.py" target="_blank" rel="noopener noreferrer">🔥 PyTorch CUDA BF16 + SDPA 源码</a>
+          <a class="chip" href="https://github.com/MuGdxy/TinyLM/blob/main/extra-scaling-law/README.md" target="_blank" rel="noopener noreferrer">📘 专题导读</a>
         </div>
       </div>
     </article>

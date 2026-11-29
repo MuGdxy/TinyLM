@@ -14,7 +14,8 @@
 | **Step 03** | `03-end-to-end-lm/` · `docs/03-end-to-end-lm/` | 端到端完整闭环（HF Rust BPE + Step 01 `TinyLM` 的解耦 `train`/`infer` 工程）与逐行代码×公式精讲总复习 | ✅ **已上线** |
 | **Step 04** | `04-roadmap/` · `docs/04-roadmap/` | 专题学习轻量路线总览：明确“一切专题从 Step 01–03 具体代码/张量出发”的延展思路，划出 5 条专题主线 | ✅ **已上线** |
 | **Step 05** | `05-mha-gqa-mla/`（筹备中） | 首个正式专题：从 Step 01/03 的 `kv_cache` 出发，拆解 **MHA → GQA → MLA（DeepSeek 矩阵吸收）** 与注意力显存墙 | 🔥 **下一站** |
-| **EXTRA（未编号专题）** | `extra-distillation/` · `docs/extra-distillation/` | 热点概念插播：直接复用 Step 01 的 **740 参数 TinyLM** 演示把任意大模型蒸馏进微型学生（暗知识、温度 $T$、黑盒/白盒/OPD、Google 云蒸馏服务与 GPU 显存账本） | ✅ **已上线** |
+| **EXTRA #1（未编号专题）** | `extra-distillation/` · `docs/extra-distillation/` | 热点概念插播：直接复用 Step 01 的 **740 参数 TinyLM** 演示把任意大模型蒸馏进微型学生（暗知识、温度 $T$、黑盒/白盒/OPD、Google 云蒸馏服务与 GPU 显存账本） | ✅ **已上线** |
+| **EXTRA #2（未编号专题）** | `extra-scaling-law/` · `docs/extra-scaling-law/` | Scaling Law 实战：不改 Step 01–03 核心架构，在 RTX 5090 中文童话语料上实测 `XS (0.56M) → S (2.95M) → M (11.4M) → L (29.1M) → L+ (3×数据 Chinchilla)` 智能涌现 | ✅ **已上线** |
 
 ---
 

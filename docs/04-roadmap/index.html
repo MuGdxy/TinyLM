@@ -162,7 +162,8 @@
         <a class="nav-btn" href="../01-tiny-lm/index.html">Step 01</a>
         <a class="nav-btn" href="../02-bpe-tokenizer/index.html">Step 02</a>
         <a class="nav-btn" href="../03-end-to-end-lm/index.html">Step 03</a>
-        <a class="nav-btn" href="../extra-distillation/index.html">EXTRA 蒸馏</a>
+        <a class="nav-btn" href="../extra-distillation/index.html">EXTRA #1 蒸馏</a>
+        <a class="nav-btn" href="../extra-scaling-law/index.html">EXTRA #2 Scaling Law</a>
       </nav>
     </div>
   </header>
@@ -221,9 +222,9 @@
           <text x="360" y="47" font-size="11.2" fill="#1e3a8a">🔥 Step 05 首个专题：MHA → GQA → MLA（DeepSeek 矩阵吸收）· 后续 FlashAttention / 长上下文</text>
 
           <!-- Branch B -->
-          <rect x="344" y="66" width="522" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3" />
-          <text x="360" y="85" font-size="12.5" font-weight="800" fill="#0f172a">B. 容量扩展与架构进化  ←  锚点：密集 FFN / 残差 / 70.9% 词表矩阵</text>
-          <text x="360" y="101" font-size="11.2" fill="#475569">SwiGLU → MoE 稀疏专家 · Weight Tying（权重绑定）· Scaling Laws</text>
+          <rect x="344" y="66" width="522" height="44" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.4" />
+          <text x="360" y="85" font-size="12.5" font-weight="800" fill="#047857">B. 容量扩展与架构进化  ←  锚点：密集 FFN / 残差 / 70.9% 词表矩阵</text>
+          <text x="360" y="101" font-size="11.2" fill="#14532d">✅ Scaling Law 实战（EXTRA #2 已上线）· Weight Tying · SwiGLU → MoE 稀疏专家</text>
 
           <!-- Branch C -->
           <rect x="344" y="120" width="522" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3" />
@@ -268,16 +269,19 @@
         <section class="track">
           <div class="track-head">
             <span class="track-id">主线 B</span>
-            <span class="status-pill plan">🔜 待展开</span>
+            <span class="status-pill live">✅ 已有 1 篇上线</span>
           </div>
           <h3>容量扩展与架构进化</h3>
           <div class="anchor">
             <strong>锚定 Step 01 &amp; 03：</strong>2 层密集 FFN（Feed-Forward Network，前馈网络）、残差加法、以及 Step 03 实测占 70.9% 参数的 <code>tok_emb / lm_head</code>。
           </div>
           <ul>
+            <li><strong>Weight Tying（权重绑定）与 Scaling Laws（缩放定律）</strong>：已作为 EXTRA #2 在 RTX 5090 中文故事语料上实跑上线！</li>
             <li><strong>SwiGLU → MoE（Mixture of Experts，混合专家）</strong>：把 1 个 FFN 拆成多专家 + Router 门控路由（DeepSeekMoE）。</li>
-            <li><strong>Weight Tying（权重绑定）</strong>与 <strong>Scaling Laws（缩放定律）</strong>。</li>
           </ul>
+          <div class="track-links">
+            <a class="chip hot" href="../extra-scaling-law/index.html">📈 进入已上线专题：Scaling Law 中文故事实战</a>
+          </div>
         </section>
 
         <!-- Track C -->
