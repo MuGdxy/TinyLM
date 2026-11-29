@@ -202,7 +202,8 @@
 
     .term-box {
       background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 14px 16px;
-      font-family: var(--mono); font-size: 12.6px; line-height: 1.65; overflow-x: auto; margin: 12px 0;
+      font-family: var(--mono); font-size: 12.6px; line-height: 1.68; overflow-x: auto;
+      margin: 12px 0; white-space: pre;
     }
     .term-box .cm { color: #94a3b8; }
     .term-box .ok { color: #6ee7b7; }
@@ -720,7 +721,7 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
       <p>
         全部代码已合入仓库的 <code>extra-scaling-law/</code> 目录，依赖已通过 <code>uv</code> 配置好 PyTorch CUDA（也自动兼容无独显 CPU 环境）。下载的数据集切片与模型权重保存在 gitignored 的本地目录中，不会污染仓库：
       </p>
-      <div class="term-box"><span class="cm"># 1. 一键下载中文故事语料、训练 V=8192 Rust BPE 并跑完 XS / S / M / L / L+ 全对比</span>
+      <pre class="term-box"><span class="cm"># 1. 一键下载中文故事语料、训练 V=8192 Rust BPE 并跑完 XS / S / M / L / L+ 全对比</span>
 uv run python extra-scaling-law/scaling_tinylm.py run-all
 
 <span class="cm"># 2. 只训最强的 L+ 档（29.1M 参数，120M tokens，RTX 5090 约 5 分钟）</span>
@@ -730,7 +731,7 @@ uv run python extra-scaling-law/scaling_tinylm.py train --size L_3X --max-tokens
 uv run python extra-scaling-law/scaling_tinylm.py infer --size L_3X --prompt <span class="hi">"从前，有一只爱写代码的橘猫，它打开电脑发现"</span>
 
 <span class="cm"># 4. 显存较小（如 6~8GB GPU）或仅 CPU 体验时，可调小 batch 与 token 预算：</span>
-uv run python extra-scaling-law/scaling_tinylm.py train --size S --batch-size 16 --max-tokens 8000000</div>
+uv run python extra-scaling-law/scaling_tinylm.py train --size S --batch-size 16 --max-tokens 8000000</pre>
 
       <!-- §07 -->
       <h2 id="s7"><span class="sec-no">07</span> 延伸论文与数据集原链</h2>
