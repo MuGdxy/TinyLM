@@ -229,7 +229,8 @@
     }
     .term-box {
       background: #020617; color: #e2e8f0; border-radius: 12px; padding: 14px 16px;
-      font-family: var(--mono); font-size: 12.2px; line-height: 1.62; overflow-x: auto; margin: 14px 0;
+      font-family: var(--mono); font-size: 12.2px; line-height: 1.68; overflow-x: auto; margin: 14px 0;
+      white-space: pre;
     }
     .term-ok { color: #4ade80; }
     .term-dim { color: #94a3b8; }
@@ -807,7 +808,7 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
       </div>
 
       <h3>🖥️ 实测终端运行结果（<code>uv run python 03-end-to-end-lm/e2e_tinylm.py demo</code>）</h3>
-      <div class="term-box"><span class="term-dim">[1/4 分词打包]</span> 词表 V = <span class="term-hi">310</span> | Batch 张量形状 <span class="term-hi">(B=9, L=16)</span> | 有效预测位置 = <span class="term-hi">94/144</span>
+      <pre class="term-box"><span class="term-dim">[1/4 分词打包]</span> 词表 V = <span class="term-hi">310</span> | Batch 张量形状 <span class="term-hi">(B=9, L=16)</span> | 有效预测位置 = <span class="term-hi">94/144</span>
 <span class="term-dim">[2/4 模型盘点]</span> 总参数 = <span class="term-hi">28,438（111.1 KB）</span> = Embedding(9,920) + LM Head(10,230) + Transformer Block(8,288)
 <span class="term-dim">[3/4 开始训练]</span> Step 1: Loss = 5.9435 (PPL = 381.25)  --&gt;  Step 220: Loss = <span class="term-ok">0.2104 (PPL = 1.23)</span>
 <span class="term-dim">[4/4 产物落盘]</span> 已保存 tokenizer.json + config.json + model.pt 至 03-end-to-end-lm/checkpoint/
@@ -818,7 +819,7 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
   输入 '小猫正在追' (IDs=[1, 261, 276, 274, 271, 282]) ==&gt; <span class="term-ok">小猫正在追蝴蝶。</span> [流式块=['蝴', '蝶', '。'] | KV误差=7.6e-06]
   输入 '小狗正在追' (IDs=[1, 261, 275, 274, 271, 282]) ==&gt; <span class="term-ok">小狗正在追飞盘。</span> [流式块=['飞', '盘', '。'] | KV误差=7.6e-06]
   输入 '小猫喜欢'   (IDs=[1, 261, 276, 273, 268])      ==&gt; <span class="term-ok">小猫喜欢晒太阳。</span> [流式块=['晒', '太', '阳', '。'] | KV误差=7.6e-06]
-  输入 'TinyLM'     (IDs=[1, 289, 294, 287])           ==&gt; <span class="term-ok">TinyLM runs on PyTorch and GPU!</span> [KV误差=7.6e-06]</div>
+  输入 'TinyLM'     (IDs=[1, 289, 294, 287])           ==&gt; <span class="term-ok">TinyLM runs on PyTorch and GPU!</span> [KV误差=7.6e-06]</pre>
 
       <!-- ======================== SECTION 06 ======================== -->
       <h2 id="sec6"><span class="sec-no">06</span> 🔎 交互式 5 步「代码 ↔ 公式 ↔ 张量形状」走查器</h2>
