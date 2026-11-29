@@ -278,7 +278,7 @@
       <ul>
         <li><strong>旗舰大模型（大老师 Teacher）</strong>：比如 Gemini Pro、DeepSeek-R1 671B，推理能力强、世界常识广，但单次推理延迟高、显存贵、API 账单吃不消，拿去干高并发企业业务属于“杀鸡用牛刀”；</li>
         <li><strong>轻量小模型（小学生 Student）</strong>：比如 Gemini Flash、Gemma 3 4B、Qwen 3 8B（乃至我们教学宇宙里的 740 参数 TinyLM），速度快、成本低 10~100 倍，但自己从头学复杂推理非常吃力；</li>
-        <li><strong>人工标数据 SFT 太贵太慢</strong>：很多企业手里只有海量用户提问（<strong>纯 Prompt</strong>），根本没有人力写出几万条高质量推理答案。</li>
+        <li><strong>人工标数据做 SFT（Supervised Fine-Tuning，监督微调）太贵太慢</strong>：所谓 SFT，就是准备好成对的「输入问题 → 人工写好的标准答案」，用普通交叉熵损失教模型照着标准答案模仿；但很多企业手里只有海量用户提问（<strong>纯 Prompt</strong>），根本没有人力写出几万条高质量推理答案。</li>
       </ul>
       <div class="callout info">
         <strong>☁️ 为什么 Google Cloud 正在大力推动模型蒸馏服务？</strong><br/>

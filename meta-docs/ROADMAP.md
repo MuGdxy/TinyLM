@@ -53,4 +53,4 @@
 - **分布式并行与通信（DP / TP / PP / EP / DiLoCo）**：结合 Critical Batch Size 讲清多卡如何协同
 
 ### C. 后训练与推理对齐
-- **SFT 与强化学习后训练（PPO → GRPO / DeepSeek-R1）**：为什么模仿语料学不会长思维链，GRPO 如何省掉 Critic 网络
+- **SFT（Supervised Fine-Tuning，监督微调）与强化学习后训练（PPO → GRPO / DeepSeek-R1）**：为什么模仿语料学不会长思维链，GRPO 如何省掉 Critic 网络
